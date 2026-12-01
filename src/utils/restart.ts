@@ -6,7 +6,7 @@ import { DevSettings, Platform } from 'react-native';
  * player deleted their identity and everything on the device.
  */
 export async function restartApp(): Promise<void> {
-  if (Platform.OS === 'web') return globalThis.location?.reload();
+  if (Platform.OS === 'web') return globalThis.location?.replace('/');
   if (__DEV__) return DevSettings.reload();
   await Updates.reloadAsync();
 }

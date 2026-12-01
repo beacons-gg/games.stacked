@@ -390,7 +390,10 @@ function DeletePanel() {
               : 'Only your recovery phrase (above) can bring this identity and its cards back. Save it first if you might want them again.'}
           </Text>
           {step === 'unreachable' ? (
-            <Text style={styles.err}>Couldn’t reach every server to clear your name and avatar. Try again, or delete from {where} only.</Text>
+            <Text style={styles.err}>
+              Couldn’t reach every server to clear your name and avatar. Try again, or delete from {where} only. Servers that were
+              reached already show you without a name: if you cancel, set it again above.
+            </Text>
           ) : null}
           {step === 'locked' ? (
             <Text style={styles.err}>Unlock your identity above first, so your name and avatar can be cleared from our servers. Or delete from {where} only.</Text>
@@ -442,7 +445,8 @@ export default function IdentityScreen() {
             </>
           ) : null}
           <BlockedPanel />
-          {beacon.status === 'ready' || beacon.status === 'locked' ? <DeletePanel /> : null}
+          {/* Stays mounted while unlocking ('working'), so the delete flow carries on after. */}
+          {beacon.status === 'ready' || beacon.status === 'locked' || beacon.status === 'working' ? <DeletePanel /> : null}
     </Screen>
   );
 }

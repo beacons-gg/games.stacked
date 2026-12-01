@@ -118,8 +118,16 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
     setError('Your session expired. Unlock again to continue.');
   }, []);
 
-  const value = useMemo<BeaconContextValue>(
-    () => ({
+  const value = useMemo<BeaconContextValue>(() => {
+    const requireWallet = () => {
+      if (!wallet || status !== 'ready') return null;
+      if (sessionExpiring(wallet)) {
+        lockExpired();
+        return null;
+      }
+      return wallet;
+    };
+    return {
       status,
       wallet,
       error,
@@ -149,21 +157,21 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
           return true;
         }, false),
       revealPhrase: async () => (identityNeedsPassphrase ? null : revealNativePhrase()),
-      requireWallet: () => {
-        if (!wallet || status !== 'ready') return null;
-        if (sessionExpiring(wallet)) {
-          lockExpired();
-          return null;
-        }
-        return wallet;
-      },
+      requireWallet,
       // Native device keys don't expire, so there's nothing to unlock there.
       sessionExpired: () => identityNeedsPassphrase && lockExpired(),
-      deleteIdentity: (evenIfNotCleared) =>
-        deleteIdentity(wallet && status === 'ready' && !sessionExpiring(wallet) ? wallet : null, evenIfNotCleared),
-    }),
-    [status, wallet, error, probe, run, ready, restored, lockExpired],
-  );
+      deleteIdentity: async (evenIfNotCleared) => {
+        // requireWallet locks an expiring web session, so the unlock form shows above.
+        const r = await deleteIdentity(requireWallet(), evenIfNotCleared);
+        if (r === 'deleted') {
+          // Only when the app couldn't restart: drop the deleted keys so nothing signs with them.
+          setWallet(null);
+          setStatus('none');
+        }
+        return r;
+      },
+    };
+  }, [status, wallet, error, probe, run, ready, restored, lockExpired]);
 
   return <BeaconContext.Provider value={value}>{children}</BeaconContext.Provider>;
 }

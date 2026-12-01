@@ -27,7 +27,7 @@ describe('deleteIdentity', () => {
 
   it('clears the profile on the servers, then the keys and storage, then restarts', async () => {
     expect(await deleteIdentity(createWallet())).toBe('deleted');
-    expect(calls).toEqual(['publish:{"name":"","avatar":null}', 'keys', 'storage', 'restart']);
+    expect(calls).toEqual(['publish:{"name":"","avatar":null}', 'storage', 'keys', 'restart']);
   });
 
   it('deletes nothing when a server keeps the old profile, unless told to go ahead', async () => {
@@ -38,14 +38,14 @@ describe('deleteIdentity', () => {
       throw new Error('NetworkError');
     };
     expect(await deleteIdentity(createWallet(), true)).toBe('deleted');
-    expect(calls.slice(-3)).toEqual(['keys', 'storage', 'restart']);
+    expect(calls.slice(-3)).toEqual(['storage', 'keys', 'restart']);
   });
 
   it('asks to unlock first when it cannot sign, unless told to go ahead', async () => {
     expect(await deleteIdentity(null)).toBe('locked');
     expect(calls).toEqual([]);
     expect(await deleteIdentity(null, true)).toBe('deleted');
-    expect(calls).toEqual(['keys', 'storage', 'restart']);
+    expect(calls).toEqual(['storage', 'keys', 'restart']);
   });
 
   it('still reports deleted when the app cannot restart itself', async () => {
@@ -53,9 +53,9 @@ describe('deleteIdentity', () => {
     expect(await deleteIdentity(createWallet())).toBe('deleted');
   });
 
-  it('stops before clearing storage or restarting when the device delete fails', async () => {
+  it('stops before restarting when the keys cannot be deleted', async () => {
     deleteKeys = async () => Promise.reject(new Error('keychain'));
     await expect(deleteIdentity(createWallet())).rejects.toThrow('keychain');
-    expect(calls).toEqual(['publish:{"name":"","avatar":null}']);
+    expect(calls).toEqual(['publish:{"name":"","avatar":null}', 'storage']);
   });
 });
