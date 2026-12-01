@@ -1,4 +1,5 @@
 import { colors, formatScore } from '@/theme';
+import { useBlockedPlayers } from '@/storage/blocked';
 import { PlayerTag } from './avatar';
 import { formatAgo, type ActivityEntry } from '@/world';
 import { useEffect, useState } from 'react';
@@ -9,7 +10,10 @@ import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
  * Recent contributions from everyone, live. New entries slide in as other
  * players contribute anywhere in the world: the "this is shared" moment.
  */
-export function ActivityFeed({ entries, compact }: { entries: ActivityEntry[]; compact?: boolean }) {
+export function ActivityFeed({ entries: all, compact }: { entries: ActivityEntry[]; compact?: boolean }) {
+  // Blocked players' lines are hidden (their contributions still count in the totals).
+  const blocked = useBlockedPlayers();
+  const entries = all.filter((e) => !e.did || !blocked.includes(e.did));
   // Re-render every 30 s so "3m ago" stays true.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

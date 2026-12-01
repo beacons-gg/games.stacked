@@ -3,6 +3,7 @@ import { authorizationFromProfileEntry, buildProfile, type Wallet } from '@beaco
 import type { ProfileDoc } from '@beaconsgg/protocol-types';
 import { readJson, writeJson } from '@/storage/kv';
 import { getBeacon } from './client';
+import { isAcceptableEmoji, isOffensive } from './moderation';
 
 /**
  * Players' public Beacon profiles: the name and avatar they chose, signed by
@@ -88,11 +89,18 @@ export function cleanName(raw: string): string {
   return Array.from(visible.replace(/\s+/g, ' ').trim()).slice(0, MAX_NAME_LENGTH).join('');
 }
 
-/** What we show from a signed profile; anything malformed is left out. */
+/** Why a name can't be saved, or null when it's fine (empty is fine: the generated nickname). */
+export function nameProblem(raw: string): string | null {
+  return isOffensive(cleanName(raw)) ? 'That name isn’t allowed. Pick another one.' : null;
+}
+
+/** What we show from a signed profile; anything malformed or offensive is left out. */
 export function readProfile(doc: ProfileDoc, imageUrlFor: (id: string) => string | null = () => null): PlayerProfile {
-  const name = typeof doc.displayName === 'string' ? cleanName(doc.displayName) : '';
+  const cleaned = typeof doc.displayName === 'string' ? cleanName(doc.displayName) : '';
+  const name = isOffensive(cleaned) ? '' : cleaned;
   const avatar = typeof doc.avatar === 'string' ? doc.avatar : '';
-  const emoji = avatar.startsWith('emoji:') ? Array.from(avatar.slice(6).trim()).slice(0, 8).join('') : '';
+  const shortEmoji = avatar.startsWith('emoji:') ? Array.from(avatar.slice(6).trim()).slice(0, 8).join('') : '';
+  const emoji = isAcceptableEmoji(shortEmoji) ? shortEmoji : '';
   const image = avatar.startsWith('image:') ? imageUrlFor(avatar.slice(6)) : null;
   const kept = emoji ? `emoji:${emoji}` : image ? avatar : null;
   return { name: name || null, emoji: emoji || null, imageUrl: image, avatar: kept, version: doc.version };

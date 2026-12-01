@@ -65,6 +65,13 @@ describe('profiles', () => {
     expect(readProfile(doc('javascript:alert(1)'))).toMatchObject({ emoji: null, imageUrl: null, avatar: null });
   });
 
+  it('hides an offensive name or emoji avatar, whichever game set it', () => {
+    const w = createWallet();
+    const rude = readProfile(buildProfile(w.account, { devices: [], displayName: 'F u c k', avatar: 'emoji:🖕' }));
+    expect(rude).toMatchObject({ name: null, emoji: null, avatar: null });
+    expect(readProfile(buildProfile(w.account, { devices: [], displayName: 'Zoe', avatar: 'emoji:SHIT' }))).toMatchObject({ name: 'Zoe', emoji: null });
+  });
+
   it('publishes a signed profile to every server, and finds it again', async () => {
     const w = createWallet();
     const r = await publishProfile(w, { name: 'Zoe', avatar: 'emoji:🦊' });

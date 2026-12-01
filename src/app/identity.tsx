@@ -5,13 +5,14 @@
  * device, or from another Beacon game: the phrase is the identity, not the app).
  */
 import { phraseAccountDid } from '@/beacon/phrase';
-import { cleanName, MAX_NAME_LENGTH, publishProfile } from '@/beacon/profiles';
-import { Avatar } from '@/components/avatar';
+import { cleanName, MAX_NAME_LENGTH, nameProblem, publishProfile } from '@/beacon/profiles';
+import { Avatar, PlayerTag } from '@/components/avatar';
 import { IdentityPanel } from '@/components/identity-panel';
 import { Screen, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
 import { useBeacon } from '@/hooks/use-beacon';
 import { playerName, usePlayerProfile } from '@/hooks/use-profile';
+import { unblockPlayer, useBlockedPlayers } from '@/storage/blocked';
 import { haptic } from '@/utils/haptics';
 import { colors, titleStyle, radius, monoFont } from '@/theme';
 import { playerNickname } from '@/world';
@@ -98,6 +99,8 @@ function ProfilePanel({ did }: { did: string }) {
   const save = async () => {
     const wallet = beacon.requireWallet();
     if (!wallet) return setProblem('Unlock your identity first.');
+    const refused = nameProblem(name);
+    if (refused) return setProblem(refused);
     setSaving(true);
     setProblem(null);
     try {
@@ -318,6 +321,25 @@ function SwitchPanel() {
   );
 }
 
+/** Players blocked on this device, to unblock. Shown only when there are some. */
+function BlockedPanel() {
+  const blocked = useBlockedPlayers();
+  if (!blocked.length) return null;
+  return (
+    <Panel style={styles.gap}>
+      <Text style={text.kicker}>BLOCKED PLAYERS</Text>
+      {blocked.map((did) => (
+        <View key={did} style={styles.who}>
+          <View style={{ flex: 1 }}>
+            <PlayerTag did={did} style={styles.p} />
+          </View>
+          <Button label="Unblock" variant="ghost" onPress={() => unblockPlayer(did)} />
+        </View>
+      ))}
+    </Panel>
+  );
+}
+
 export default function IdentityScreen() {
   const beacon = useBeacon();
   useEffect(() => {
@@ -347,6 +369,7 @@ export default function IdentityScreen() {
               <SwitchPanel />
             </>
           ) : null}
+          <BlockedPanel />
     </Screen>
   );
 }

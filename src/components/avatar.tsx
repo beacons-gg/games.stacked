@@ -1,8 +1,10 @@
 import type { PlayerProfile } from '@/beacon/profiles';
 import { usePlayerProfile, playerName } from '@/hooks/use-profile';
+import { useBlockedPlayers } from '@/storage/blocked';
 import { colors } from '@/theme';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 
 /** A player's avatar: their photo, their emoji, or the first letter of their name. */
 export function Avatar({ did, profile, size = 28 }: { did: string; profile: PlayerProfile | null | undefined; size?: number }) {
@@ -22,16 +24,45 @@ export function Avatar({ did, profile, size = 28 }: { did: string; profile: Play
   );
 }
 
-/** A player's name and avatar, for a feed row or a line of text. */
+/**
+ * What we show of another player: nothing of a blocked player beyond their
+ * generated nickname, and no photos (STACKED can't check a photo, so only
+ * emoji avatars from other players show).
+ */
+export function shownProfile(profile: PlayerProfile | null | undefined, blocked: boolean): PlayerProfile | null | undefined {
+  if (blocked) return null;
+  return profile?.imageUrl ? { ...profile, imageUrl: null } : profile;
+}
+
+/**
+ * A player's name and avatar, for a feed row or a line of text. Another
+ * player's tag opens their player screen (block, report).
+ */
 export function PlayerTag({ did, size = 18, style, you }: { did: string; size?: number; style?: StyleProp<TextStyle>; you?: boolean }) {
+  const blocked = useBlockedPlayers().includes(did);
   const profile = usePlayerProfile(did);
-  return (
-    <View style={styles.tag}>
-      <Avatar did={did} profile={profile} size={size} />
+  const shown = you ? profile : shownProfile(profile, blocked);
+  const name = you ? 'You' : playerName(did, shown);
+  const tag = (
+    <>
+      <Avatar did={did} profile={shown} size={size} />
       <Text style={style} numberOfLines={1}>
-        {you ? 'You' : playerName(did, profile)}
+        {name}
       </Text>
-    </View>
+    </>
+  );
+  if (you) return <View style={styles.tag}>{tag}</View>;
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/player/[did]', params: { did } })}
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      accessibilityHint="Opens this player, to block or report them"
+      hitSlop={6}
+      style={({ pressed }) => [styles.tag, pressed && { opacity: 0.6 }]}
+    >
+      {tag}
+    </Pressable>
   );
 }
 
