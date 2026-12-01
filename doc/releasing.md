@@ -104,6 +104,20 @@ How players get an update:
 To undo a bad update: `npx eas-cli@latest update:republish --branch production`, and choose the
 last good update.
 
+## The web build and the store's pages
+
+The App Store's privacy policy and support URLs are pages of the app itself, so they're the same
+in the app and on the web: `src/app/privacy.tsx` and `src/app/support.tsx`, served by the web build
+at `https://stacked.beacons.gg/privacy` and `/support`. The web build is one page
+(`"output": "single"`), so the host must answer every path with `index.html`.
+
+```bash
+npm run build:web          # dist/, with EXPO_PUBLIC_BEACON_SERVERS set as for a release
+```
+
+When what leaves the device changes (a new server, a new kind of data, a new permission), change
+the privacy page and its date in the same pull request.
+
 ## The fingerprint
 
 Updates use the **fingerprint** runtime version: an update only reaches builds whose native side

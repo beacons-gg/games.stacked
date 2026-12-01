@@ -153,6 +153,7 @@ export const text = StyleSheet.create({
   good: { color: colors.win, fontSize: 13, fontWeight: '800' },
   bad: { color: colors.lose, fontSize: 13, lineHeight: 19 },
   note: { color: colors.gold, fontSize: 13, fontWeight: '700', lineHeight: 19 },
+  link: { color: colors.gold, fontWeight: '700', textDecorationLine: 'underline' },
 });
 
 const styles = StyleSheet.create({

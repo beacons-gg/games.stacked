@@ -16,7 +16,9 @@ import { unblockPlayer, useBlockedPlayers } from '@/storage/blocked';
 import { haptic } from '@/utils/haptics';
 import { colors, titleStyle, radius, monoFont } from '@/theme';
 import { playerNickname } from '@/world';
+import { SUPPORT_EMAIL } from '@/utils/contact';
 import * as Clipboard from 'expo-clipboard';
+import { Link } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -176,7 +178,7 @@ function ProfilePanel({ did }: { did: string }) {
               </EmojiChoice>
             ))}
           </View>
-          <Text style={text.small}>Other players see your name and avatar in community challenges. Photos are coming in a later update.</Text>
+          <Text style={text.small}>Other players see your name and avatar in community challenges and raids.</Text>
           <Button label={saving ? 'Saving…' : 'Save profile'} disabled={saving} onPress={save} />
           <Button label="Cancel" variant="ghost" disabled={saving} onPress={() => setEditing(false)} />
         </>
@@ -415,7 +417,9 @@ export default function IdentityScreen() {
     <Screen
       kicker="BEACON"
       title="Your identity"
-      intro="Your Beacon identity is a key, not an account: no email, no password. It signs your challenge runs and owns the cards you win, and the same recovery phrase works in every Beacon game."
+      intro={`Your Beacon identity is how STACKED knows a card or a score is yours. ${
+        beacon.needsPassphrase ? 'It’s kept in this browser under a passphrase you choose' : 'STACKED made it on this phone the first time you opened it'
+      }: no account, no email, no password. It’s a signing key, not a crypto wallet: no blockchain, no tokens, nothing to buy. The same recovery phrase works in every Beacon game.`}
     >
 
           {beacon.status === 'unknown' ? (
@@ -436,6 +440,16 @@ export default function IdentityScreen() {
           <BlockedPanel />
           {/* Stays mounted while unlocking ('working'), so the delete flow carries on after. */}
           {beacon.status === 'ready' || beacon.status === 'locked' || beacon.status === 'working' ? <DeletePanel /> : null}
+          <Text style={[text.small, styles.links]}>
+            <Link href="/privacy" style={text.link}>
+              Privacy policy
+            </Link>
+            {'   ·   '}
+            <Link href="/support" style={text.link}>
+              Support
+            </Link>
+            {`   ·   ${SUPPORT_EMAIL}`}
+          </Text>
     </Screen>
   );
 }
@@ -459,6 +473,7 @@ const styles = StyleSheet.create({
   words: { flexDirection: 'row', flexWrap: 'wrap', padding: 10, borderRadius: radius, backgroundColor: colors.bgDeep },
   word: { width: '33.33%', paddingVertical: 5, color: colors.text, fontSize: 15, fontFamily: monoFont },
   wordNum: { color: colors.textMute, fontSize: 12 },
+  links: { textAlign: 'center' },
   input: {
     borderWidth: 1,
     borderColor: colors.line,
