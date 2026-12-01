@@ -172,7 +172,12 @@ export interface PublishResult {
  * Builds on the best published copy, so devices, revocations, handles,
  * services and fields other Beacon games added all carry forward.
  */
-export async function publishProfile(wallet: Wallet, change: { name: string; avatar: string | null }): Promise<PublishResult> {
+export async function publishProfile(
+  wallet: Wallet,
+  change: { name: string; avatar: string | null },
+  /** This device is going away (the identity is deleted here): list it as revoked, not authorized. */
+  retireDevice = false,
+): Promise<PublishResult> {
   const refused = nameProblem(change.name);
   if (refused) throw new Error(refused);
   const did = wallet.account.did;
@@ -187,12 +192,13 @@ export async function publishProfile(wallet: Wallet, change: { name: string; ava
       .filter((d) => !d.auth.expires || Date.parse(d.auth.expires) > now)
       .map((d) => ({ did: d.key, auth: authorizationFromProfileEntry(did, d) }));
     // A phone's device key doesn't expire and belongs in the profile; a browser session never does.
-    if (!wallet.auth.expires && !devices.some((d) => d.did === wallet.device.did)) devices.push({ did: wallet.device.did, auth: wallet.auth });
+    if (!retireDevice && !wallet.auth.expires && !devices.some((d) => d.did === wallet.device.did)) devices.push({ did: wallet.device.did, auth: wallet.auth });
     const name = cleanName(change.name);
+    const revoked = retireDevice ? [...new Set([...(best?.revoked ?? []), wallet.device.did])] : best?.revoked;
     const doc = buildProfile(wallet.account, {
       version: Math.max(best?.version ?? 0, cachedProfile(did)?.version ?? 0) + 1,
-      devices,
-      revoked: best?.revoked,
+      devices: retireDevice ? devices.filter((d) => d.did !== wallet.device.did) : devices,
+      revoked,
       handles: best?.handles,
       services: best?.services,
       // Left out, a name or avatar is cleared (buildProfile owns both fields).

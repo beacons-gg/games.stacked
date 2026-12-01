@@ -11,12 +11,15 @@ import {
   type IdentityStatus,
 } from '@/beacon/identity';
 import { syncCollection } from '@/beacon/challenges';
+import { deleteIdentity, type DeleteResult } from '@/beacon/delete-identity';
+import { restartApp } from '@/utils/restart';
 import { getProfile } from '@/beacon/profiles';
 import type { Wallet } from '@beaconsgg/identity';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 interface BeaconContextValue {
-  status: IdentityStatus | 'unknown' | 'working';
+  /** 'deleted': the player deleted their identity and the app is starting again (or must be reopened). */
+  status: IdentityStatus | 'unknown' | 'working' | 'deleted';
   wallet: Wallet | null;
   error: string | null;
   needsPassphrase: boolean;
@@ -37,6 +40,8 @@ interface BeaconContextValue {
   requireWallet: () => Wallet | null;
   /** A server refused a signature (SessionExpiredError): on web, lock so the player unlocks again. */
   sessionExpired: () => void;
+  /** Delete this identity and everything with it (beacon/delete-identity.ts), then start the app again. */
+  deleteIdentity: (evenIfNotCleared?: boolean) => Promise<DeleteResult>;
 }
 
 const BeaconContext = createContext<BeaconContextValue | null>(null);
@@ -115,8 +120,16 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
     setError('Your session expired. Unlock again to continue.');
   }, []);
 
-  const value = useMemo<BeaconContextValue>(
-    () => ({
+  const value = useMemo<BeaconContextValue>(() => {
+    const requireWallet = () => {
+      if (!wallet || status !== 'ready') return null;
+      if (sessionExpiring(wallet)) {
+        lockExpired();
+        return null;
+      }
+      return wallet;
+    };
+    return {
       status,
       wallet,
       error,
@@ -146,19 +159,23 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
           return true;
         }, false),
       revealPhrase: async () => (identityNeedsPassphrase ? null : revealNativePhrase()),
-      requireWallet: () => {
-        if (!wallet || status !== 'ready') return null;
-        if (sessionExpiring(wallet)) {
-          lockExpired();
-          return null;
-        }
-        return wallet;
-      },
+      requireWallet,
       // Native device keys don't expire, so there's nothing to unlock there.
       sessionExpired: () => identityNeedsPassphrase && lockExpired(),
-    }),
-    [status, wallet, error, probe, run, ready, restored, lockExpired],
-  );
+      deleteIdentity: async (evenIfNotCleared) => {
+        // requireWallet locks an expiring web session, so the unlock form shows above.
+        const r = await deleteIdentity(requireWallet(), evenIfNotCleared);
+        if (r === 'deleted') {
+          // The root layout swaps the whole app for a "deleted" screen, so nothing runs on the old
+          // identity's state; if the restart fails the player reopens STACKED from there.
+          setWallet(null);
+          setStatus('deleted');
+          await restartApp().catch(() => {});
+        }
+        return r;
+      },
+    };
+  }, [status, wallet, error, probe, run, ready, restored, lockExpired]);
 
   return <BeaconContext.Provider value={value}>{children}</BeaconContext.Provider>;
 }

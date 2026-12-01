@@ -340,6 +340,70 @@ function BlockedPanel() {
   );
 }
 
+/**
+ * Delete the identity and everything with it (App Store guideline 5.1.1(v)):
+ * the name and avatar on our servers, the keys, cards and progress on this
+ * device. Two steps, with the recovery phrase pointed out before the last.
+ */
+function DeletePanel() {
+  const beacon = useBeacon();
+  const [step, setStep] = useState<'idle' | 'confirm' | 'deleting' | 'unreachable' | 'locked' | 'failed'>('idle');
+  const where = beacon.needsPassphrase ? 'this browser' : 'this phone';
+  const canForce = step === 'unreachable' || step === 'locked';
+  const error = {
+    unreachable: `Couldn’t reach every server to clear your name and avatar. Try again, or delete from ${where} only. Servers that were reached already show you without a name: if you cancel, set it again above.`,
+    locked: `Unlock your identity above first, so your name and avatar can be cleared from our servers. Or delete from ${where} only.`,
+    failed: `Couldn’t delete everything on ${where}. Try again.`,
+  }[step as string];
+
+  const remove = async (evenIfNotCleared: boolean) => {
+    setStep('deleting');
+    try {
+      // On success the app starts again; only a refusal comes back here.
+      const r = await beacon.deleteIdentity(evenIfNotCleared);
+      if (r !== 'deleted') setStep(r);
+    } catch {
+      setStep('failed');
+    }
+  };
+
+  return (
+    <Panel style={styles.gap}>
+      <Text style={text.kicker}>DELETE YOUR IDENTITY</Text>
+      {step === 'idle' ? (
+        <>
+          <Text style={text.body}>Remove your name and avatar from our servers, and your identity, cards and progress from {where}.</Text>
+          <Button label="Delete my identity" variant="danger" onPress={() => setStep('confirm')} />
+        </>
+      ) : (
+        <>
+          <Text style={text.body}>
+            This deletes your name and avatar on our servers, and your identity, cards, progress and settings on {where}.
+          </Text>
+          <Text style={text.body}>
+            Cards you dropped in stacks and scores you added to challenges and raids stay in the game for other players, signed by
+            your identity’s ID but with no name.
+          </Text>
+          <Text style={text.note}>
+            {beacon.needsPassphrase
+              ? 'Only your recovery phrase can bring this identity and its cards back. There’s no other copy.'
+              : 'Only your recovery phrase (above) can bring this identity and its cards back. Save it first if you might want them again.'}
+          </Text>
+          {error ? <Text style={text.bad}>{error}</Text> : null}
+          <Button
+            label={step === 'deleting' ? 'Deleting…' : canForce || step === 'failed' ? 'Try again' : 'Delete everything'}
+            variant="danger"
+            disabled={step === 'deleting'}
+            onPress={() => remove(false)}
+          />
+          {canForce ? <Button label={`Delete from ${where} only`} variant="secondary" onPress={() => remove(true)} /> : null}
+          <Button label="Cancel" variant="ghost" disabled={step === 'deleting'} onPress={() => setStep('idle')} />
+        </>
+      )}
+    </Panel>
+  );
+}
+
 export default function IdentityScreen() {
   const beacon = useBeacon();
   useEffect(() => {
@@ -370,6 +434,8 @@ export default function IdentityScreen() {
             </>
           ) : null}
           <BlockedPanel />
+          {/* Stays mounted while unlocking ('working'), so the delete flow carries on after. */}
+          {beacon.status === 'ready' || beacon.status === 'locked' || beacon.status === 'working' ? <DeletePanel /> : null}
     </Screen>
   );
 }
