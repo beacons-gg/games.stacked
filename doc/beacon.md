@@ -34,8 +34,9 @@ A player's identity is a Beacon account: a key, not a login (`src/beacon/identit
   Beacon game can set. STACKED reads the newest copy that verifies from every server, and cleans
   names of control and bidirectional characters before showing them.
 - **Deleting.** The Identity screen's Delete my identity (`src/beacon/delete-identity.ts`) clears the
-  name and avatar on every server, deletes the keys (or a browser's encrypted phrase) and
-  everything STACKED keeps on the device, and restarts the app as on a first launch. An identity is
+  name and avatar on every server and lists the device as revoked, deletes everything STACKED keeps
+  on the device and then the keys (or a browser's encrypted phrase), and restarts the app as on a
+  first launch. An identity is
   a key, not an account, so there's no account record to remove. Cards it dropped and scores it
   added stay with the other players, signed by its ID with no name. If a server can't be cleared,
   nothing is deleted unless the player chooses to delete on the device only.

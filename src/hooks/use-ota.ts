@@ -1,4 +1,3 @@
-import { restartApp } from '@/utils/restart';
 import * as Updates from 'expo-updates';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
@@ -34,7 +33,7 @@ export function useOtaForegroundCheck() {
 
 export function useUpdateReady(): { ready: boolean; restart: () => void } {
   const { isUpdatePending } = Updates.useUpdates();
-  return { ready: Updates.isEnabled && isUpdatePending, restart: () => void restartApp() };
+  return { ready: Updates.isEnabled && isUpdatePending, restart: () => void Updates.reloadAsync() };
 }
 
 /**

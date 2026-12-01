@@ -1,4 +1,5 @@
-import { BeaconProvider } from '@/hooks/use-beacon';
+import { text } from '@/components/layout';
+import { BeaconProvider, useBeacon } from '@/hooks/use-beacon';
 import { useOtaForegroundCheck } from '@/hooks/use-ota';
 import { colors, titleFonts } from '@/theme';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
@@ -6,7 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -16,6 +17,23 @@ const theme = {
   ...DarkTheme,
   colors: { ...DarkTheme.colors, background: colors.bg, card: colors.bg, primary: colors.gold },
 };
+
+/**
+ * The app, or, once the player deleted their identity, only a note while it
+ * starts again: no screen keeps running on the deleted identity's state.
+ */
+function AppOrDeleted() {
+  const { status } = useBeacon();
+  if (status === 'deleted') {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 }}>
+        <Text style={text.title}>Deleted</Text>
+        <Text style={[text.body, { textAlign: 'center' }]}>Your identity and everything STACKED kept on this device are gone. If STACKED doesn’t start again on its own, close it and open it again.</Text>
+      </View>
+    );
+  }
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade' }} />;
+}
 
 export default function RootLayout() {
   useOtaForegroundCheck();
@@ -40,7 +58,7 @@ export default function RootLayout() {
       <BeaconProvider>
         <ThemeProvider value={theme}>
           <StatusBar style="light" />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade' }} />
+          <AppOrDeleted />
         </ThemeProvider>
       </BeaconProvider>
     </SafeAreaProvider>

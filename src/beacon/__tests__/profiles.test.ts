@@ -72,6 +72,17 @@ describe('profiles', () => {
     expect(readProfile(buildProfile(w.account, { devices: [], displayName: 'Zoe', avatar: 'emoji:SHIT' }))).toMatchObject({ name: 'Zoe', emoji: null });
   });
 
+  it('retires this device when the identity is deleted here', async () => {
+    const w = createWallet();
+    await publishProfile(w, { name: 'Zoe', avatar: null });
+    await publishProfile(w, { name: '', avatar: null }, true);
+    const doc = stores['https://a.test'].get(w.account.did)!;
+    expect(verifyProfile(doc)).toBe(true);
+    expect(doc.displayName).toBeUndefined();
+    expect(doc.devices.map((d) => d.key)).toEqual([]);
+    expect(doc.revoked).toEqual([w.device.did]);
+  });
+
   it('refuses to publish an offensive name', async () => {
     const w = createWallet();
     await expect(publishProfile(w, { name: 'sh1t', avatar: null })).rejects.toThrow(/isn’t allowed/);

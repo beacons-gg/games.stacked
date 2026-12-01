@@ -347,67 +347,56 @@ function BlockedPanel() {
  */
 function DeletePanel() {
   const beacon = useBeacon();
-  const [step, setStep] = useState<'idle' | 'confirm' | 'deleting' | 'unreachable' | 'locked' | 'deleted'>('idle');
-  const [problem, setProblem] = useState<string | null>(null);
+  const [step, setStep] = useState<'idle' | 'confirm' | 'deleting' | 'unreachable' | 'locked' | 'failed'>('idle');
   const where = beacon.needsPassphrase ? 'this browser' : 'this phone';
+  const canForce = step === 'unreachable' || step === 'locked';
+  const error = {
+    unreachable: `Couldn’t reach every server to clear your name and avatar. Try again, or delete from ${where} only. Servers that were reached already show you without a name: if you cancel, set it again above.`,
+    locked: `Unlock your identity above first, so your name and avatar can be cleared from our servers. Or delete from ${where} only.`,
+    failed: `Couldn’t delete everything on ${where}. Try again.`,
+  }[step as string];
 
   const remove = async (evenIfNotCleared: boolean) => {
     setStep('deleting');
-    setProblem(null);
     try {
-      // 'deleted' only comes back when the app couldn't restart itself.
-      setStep(await beacon.deleteIdentity(evenIfNotCleared));
+      // On success the app starts again; only a refusal comes back here.
+      const r = await beacon.deleteIdentity(evenIfNotCleared);
+      if (r !== 'deleted') setStep(r);
     } catch {
-      setProblem(`Couldn’t delete everything on ${where}. Try again.`);
-      setStep('confirm');
+      setStep('failed');
     }
   };
 
   return (
     <Panel style={styles.gap}>
       <Text style={text.kicker}>DELETE YOUR IDENTITY</Text>
-      {step === 'deleted' ? (
-        <Text style={styles.ok}>Deleted. Close STACKED and open it again to start fresh.</Text>
-      ) : step === 'idle' ? (
+      {step === 'idle' ? (
         <>
-          <Text style={styles.p}>Remove your name and avatar from our servers, and your identity, cards and progress from {where}.</Text>
+          <Text style={text.body}>Remove your name and avatar from our servers, and your identity, cards and progress from {where}.</Text>
           <Button label="Delete my identity" variant="danger" onPress={() => setStep('confirm')} />
         </>
       ) : (
         <>
-          <Text style={styles.p}>This deletes:</Text>
-          <Text style={styles.p}>
-            {'•'} your name and avatar on our servers{'\n'}
-            {'•'} your identity, cards, progress and settings on {where}
+          <Text style={text.body}>
+            This deletes your name and avatar on our servers, and your identity, cards, progress and settings on {where}.
           </Text>
-          <Text style={styles.p}>
+          <Text style={text.body}>
             Cards you dropped in stacks and scores you added to challenges and raids stay in the game for other players, signed by
             your identity’s ID but with no name.
           </Text>
-          <Text style={styles.warn}>
+          <Text style={text.note}>
             {beacon.needsPassphrase
               ? 'Only your recovery phrase can bring this identity and its cards back. There’s no other copy.'
               : 'Only your recovery phrase (above) can bring this identity and its cards back. Save it first if you might want them again.'}
           </Text>
-          {step === 'unreachable' ? (
-            <Text style={styles.err}>
-              Couldn’t reach every server to clear your name and avatar. Try again, or delete from {where} only. Servers that were
-              reached already show you without a name: if you cancel, set it again above.
-            </Text>
-          ) : null}
-          {step === 'locked' ? (
-            <Text style={styles.err}>Unlock your identity above first, so your name and avatar can be cleared from our servers. Or delete from {where} only.</Text>
-          ) : null}
-          {problem ? <Text style={styles.err}>{problem}</Text> : null}
+          {error ? <Text style={text.bad}>{error}</Text> : null}
           <Button
-            label={step === 'deleting' ? 'Deleting…' : step === 'unreachable' ? 'Try again' : 'Delete everything'}
+            label={step === 'deleting' ? 'Deleting…' : canForce || step === 'failed' ? 'Try again' : 'Delete everything'}
             variant="danger"
             disabled={step === 'deleting'}
             onPress={() => remove(false)}
           />
-          {step === 'unreachable' || step === 'locked' ? (
-            <Button label={`Delete from ${where} only`} variant="secondary" onPress={() => remove(true)} />
-          ) : null}
+          {canForce ? <Button label={`Delete from ${where} only`} variant="secondary" onPress={() => remove(true)} /> : null}
           <Button label="Cancel" variant="ghost" disabled={step === 'deleting'} onPress={() => setStep('idle')} />
         </>
       )}

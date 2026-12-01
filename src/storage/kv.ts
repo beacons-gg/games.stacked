@@ -6,8 +6,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * best-effort. Swap this for SQLite later without touching callers.
  */
 const PREFIX = 'stacked:';
-/** Set by clearAll: from then on nothing is written, so no save still in memory brings a wiped record back. */
-let wiped = false;
+/** Closed by wipeAndClose: the session is ending, so nothing more is written. */
+let closed = false;
 
 export async function readJson<T>(key: string, fallback: T): Promise<T> {
   try {
@@ -19,9 +19,8 @@ export async function readJson<T>(key: string, fallback: T): Promise<T> {
 }
 
 export async function writeJson(key: string, value: unknown): Promise<void> {
-  if (wiped) return;
   try {
-    await AsyncStorage.setItem(PREFIX + key, JSON.stringify(value));
+    await writeJsonStrict(key, value);
   } catch {
     // Storage full or unavailable (private browsing): keep playing.
   }
@@ -29,7 +28,7 @@ export async function writeJson(key: string, value: unknown): Promise<void> {
 
 /** Like writeJson, but throws: for records that must not be lost silently (a signed contribution). */
 export async function writeJsonStrict(key: string, value: unknown): Promise<void> {
-  if (wiped) return;
+  if (closed) throw new Error('Storage is closed: STACKED is starting again.');
   await AsyncStorage.setItem(PREFIX + key, JSON.stringify(value));
 }
 
@@ -55,13 +54,19 @@ export async function remove(key: string): Promise<void> {
 }
 
 /**
- * Every STACKED key on this device, gone: for deleting the player's identity
- * and everything with it. Writes stop for the rest of this session (the app
- * restarts next), so a save already on its way, or state still in memory,
- * can't put anything back. Throws, so the player hears when it didn't work.
+ * Every STACKED key on this device, gone, and storage closed for the rest of
+ * this session: for deleting the player's identity, after which the app
+ * starts again. Closed first, so a save issued meanwhile (or state still in
+ * memory) can't put a record back; opened again if the wipe fails. Throws,
+ * so the player hears when it didn't work.
  */
-export async function clearAll(): Promise<void> {
-  wiped = true;
-  const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX));
-  await AsyncStorage.multiRemove(keys);
+export async function wipeAndClose(): Promise<void> {
+  closed = true;
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX));
+    await AsyncStorage.multiRemove(keys);
+  } catch (err) {
+    closed = false;
+    throw err;
+  }
 }
