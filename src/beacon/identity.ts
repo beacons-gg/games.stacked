@@ -1,4 +1,5 @@
 import {
+  deleteWallet,
   importWalletFromPhrase,
   isWrongPassphrase,
   loadOrCreateWallet,
@@ -69,6 +70,14 @@ export function restoreNativeIdentity(mnemonic: string): Promise<Wallet> {
 /** Native: this device's recovery phrase, for a backup. Never send or log it. */
 export function revealNativePhrase(): Promise<string | null> {
   return revealRecoveryPhrase(platformKeyStore);
+}
+
+/**
+ * Delete the identity from this device: the keys (native) or the encrypted
+ * recovery phrase (web). Only the player's own copy of the phrase brings it back.
+ */
+export function deleteLocalIdentity(): Promise<void> {
+  return usesPassphraseVault ? vault().forget() : deleteWallet(platformKeyStore);
 }
 
 /** True when a session key is about to expire and the player must unlock again. */

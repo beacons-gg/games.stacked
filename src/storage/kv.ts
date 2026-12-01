@@ -49,3 +49,12 @@ export async function remove(key: string): Promise<void> {
     // ignore
   }
 }
+
+/**
+ * Every STACKED key on this device, gone: for deleting the player's identity
+ * and everything with it. Throws, so the player hears when it didn't work.
+ */
+export async function clearAll(): Promise<void> {
+  const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX));
+  await AsyncStorage.multiRemove(keys);
+}
