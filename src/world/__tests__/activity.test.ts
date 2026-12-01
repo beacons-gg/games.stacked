@@ -55,6 +55,13 @@ describe('recentActivity', () => {
     expect(recentActivity(state, null, 2)).toHaveLength(2);
     expect(recentActivity(null, 'me')).toEqual([]);
   });
+
+  it('leaves out blocked players before the limit, never your own lines', () => {
+    const t = Date.UTC(2026, 10, 25, 12);
+    const state = { contents: [item('alice', 100, t), item('bob', 200, t + 1000), item('bob', 250, t + 1500), item('me', 300, t + 2000)] };
+    expect(recentActivity(state, 'me', 2, ['bob']).map((e) => e.score)).toEqual([300, 100]);
+    expect(recentActivity(state, 'me', 8, ['me']).map((e) => e.score)).toEqual([300, 250, 200, 100]);
+  });
 });
 
 describe('impactShare', () => {

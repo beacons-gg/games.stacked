@@ -1,5 +1,6 @@
 import { useBeacon } from '@/hooks/use-beacon';
 import { useChallenge } from '@/hooks/use-challenge';
+import { useBlockedPlayers } from '@/storage/blocked';
 import { colors } from '@/theme';
 import { CHALLENGES, challengePhase, featuredChallenge, formatDuration, recentActivity } from '@/world';
 import { router } from 'expo-router';
@@ -23,8 +24,9 @@ export function WorldCard() {
   const def = featuredChallenge(now);
   const next = CHALLENGES.find((c) => c !== def && c.startsAt && Date.parse(c.startsAt) > now);
   const live = useChallenge(def, did);
+  const blocked = useBlockedPlayers();
   const phase = challengePhase(def, live.progress, now);
-  const feed = recentActivity(live.roomState, did, 2);
+  const feed = recentActivity(live.roomState, did, 2, blocked);
   const status =
     live.state !== 'live'
       ? null

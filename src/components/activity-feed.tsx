@@ -26,7 +26,7 @@ export function ActivityFeed({ entries, compact }: { entries: ActivityEntry[]; c
         <Animated.View key={e.unique} entering={FadeIn.duration(220)} layout={LinearTransition.duration(180)} style={styles.row}>
           <View style={[styles.dot, { backgroundColor: e.mine ? colors.gold : i === 0 ? colors.win : colors.line }]} />
           {e.did ? (
-            <PlayerTag did={e.did} you={e.mine} size={compact ? 16 : 20} style={[styles.who, compact && styles.compact, e.mine && { color: colors.gold }]} />
+            <PlayerTag did={e.did} you={e.mine} link={!compact} size={compact ? 16 : 20} style={[styles.who, compact && styles.compact, e.mine && { color: colors.gold }]} />
           ) : (
             <Text style={[styles.who, compact && styles.compact]}>{e.who}</Text>
           )}

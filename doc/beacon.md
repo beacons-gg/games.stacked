@@ -33,6 +33,14 @@ A player's identity is a Beacon account: a key, not a login (`src/beacon/identit
 - **Names and avatars** live in the player's Beacon profile (`src/beacon/profiles.ts`), which any
   Beacon game can set. STACKED reads the newest copy that verifies from every server, and cleans
   names of control and bidirectional characters before showing them.
+- **Offensive names and avatars** are hidden when shown and refused when saved
+  (`src/beacon/moderation.ts`: the obscenity library's English set plus Dutch and hate terms), so
+  a name set in another Beacon game is checked too. Other players' photos aren't shown, only their
+  emoji avatars.
+- **Blocking and reporting.** Tapping another player's name opens their player screen. Block hides
+  their name, avatar and feed lines on that device (`src/storage/blocked.ts`); their scores still
+  count. Report opens an email to support with their ID, so an operator can block the account on
+  the server ([own-world.md](own-world.md#blocking-an-account)).
 
 ## Cards are signed items
 

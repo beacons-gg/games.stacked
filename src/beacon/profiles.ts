@@ -3,6 +3,7 @@ import { authorizationFromProfileEntry, buildProfile, type Wallet } from '@beaco
 import type { ProfileDoc } from '@beaconsgg/protocol-types';
 import { readJson, writeJson } from '@/storage/kv';
 import { getBeacon } from './client';
+import { isAcceptableEmoji, isOffensive } from './moderation';
 
 /**
  * Players' public Beacon profiles: the name and avatar they chose, signed by
@@ -49,15 +50,32 @@ export function subscribeProfiles(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/**
+ * Profiles loaded from the saved cache, not yet checked: the cache may predate
+ * the checks (or a newer word list). Each is checked when first used, so a
+ * large cache costs nothing at startup.
+ */
+const unscreened = new Set<string>();
+
+function cached(did: string): Cached | undefined {
+  const hit = cache.get(did);
+  if (hit && unscreened.delete(did)) hit.profile = screen(hit.profile);
+  return hit;
+}
+
 /** The cached profile, if any (undefined: never looked up). */
 export function cachedProfile(did: string): PlayerProfile | null | undefined {
-  return cache.get(did)?.profile;
+  return cached(did)?.profile;
 }
 
 function loadStore() {
   if (!loaded) {
     loaded = readJson<Record<string, Cached>>(STORE_KEY, {}).then((saved) => {
-      for (const [did, entry] of Object.entries(saved)) if (!cache.has(did)) cache.set(did, entry);
+      for (const [did, entry] of Object.entries(saved)) {
+        if (cache.has(did)) continue;
+        cache.set(did, entry);
+        unscreened.add(did);
+      }
       emit();
     });
   }
@@ -70,6 +88,7 @@ function saveStore() {
 }
 
 function remember(did: string, profile: PlayerProfile | null) {
+  unscreened.delete(did);
   cache.set(did, { profile, fetchedAt: Date.now() });
   emit();
   saveStore();
@@ -88,14 +107,28 @@ export function cleanName(raw: string): string {
   return Array.from(visible.replace(/\s+/g, ' ').trim()).slice(0, MAX_NAME_LENGTH).join('');
 }
 
-/** What we show from a signed profile; anything malformed is left out. */
+/** Why a name can't be saved, or null when it's fine (empty is fine: the generated nickname). */
+export function nameProblem(raw: string): string | null {
+  return isOffensive(cleanName(raw)) ? 'That name isn’t allowed. Pick another one.' : null;
+}
+
+/** The one rule for what STACKED shows of a profile: an offensive name or emoji avatar is left out. */
+function screen(profile: PlayerProfile | null): PlayerProfile | null {
+  if (!profile) return profile;
+  const name = profile.name && !isOffensive(profile.name) ? profile.name : null;
+  const emojiOk = !!profile.emoji && isAcceptableEmoji(profile.emoji);
+  const avatar = profile.emoji && !emojiOk ? null : profile.avatar;
+  return { ...profile, name, emoji: emojiOk ? profile.emoji : null, avatar };
+}
+
+/** What we show from a signed profile; anything malformed or offensive is left out. */
 export function readProfile(doc: ProfileDoc, imageUrlFor: (id: string) => string | null = () => null): PlayerProfile {
   const name = typeof doc.displayName === 'string' ? cleanName(doc.displayName) : '';
   const avatar = typeof doc.avatar === 'string' ? doc.avatar : '';
   const emoji = avatar.startsWith('emoji:') ? Array.from(avatar.slice(6).trim()).slice(0, 8).join('') : '';
   const image = avatar.startsWith('image:') ? imageUrlFor(avatar.slice(6)) : null;
   const kept = emoji ? `emoji:${emoji}` : image ? avatar : null;
-  return { name: name || null, emoji: emoji || null, imageUrl: image, avatar: kept, version: doc.version };
+  return screen({ name: name || null, emoji: emoji || null, imageUrl: image, avatar: kept, version: doc.version })!;
 }
 
 async function fetchBest(did: string): Promise<{ doc: ProfileDoc | null; origins: string[]; imageUrlFor: (id: string) => string | null }> {
@@ -111,7 +144,7 @@ async function fetchBest(did: string): Promise<{ doc: ProfileDoc | null; origins
  */
 export async function getProfile(did: string, maxAgeMs = OTHERS_MAX_AGE): Promise<PlayerProfile | null> {
   await loadStore();
-  const hit = cache.get(did);
+  const hit = cached(did);
   if (hit && Date.now() - hit.fetchedAt < maxAgeMs) return hit.profile;
   const running = inflight.get(did);
   if (running) return running;
@@ -140,6 +173,8 @@ export interface PublishResult {
  * services and fields other Beacon games added all carry forward.
  */
 export async function publishProfile(wallet: Wallet, change: { name: string; avatar: string | null }): Promise<PublishResult> {
+  const refused = nameProblem(change.name);
+  if (refused) throw new Error(refused);
   const did = wallet.account.did;
   const { client, servers } = await getBeacon();
   const origins = servers.map((s) => s.origin);

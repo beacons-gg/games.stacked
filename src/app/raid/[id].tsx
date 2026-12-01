@@ -16,6 +16,7 @@ import { DEFAULT_GAME_DATA as data, getUpgrade } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
 import { saveArea } from '@/location/area';
 import { getPosition } from '@/location/position';
+import { useBlockedPlayers } from '@/storage/blocked';
 import type { OwnedCard } from '@/storage/collection';
 import { claimRaidReward, raidReward } from '@/storage/raids';
 import { colors, formatScore, radius, textGlyphs, titleStyle } from '@/theme';
@@ -47,6 +48,7 @@ export default function RaidScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const beacon = useBeacon();
   const myDid = beacon.wallet?.account.did ?? null;
+  const blocked = useBlockedPlayers();
   const [raid, setRaid] = useState<RaidView | null | 'gone' | 'offline'>(null);
   const [now, setNow] = useState(() => Date.now());
   const [near, setNear] = useState(false);
@@ -139,6 +141,8 @@ export default function RaidScreen() {
   const joinable = open && canJoin(raid, myDid);
   const left = Math.max(0, raid.target - raid.total);
   const pct = Math.min(1, raid.total / Math.max(1, raid.target));
+  // Blocked players' hits are hidden (they still count), never your own.
+  const hits = raid.hits.filter((h) => h.by === myDid || !blocked.includes(h.by));
 
   /** One tap: check you're near the raid (once per visit), then start a raid run. */
   const play = async () => {
@@ -236,11 +240,11 @@ export default function RaidScreen() {
         )}
       </Panel>
 
-      {raid.hits.length ? (
+      {hits.length ? (
         <>
           <SectionLabel>HITS</SectionLabel>
           <Panel style={styles.gap}>
-            {raid.hits
+            {hits
               .slice(-8)
               .reverse()
               .map((h) => (

@@ -1,8 +1,9 @@
 import type { PlayerProfile } from '@/beacon/profiles';
-import { usePlayerProfile, playerName } from '@/hooks/use-profile';
+import { playerName, useShownPlayer } from '@/hooks/use-profile';
 import { colors } from '@/theme';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 
 /** A player's avatar: their photo, their emoji, or the first letter of their name. */
 export function Avatar({ did, profile, size = 28 }: { did: string; profile: PlayerProfile | null | undefined; size?: number }) {
@@ -22,16 +23,34 @@ export function Avatar({ did, profile, size = 28 }: { did: string; profile: Play
   );
 }
 
-/** A player's name and avatar, for a feed row or a line of text. */
-export function PlayerTag({ did, size = 18, style, you }: { did: string; size?: number; style?: StyleProp<TextStyle>; you?: boolean }) {
-  const profile = usePlayerProfile(did);
-  return (
-    <View style={styles.tag}>
-      <Avatar did={did} profile={profile} size={size} />
+/**
+ * A player's name and avatar, for a feed row or a line of text. Another
+ * player's tag opens their player screen (block, report), unless `link` is
+ * false: inside something that's already a button.
+ */
+export function PlayerTag({ did, size = 18, style, you, link = true }: { did: string; size?: number; style?: StyleProp<TextStyle>; you?: boolean; link?: boolean }) {
+  const shown = useShownPlayer(did, you);
+  const name = you ? 'You' : shown.name;
+  const tag = (
+    <>
+      <Avatar did={did} profile={shown.profile} size={size} />
       <Text style={style} numberOfLines={1}>
-        {you ? 'You' : playerName(did, profile)}
+        {name}
       </Text>
-    </View>
+    </>
+  );
+  if (you || !link) return <View style={styles.tag}>{tag}</View>;
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/player/[did]', params: { did } })}
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      accessibilityHint="Opens this player, to block or report them"
+      hitSlop={6}
+      style={({ pressed }) => [styles.tag, pressed && { opacity: 0.6 }]}
+    >
+      {tag}
+    </Pressable>
   );
 }
 
