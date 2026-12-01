@@ -238,12 +238,12 @@ export default function RaidScreen() {
         )}
       </Panel>
 
-      {raid.hits.some((h) => !blocked.includes(h.by)) ? (
+      {raid.hits.some((h) => h.by === myDid || !blocked.includes(h.by)) ? (
         <>
           <SectionLabel>HITS</SectionLabel>
           <Panel style={styles.gap}>
             {raid.hits
-              .filter((h) => !blocked.includes(h.by))
+              .filter((h) => h.by === myDid || !blocked.includes(h.by))
               .slice(-8)
               .reverse()
               .map((h) => (

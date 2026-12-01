@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { playerNickname } from '@/world';
+import { ADJECTIVES, ANIMALS } from '@/world';
 import { isAcceptableEmoji, isOffensive } from '../moderation';
 import { nameProblem } from '../profiles';
 
@@ -17,15 +17,14 @@ describe('moderation', () => {
   });
 
   it('leaves ordinary names alone', () => {
-    for (const name of ['Zoe', 'Grape Ape', 'Hoera', 'Catering Carl', 'Scunthorpe', 'Assassin', 'Lullaby', 'Kutya', 'Dickens', 'Analyst', 'Shitake', 'Cockburn', 'Sussex', 'Mongolia', 'Hans de Vries', 'A B Cee']) {
+    for (const name of ['Zoe', 'Grape Ape', 'Hoera', 'Catering Carl', 'Scunthorpe', 'Assassin', 'Lullaby', 'Kutya', 'Dickens', 'Analyst', 'Shitake', 'Cockburn', 'Sussex', 'Mongolia', 'Hans de Vries', 'A B Cee', 'Nazir', 'Nazia', 'Neukom', 'Teringa', 'Whitler']) {
       expect(isOffensive(name), name).toBe(false);
     }
   });
 
   it('never flags a generated nickname', () => {
-    for (let i = 0; i < 20_000; i++) {
-      const nick = playerNickname(`did:key:z6Mk${i.toString(36)}`);
-      expect(isOffensive(nick), nick).toBe(false);
+    for (const adjective of ADJECTIVES) {
+      for (const animal of ANIMALS) expect(isOffensive(`${adjective} ${animal}`), `${adjective} ${animal}`).toBe(false);
     }
   });
 
@@ -37,6 +36,9 @@ describe('moderation', () => {
     expect(isAcceptableEmoji('🖕🏽')).toBe(false);
     expect(isAcceptableEmoji('FUCK')).toBe(false);
     expect(isAcceptableEmoji('🦊a')).toBe(false);
+    expect(isAcceptableEmoji('🇫🇺🇨🇰')).toBe(false);
+    expect(isAcceptableEmoji('🅵🆄🅲🅺')).toBe(false);
+    expect(isAcceptableEmoji('🄵🅄🄲🄺')).toBe(false);
     expect(isAcceptableEmoji('')).toBe(false);
   });
 

@@ -18,12 +18,16 @@ function set(next: readonly string[]) {
   listeners.forEach((l) => l());
 }
 
-readJson<string[]>(KEY, []).then((saved) => {
+const loading = readJson<string[]>(KEY, []).then((saved) => {
   const early = changedBeforeLoad!;
   changedBeforeLoad = null;
   set([...new Set([...saved, ...early.add])].filter((did) => !early.drop.has(did)));
-  if (early.add.size || early.drop.size) writeJson(KEY, blocked);
 });
+
+/** Saved only once the saved list is in, so an early block never overwrites it with a partial list. */
+function persist() {
+  void loading.then(() => writeJson(KEY, blocked));
+}
 
 export function isBlocked(did: string): boolean {
   return blocked.includes(did);
@@ -34,14 +38,14 @@ export function blockPlayer(did: string): void {
   changedBeforeLoad?.add.add(did);
   changedBeforeLoad?.drop.delete(did);
   set([...blocked, did]);
-  writeJson(KEY, blocked);
+  persist();
 }
 
 export function unblockPlayer(did: string): void {
   changedBeforeLoad?.drop.add(did);
   changedBeforeLoad?.add.delete(did);
   set(blocked.filter((d) => d !== did));
-  writeJson(KEY, blocked);
+  persist();
 }
 
 /** The blocked identities, oldest first; re-renders when the list changes. */

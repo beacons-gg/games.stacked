@@ -25,6 +25,7 @@ export default function PlayerScreen() {
   const [reported, setReported] = useState(false);
   const name = playerName(did, profile);
 
+  if (beacon.status === 'unknown') return <Screen kicker="PLAYER">{null}</Screen>;
   if (did === beacon.wallet?.account.did) {
     return (
       <Screen kicker="PLAYER" title="That’s you">
@@ -36,7 +37,7 @@ export default function PlayerScreen() {
   const report = async () => {
     const sent = await emailSupport(
       'Report a player',
-      `Player ID: ${did}\nName shown: ${name}\n\nWhat happened (their name, their avatar, or something else):\n`,
+      `Player ID: ${did}\nName shown in STACKED: ${name}\n\nWhat happened (their name, their avatar, or something else):\n`,
     );
     setNoMail(!sent);
     setReported(true);

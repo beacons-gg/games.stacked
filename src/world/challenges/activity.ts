@@ -32,11 +32,11 @@ export function formatAgo(ms: number): string {
   return `${formatDuration(ms)} ago`;
 }
 
-const ADJECTIVES = [
+export const ADJECTIVES = [
   'Lucky', 'Wild', 'Golden', 'Sly', 'Bold', 'Quiet', 'Rapid', 'Neon', 'Cosmic', 'Brave', 'Clever', 'Dizzy',
   'Electric', 'Fuzzy', 'Glitchy', 'Happy', 'Icy', 'Jolly', 'Mighty', 'Nimble', 'Plucky', 'Royal', 'Shiny', 'Velvet',
 ];
-const ANIMALS = [
+export const ANIMALS = [
   'Otter', 'Fox', 'Raven', 'Badger', 'Heron', 'Lynx', 'Panda', 'Gecko', 'Moth', 'Puffin', 'Hare', 'Owl',
   'Koi', 'Bison', 'Crane', 'Falcon', 'Mole', 'Newt', 'Seal', 'Stoat', 'Toad', 'Wren', 'Yak', 'Zebra',
 ];
@@ -71,9 +71,14 @@ export function itemTime(unique: string): number | null {
   }
 }
 
-/** The latest contributions, newest first, without duplicates (beacon.server#3). */
-export function recentActivity(state: ChallengeRoomState | null | undefined, myDid: string | null, limit = 8): ActivityEntry[] {
+/**
+ * The latest contributions, newest first, without duplicates (beacon.server#3).
+ * Lines from `hidden` players (blocked on this device) are left out before the
+ * limit, so the feed stays full; the player's own lines never are.
+ */
+export function recentActivity(state: ChallengeRoomState | null | undefined, myDid: string | null, limit = 8, hidden: readonly string[] = []): ActivityEntry[] {
   return uniqueContents(state)
+    .filter((i) => !i.owner || i.owner === myDid || !hidden.includes(i.owner))
     .map((i) => ({
       unique: i.unique,
       did: i.owner ?? null,

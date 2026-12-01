@@ -9,6 +9,7 @@ import { cardFromId, cardId, cardLabel, DEFAULT_GAME_DATA, getUpgrade, getVarian
 import { useBeacon } from '@/hooks/use-beacon';
 import { useChallenge } from '@/hooks/use-challenge';
 import { contributedBy, loadContributions, type Contribution, type OwnedCard } from '@/storage/collection';
+import { useBlockedPlayers } from '@/storage/blocked';
 import { loadRun } from '@/storage/saves';
 import { colors, formatScore, textGlyphs } from '@/theme';
 import { haptic } from '@/utils/haptics';
@@ -52,6 +53,7 @@ export default function ChallengeScreen() {
   const beacon = useBeacon();
   const myDid = beacon.wallet?.account.did ?? null;
   const live = useChallenge(def, myDid);
+  const blocked = useBlockedPlayers();
   const [allContributions, setContributions] = useState<Contribution[]>([]);
   const [hasSavedRun, setHasSavedRun] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -128,7 +130,7 @@ export default function ChallengeScreen() {
 
   const reward = def.rewards[0].card;
   const phase = challengePhase(def, progress);
-  const feed = recentActivity(live.roomState, myDid, 6);
+  const feed = recentActivity(live.roomState, myDid, 6, blocked);
   const share = impactShare(progress);
   const example = rewardExample(reward.rank, reward.suit, reward.variant);
   const rankWord = `${rankLabel(reward.rank)}s`;

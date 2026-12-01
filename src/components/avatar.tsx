@@ -36,9 +36,10 @@ export function shownProfile(profile: PlayerProfile | null | undefined, blocked:
 
 /**
  * A player's name and avatar, for a feed row or a line of text. Another
- * player's tag opens their player screen (block, report).
+ * player's tag opens their player screen (block, report), unless `link` is
+ * false: inside something that's already a button.
  */
-export function PlayerTag({ did, size = 18, style, you }: { did: string; size?: number; style?: StyleProp<TextStyle>; you?: boolean }) {
+export function PlayerTag({ did, size = 18, style, you, link = true }: { did: string; size?: number; style?: StyleProp<TextStyle>; you?: boolean; link?: boolean }) {
   const blocked = useBlockedPlayers().includes(did);
   const profile = usePlayerProfile(did);
   const shown = you ? profile : shownProfile(profile, blocked);
@@ -51,7 +52,7 @@ export function PlayerTag({ did, size = 18, style, you }: { did: string; size?: 
       </Text>
     </>
   );
-  if (you) return <View style={styles.tag}>{tag}</View>;
+  if (you || !link) return <View style={styles.tag}>{tag}</View>;
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/player/[did]', params: { did } })}

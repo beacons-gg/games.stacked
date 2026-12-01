@@ -55,10 +55,19 @@ export function cachedProfile(did: string): PlayerProfile | null | undefined {
   return cache.get(did)?.profile;
 }
 
+/** A cached profile checked again, since the cache may predate the checks (or a newer word list). */
+function rescreen(profile: PlayerProfile | null): PlayerProfile | null {
+  if (!profile) return profile;
+  const name = profile.name && !isOffensive(profile.name) ? profile.name : null;
+  const emojiOk = !!profile.emoji && isAcceptableEmoji(profile.emoji);
+  const avatar = profile.avatar?.startsWith('emoji:') && !emojiOk ? null : profile.avatar;
+  return { ...profile, name, emoji: emojiOk ? profile.emoji : null, avatar };
+}
+
 function loadStore() {
   if (!loaded) {
     loaded = readJson<Record<string, Cached>>(STORE_KEY, {}).then((saved) => {
-      for (const [did, entry] of Object.entries(saved)) if (!cache.has(did)) cache.set(did, entry);
+      for (const [did, entry] of Object.entries(saved)) if (!cache.has(did)) cache.set(did, { ...entry, profile: rescreen(entry.profile) });
       emit();
     });
   }
