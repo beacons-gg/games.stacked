@@ -9,8 +9,6 @@ import { readJson, writeJson } from './kv';
 const KEY = 'blocked-players';
 
 let blocked: readonly string[] = [];
-/** Blocks and unblocks made before the saved list finished loading win over it. */
-let changedBeforeLoad: { add: Set<string>; drop: Set<string> } | null = { add: new Set(), drop: new Set() };
 const listeners = new Set<() => void>();
 
 function set(next: readonly string[]) {
@@ -18,44 +16,32 @@ function set(next: readonly string[]) {
   listeners.forEach((l) => l());
 }
 
-const loading = readJson<string[]>(KEY, []).then((saved) => {
-  const early = changedBeforeLoad!;
-  changedBeforeLoad = null;
-  set([...new Set([...saved, ...early.add])].filter((did) => !early.drop.has(did)));
-});
+const loading = readJson<string[]>(KEY, []).then(set);
 
-/** Saved only once the saved list is in, so an early block never overwrites it with a partial list. */
-function persist() {
-  void loading.then(() => writeJson(KEY, blocked));
-}
-
-export function isBlocked(did: string): boolean {
-  return blocked.includes(did);
+/** Every change waits for the saved list, so an early block never overwrites it with a partial one. */
+function change(fn: (list: readonly string[]) => readonly string[]) {
+  void loading.then(() => {
+    set(fn(blocked));
+    writeJson(KEY, blocked);
+  });
 }
 
 export function blockPlayer(did: string): void {
-  if (isBlocked(did)) return;
-  changedBeforeLoad?.add.add(did);
-  changedBeforeLoad?.drop.delete(did);
-  set([...blocked, did]);
-  persist();
+  change((list) => (list.includes(did) ? list : [...list, did]));
 }
 
 export function unblockPlayer(did: string): void {
-  changedBeforeLoad?.drop.add(did);
-  changedBeforeLoad?.add.delete(did);
-  set(blocked.filter((d) => d !== did));
-  persist();
+  change((list) => list.filter((d) => d !== did));
 }
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+const snapshot = () => blocked;
 
 /** The blocked identities, oldest first; re-renders when the list changes. */
 export function useBlockedPlayers(): readonly string[] {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => blocked,
-    () => blocked,
-  );
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
 }

@@ -3,12 +3,12 @@
  * things a player can do about someone: block them (on this device) and
  * report them to the people who run STACKED.
  */
-import { Avatar, shownProfile } from '@/components/avatar';
+import { Avatar } from '@/components/avatar';
 import { Screen, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
 import { useBeacon } from '@/hooks/use-beacon';
-import { playerName, usePlayerProfile } from '@/hooks/use-profile';
-import { blockPlayer, unblockPlayer, useBlockedPlayers } from '@/storage/blocked';
+import { useShownPlayer } from '@/hooks/use-profile';
+import { blockPlayer, unblockPlayer } from '@/storage/blocked';
 import { colors, monoFont, titleStyle } from '@/theme';
 import { emailSupport, SUPPORT_EMAIL } from '@/utils/contact';
 import { haptic } from '@/utils/haptics';
@@ -19,11 +19,8 @@ import { StyleSheet, Text, View } from 'react-native';
 export default function PlayerScreen() {
   const { did } = useLocalSearchParams<{ did: string }>();
   const beacon = useBeacon();
-  const blocked = useBlockedPlayers().includes(did);
-  const profile = shownProfile(usePlayerProfile(did), blocked);
-  const [noMail, setNoMail] = useState(false);
-  const [reported, setReported] = useState(false);
-  const name = playerName(did, profile);
+  const { profile, name, blocked } = useShownPlayer(did);
+  const [reported, setReported] = useState<null | 'sent' | 'no-mail'>(null);
 
   if (beacon.status === 'unknown') return <Screen kicker="PLAYER">{null}</Screen>;
   if (did === beacon.wallet?.account.did) {
@@ -39,8 +36,7 @@ export default function PlayerScreen() {
       'Report a player',
       `Player ID: ${did}\nName shown in STACKED: ${name}\n\nWhat happened (their name, their avatar, or something else):\n`,
     );
-    setNoMail(!sent);
-    setReported(true);
+    setReported(sent ? 'sent' : 'no-mail');
   };
 
   return (
@@ -62,7 +58,7 @@ export default function PlayerScreen() {
 
       <Panel style={styles.gap}>
         <Text style={text.kicker}>BLOCK</Text>
-        <Text style={styles.p}>
+        <Text style={text.body}>
           {blocked
             ? 'Unblock to see their name and avatar again.'
             : 'Hide their name and avatar on this device, and their lines in challenge and raid feeds. Their scores still count.'}
@@ -80,18 +76,18 @@ export default function PlayerScreen() {
 
       <Panel style={styles.gap}>
         <Text style={text.kicker}>REPORT</Text>
-        <Text style={styles.p}>
+        <Text style={text.body}>
           Offensive name or avatar, or cheating? Report it to the people who run STACKED. They can block a player from our
           servers.
         </Text>
         <Button label="Report this player" variant="secondary" onPress={report} />
         {reported ? (
-          <Text style={styles.p}>
-            {noMail ? `No mail app opened. Email ${SUPPORT_EMAIL} with the player ID above.` : 'Thanks. Send the email to finish the report.'}
+          <Text style={text.body}>
+            {reported === 'no-mail' ? `No mail app opened. Email ${SUPPORT_EMAIL} with the player ID above.` : 'Thanks. Send the email to finish the report.'}
             {blocked ? '' : ' You can block them too.'}
           </Text>
         ) : null}
-        {noMail ? (
+        {reported === 'no-mail' ? (
           <Text style={styles.email} selectable>
             {SUPPORT_EMAIL}
           </Text>
@@ -105,7 +101,6 @@ const styles = StyleSheet.create({
   gap: { gap: 8 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   big: { color: colors.gold, fontSize: 24, ...titleStyle() },
-  p: { color: colors.textDim, fontSize: 14, lineHeight: 21 },
   mono: { color: colors.textMute, fontSize: 11, fontFamily: monoFont },
   email: { color: colors.text, fontSize: 15, fontWeight: '700' },
 });

@@ -1,6 +1,5 @@
 import type { PlayerProfile } from '@/beacon/profiles';
-import { usePlayerProfile, playerName } from '@/hooks/use-profile';
-import { useBlockedPlayers } from '@/storage/blocked';
+import { playerName, useShownPlayer } from '@/hooks/use-profile';
 import { colors } from '@/theme';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -25,28 +24,16 @@ export function Avatar({ did, profile, size = 28 }: { did: string; profile: Play
 }
 
 /**
- * What we show of another player: nothing of a blocked player beyond their
- * generated nickname, and no photos (STACKED can't check a photo, so only
- * emoji avatars from other players show).
- */
-export function shownProfile(profile: PlayerProfile | null | undefined, blocked: boolean): PlayerProfile | null | undefined {
-  if (blocked) return null;
-  return profile?.imageUrl ? { ...profile, imageUrl: null } : profile;
-}
-
-/**
  * A player's name and avatar, for a feed row or a line of text. Another
  * player's tag opens their player screen (block, report), unless `link` is
  * false: inside something that's already a button.
  */
 export function PlayerTag({ did, size = 18, style, you, link = true }: { did: string; size?: number; style?: StyleProp<TextStyle>; you?: boolean; link?: boolean }) {
-  const blocked = useBlockedPlayers().includes(did);
-  const profile = usePlayerProfile(did);
-  const shown = you ? profile : shownProfile(profile, blocked);
-  const name = you ? 'You' : playerName(did, shown);
+  const shown = useShownPlayer(did, you);
+  const name = you ? 'You' : shown.name;
   const tag = (
     <>
-      <Avatar did={did} profile={shown} size={size} />
+      <Avatar did={did} profile={shown.profile} size={size} />
       <Text style={style} numberOfLines={1}>
         {name}
       </Text>

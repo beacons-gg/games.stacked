@@ -331,7 +331,7 @@ function BlockedPanel() {
       {blocked.map((did) => (
         <View key={did} style={styles.who}>
           <View style={{ flex: 1 }}>
-            <PlayerTag did={did} style={styles.p} />
+            <PlayerTag did={did} style={text.body} />
           </View>
           <Button label="Unblock" variant="ghost" onPress={() => unblockPlayer(did)} />
         </View>

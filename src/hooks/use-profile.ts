@@ -1,4 +1,5 @@
 import { cachedProfile, getProfile, subscribeProfiles, type PlayerProfile } from '@/beacon/profiles';
+import { useBlockedPlayers } from '@/storage/blocked';
 import { playerNickname } from '@/world';
 import { useEffect, useSyncExternalStore } from 'react';
 
@@ -25,4 +26,17 @@ export function usePlayerProfile(did: string | null | undefined, maxAgeMs?: numb
 /** The name to show: the one they chose, or their generated nickname. */
 export function playerName(did: string, profile: PlayerProfile | null | undefined): string {
   return profile?.name ?? playerNickname(did);
+}
+
+/**
+ * A player as STACKED shows them, the one place that decides it. Another
+ * player who's blocked shows only as their generated nickname, and other
+ * players' photos aren't shown (STACKED can't check a photo, so only their
+ * emoji avatars show). `self`: the player themselves, shown as they are.
+ */
+export function useShownPlayer(did: string, self = false): { profile: PlayerProfile | null | undefined; name: string; blocked: boolean } {
+  const blocked = useBlockedPlayers().includes(did) && !self;
+  const profile = usePlayerProfile(did);
+  const shown = self ? profile : blocked ? null : profile?.imageUrl ? { ...profile, imageUrl: null } : profile;
+  return { profile: shown, name: playerName(did, shown), blocked };
 }

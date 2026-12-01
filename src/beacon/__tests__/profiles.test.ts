@@ -72,6 +72,12 @@ describe('profiles', () => {
     expect(readProfile(buildProfile(w.account, { devices: [], displayName: 'Zoe', avatar: 'emoji:SHIT' }))).toMatchObject({ name: 'Zoe', emoji: null });
   });
 
+  it('refuses to publish an offensive name', async () => {
+    const w = createWallet();
+    await expect(publishProfile(w, { name: 'sh1t', avatar: null })).rejects.toThrow(/isn’t allowed/);
+    expect(stores['https://a.test'].size).toBe(0);
+  });
+
   it('publishes a signed profile to every server, and finds it again', async () => {
     const w = createWallet();
     const r = await publishProfile(w, { name: 'Zoe', avatar: 'emoji:🦊' });

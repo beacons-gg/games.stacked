@@ -46,7 +46,9 @@ const BAD_EMOJI = ['🖕'];
 
 /** True when a name (or any short public text) contains an offensive word. */
 export function isOffensive(text: string): boolean {
-  return matcher.hasMatch(text) || matcher.hasMatch(joinSpelledOut(text));
+  if (matcher.hasMatch(text)) return true;
+  const joined = joinSpelledOut(text);
+  return joined !== text && matcher.hasMatch(joined);
 }
 
 /** Letter-shaped emoji as the letters they show: 🇫🇺 → FU, 🅵 → F, Ⓕ → F. Flags read as country codes. */
@@ -75,6 +77,7 @@ function emojiLetters(emoji: string): string {
  */
 export function isAcceptableEmoji(emoji: string): boolean {
   if (!emoji || /[\p{L}\p{N}]/u.test(emoji)) return false;
-  if (isOffensive(emojiLetters(emoji))) return false;
+  const letters = emojiLetters(emoji);
+  if (letters && isOffensive(letters)) return false;
   return !BAD_EMOJI.some((bad) => emoji.includes(bad));
 }

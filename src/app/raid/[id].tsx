@@ -141,6 +141,8 @@ export default function RaidScreen() {
   const joinable = open && canJoin(raid, myDid);
   const left = Math.max(0, raid.target - raid.total);
   const pct = Math.min(1, raid.total / Math.max(1, raid.target));
+  // Blocked players' hits are hidden (they still count), never your own.
+  const hits = raid.hits.filter((h) => h.by === myDid || !blocked.includes(h.by));
 
   /** One tap: check you're near the raid (once per visit), then start a raid run. */
   const play = async () => {
@@ -238,12 +240,11 @@ export default function RaidScreen() {
         )}
       </Panel>
 
-      {raid.hits.some((h) => h.by === myDid || !blocked.includes(h.by)) ? (
+      {hits.length ? (
         <>
           <SectionLabel>HITS</SectionLabel>
           <Panel style={styles.gap}>
-            {raid.hits
-              .filter((h) => h.by === myDid || !blocked.includes(h.by))
+            {hits
               .slice(-8)
               .reverse()
               .map((h) => (
