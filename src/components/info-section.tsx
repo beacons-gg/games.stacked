@@ -15,13 +15,12 @@ export function InfoSection({ title, children }: { title: string; children: Reac
   );
 }
 
-/** A paragraph in an InfoSection. Selectable, so an address or a sentence can be copied. */
+/**
+ * A paragraph in an InfoSection. Not selectable: on Android a selectable
+ * Text swallows taps on the links nested in it.
+ */
 export function P({ children }: { children: ReactNode }) {
-  return (
-    <Text style={text.body} selectable>
-      {children}
-    </Text>
-  );
+  return <Text style={text.body}>{children}</Text>;
 }
 
 const styles = StyleSheet.create({ gap: { gap: 8 } });

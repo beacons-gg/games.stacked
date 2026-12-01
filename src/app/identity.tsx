@@ -418,7 +418,7 @@ export default function IdentityScreen() {
       kicker="BEACON"
       title="Your identity"
       intro={`Your Beacon identity is how STACKED knows a card or a score is yours. ${
-        beacon.needsPassphrase ? 'It’s kept in this browser under a passphrase you choose' : 'STACKED made it on this phone the first time you opened it'
+        beacon.needsPassphrase ? 'It’s kept in this browser under a passphrase you choose' : 'STACKED makes one on first launch, or you bring yours with its recovery phrase'
       }: no account, no email, no password. It’s a signing key, not a crypto wallet: no blockchain, no tokens, nothing to buy. The same recovery phrase works in every Beacon game.`}
     >
 
@@ -448,7 +448,10 @@ export default function IdentityScreen() {
             <Link href="/support" style={text.link}>
               Support
             </Link>
-            {`   ·   ${SUPPORT_EMAIL}`}
+            {'   ·   '}
+            <Link href={`mailto:${SUPPORT_EMAIL}`} style={text.link}>
+              {SUPPORT_EMAIL}
+            </Link>
           </Text>
     </Screen>
   );

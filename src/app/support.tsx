@@ -28,10 +28,14 @@ export default function SupportScreen() {
       <InfoSection title="CONTACT">
         <P>Email {SUPPORT_EMAIL}. Say what happened and, for a problem, the version below.</P>
         <Button label="Email support" variant="secondary" onPress={write} />
-        {noMail ? <Text style={text.bad}>No mail app opened. Write to {SUPPORT_EMAIL} from any email account.</Text> : null}
+        {noMail ? (
+          <Text style={text.note} selectable>
+            If no email opened, write to {SUPPORT_EMAIL} from any email account.
+          </Text>
+        ) : null}
         <P>
           Bugs and ideas can also go on GitHub:{' '}
-          <Link href={ISSUES_URL} style={text.link}>
+          <Link href={ISSUES_URL} target="_blank" style={text.link}>
             STACKED issues
           </Link>
           . Never post your recovery phrase anywhere.
@@ -43,13 +47,16 @@ export default function SupportScreen() {
 
       <InfoSection title="A NEW PHONE, OR A LOST ONE">
         <P>
-          Your cards belong to your Beacon identity, and its recovery phrase is the only way to bring it to another device. Write it
-          down from{' '}
+          Your cards belong to your Beacon identity, and its recovery phrase is the only way to bring it to another device. On a
+          phone, write it down from{' '}
           <Link href="/identity" style={text.link}>
             Your identity
           </Link>{' '}
-          → Show recovery phrase. On the new device, enter it under Use a different identity. We can’t recover an identity without
-          its phrase: we never have it.
+          → Show recovery phrase. In a browser it’s shown once, when the identity is created.
+        </P>
+        <P>
+          On the new device, open Your identity and enter the phrase: under Use a different identity, or Restore when there’s no
+          identity there yet. We can’t recover an identity without its phrase: we never have it.
         </P>
       </InfoSection>
 

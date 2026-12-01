@@ -83,7 +83,7 @@ export default function PlayerScreen() {
         <Button label="Report this player" variant="secondary" onPress={report} />
         {reported ? (
           <Text style={text.body}>
-            {reported === 'no-mail' ? `No mail app opened. Email ${SUPPORT_EMAIL} with the player ID above.` : 'Thanks. Send the email to finish the report.'}
+            {reported === 'no-mail' ? `If no email opened, write to ${SUPPORT_EMAIL} with the player ID above.` : 'Thanks. Send the email to finish the report.'}
             {blocked ? '' : ' You can block them too.'}
           </Text>
         ) : null}

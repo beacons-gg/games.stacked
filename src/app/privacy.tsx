@@ -10,7 +10,7 @@ import { SUPPORT_EMAIL } from '@/utils/contact';
 import { Link } from 'expo-router';
 import { Text } from 'react-native';
 
-export const PRIVACY_UPDATED = '1 December 2026';
+const PRIVACY_UPDATED = '1 December 2026';
 
 export default function PrivacyScreen() {
   return (
@@ -65,6 +65,14 @@ export default function PrivacyScreen() {
         <P>
           Like any internet service, our servers see your IP address when you connect. We use it to run the service and stop abuse,
           not to identify you.
+        </P>
+      </InfoSection>
+
+      <InfoSection title="EMAIL">
+        <P>
+          When you email us, or report a player (which opens an email from your own mail app), we get what you send: your email
+          address and message, and for a report the player’s ID and the name STACKED showed. We use it to answer you and to act on
+          the report.
         </P>
       </InfoSection>
 
