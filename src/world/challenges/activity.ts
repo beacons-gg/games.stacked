@@ -1,0 +1,99 @@
+import { decodeTime } from 'ulid';
+import type { ChallengeDefinition } from '../types';
+import { uniqueContents, type ChallengeProgress, type ChallengeRoomState } from './progress';
+
+/** Where a challenge is in its life, for the banner at the top of its screen. */
+export type ChallengePhase =
+  | { kind: 'upcoming'; startsInMs: number }
+  | { kind: 'open'; endsInMs: number }
+  | { kind: 'goal-reached'; endsInMs: number }
+  | { kind: 'ended' };
+
+export function challengePhase(def: ChallengeDefinition, progress: ChallengeProgress | null, now = Date.now()): ChallengePhase {
+  const startsInMs = def.startsAt ? Date.parse(def.startsAt) - now : 0;
+  if (startsInMs > 0 || progress?.upcoming) return { kind: 'upcoming', startsInMs: Math.max(0, startsInMs) };
+  const endsInMs = Date.parse(def.endsAt) - now;
+  if (endsInMs <= 0 || (progress && !progress.open)) return { kind: 'ended' };
+  return progress?.goalReached ? { kind: 'goal-reached', endsInMs } : { kind: 'open', endsInMs };
+}
+
+export function formatDuration(ms: number): string {
+  if (ms <= 0) return 'now';
+  const m = Math.floor(ms / 60_000);
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m % 60}m`;
+  return `${Math.max(1, m)}m`;
+}
+
+export function formatAgo(ms: number): string {
+  if (ms < 60_000) return 'just now';
+  return `${formatDuration(ms)} ago`;
+}
+
+const ADJECTIVES = [
+  'Lucky', 'Wild', 'Golden', 'Sly', 'Bold', 'Quiet', 'Rapid', 'Neon', 'Cosmic', 'Brave', 'Clever', 'Dizzy',
+  'Electric', 'Fuzzy', 'Glitchy', 'Happy', 'Icy', 'Jolly', 'Mighty', 'Nimble', 'Plucky', 'Royal', 'Shiny', 'Velvet',
+];
+const ANIMALS = [
+  'Otter', 'Fox', 'Raven', 'Badger', 'Heron', 'Lynx', 'Panda', 'Gecko', 'Moth', 'Puffin', 'Hare', 'Owl',
+  'Koi', 'Bison', 'Crane', 'Falcon', 'Mole', 'Newt', 'Seal', 'Stoat', 'Toad', 'Wren', 'Yak', 'Zebra',
+];
+
+/**
+ * A friendly, stable nickname for a Beacon identity. Purely cosmetic and not
+ * unique (players can share one); it exists so the feed shows people, not keys.
+ */
+export function playerNickname(did: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < did.length; i++) h = Math.imul(h ^ did.charCodeAt(i), 16777619) >>> 0;
+  return `${ADJECTIVES[h % ADJECTIVES.length]} ${ANIMALS[Math.floor(h / ADJECTIVES.length) % ANIMALS.length]}`;
+}
+
+export interface ActivityEntry {
+  unique: string;
+  /** Who contributed (their identity), to look up their profile; null if unknown. */
+  did: string | null;
+  /** Their generated nickname ('You' for the player), shown until a profile is found. */
+  who: string;
+  mine: boolean;
+  score: number;
+  /** When it was contributed (from the item's ULID), ms since epoch; null if unknown. */
+  at: number | null;
+}
+
+export function itemTime(unique: string): number | null {
+  try {
+    return decodeTime(unique);
+  } catch {
+    return null;
+  }
+}
+
+/** The latest contributions, newest first, without duplicates (beacon.server#3). */
+export function recentActivity(state: ChallengeRoomState | null | undefined, myDid: string | null, limit = 8): ActivityEntry[] {
+  return uniqueContents(state)
+    .map((i) => ({
+      unique: i.unique,
+      did: i.owner ?? null,
+      who: i.owner === myDid ? 'You' : i.owner ? playerNickname(i.owner) : 'Someone',
+      mine: !!myDid && i.owner === myDid,
+      score: Number(i.match?.levels?.score ?? 0) || 0,
+      at: itemTime(i.unique),
+    }))
+    .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
+    .slice(0, limit);
+}
+
+/** The player's share of the community total, 0..1. */
+export function impactShare(progress: ChallengeProgress | null): number {
+  if (!progress?.me || progress.total <= 0) return 0;
+  return progress.me.contributed / progress.total;
+}
+
+/** A short span as a clock: "4:07". */
+export function formatClock(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}

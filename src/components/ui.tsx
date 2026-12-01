@@ -1,0 +1,103 @@
+import { colors, radius } from '@/theme';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+
+export function Button({
+  label,
+  sublabel,
+  onPress,
+  variant = 'primary',
+  disabled,
+  style,
+  size = 'md',
+}: {
+  label: string;
+  sublabel?: string;
+  onPress: () => void;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  disabled?: boolean;
+  style?: ViewStyle;
+  size?: 'md' | 'lg';
+}) {
+  const palette = {
+    primary: { bg: colors.gold, fg: colors.bgDeep, border: colors.goldEdge },
+    secondary: { bg: colors.panelHi, fg: colors.text, border: colors.line },
+    ghost: { bg: 'transparent', fg: colors.textDim, border: 'transparent' },
+    danger: { bg: colors.dangerBg, fg: colors.mult, border: colors.dangerEdge },
+  }[variant];
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        styles.button,
+        size === 'lg' && styles.lg,
+        { backgroundColor: palette.bg, borderColor: palette.border, opacity: disabled ? 0.4 : 1 },
+        pressed && !disabled && { transform: [{ translateY: 2 }], opacity: 0.9 },
+        style,
+      ]}
+    >
+      <Text style={[styles.label, size === 'lg' && styles.lgLabel, { color: palette.fg }]} numberOfLines={1} adjustsFontSizeToFit>
+        {label}
+      </Text>
+      {sublabel ? <Text style={[styles.sub, { color: palette.fg }]}>{sublabel}</Text> : null}
+    </Pressable>
+  );
+}
+
+export function Panel({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.panel, style]}>
+      {/* Deco double rule: a hairline just inside the border, in the border's colour. */}
+      <View pointerEvents="none" style={[styles.innerRule, { borderColor: StyleSheet.flatten(style)?.borderColor ?? colors.line }]} />
+      {children}
+    </View>
+  );
+}
+
+export function Pips({ total, left, color }: { total: number; left: number; color: string }) {
+  return (
+    <View style={styles.pips}>
+      {Array.from({ length: total }, (_, i) => (
+        <View key={i} style={[styles.pip, { borderColor: color, backgroundColor: i < left ? color : 'transparent' }]} />
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    minHeight: 52,
+    borderRadius: radius,
+    borderWidth: 1,
+    borderBottomWidth: 2,
+    paddingHorizontal: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lg: { minHeight: 68 },
+  label: { fontSize: 17, fontWeight: '900', letterSpacing: 1 },
+  lgLabel: { fontSize: 24, letterSpacing: 3 },
+  sub: { fontSize: 11, fontWeight: '700', opacity: 0.75, marginTop: 1 },
+  panel: {
+    backgroundColor: colors.panel,
+    borderRadius: radius,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 14,
+  },
+  innerRule: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+    right: 4,
+    bottom: 4,
+    borderWidth: 1,
+    borderRadius: radius - 2,
+    opacity: 0.55,
+  },
+  pips: { flexDirection: 'row', gap: 4 },
+  pip: { width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
+});

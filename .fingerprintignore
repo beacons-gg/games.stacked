@@ -1,0 +1,22 @@
+# Gradle compiles these included-build plugins in place during a local Android build and
+# writes its output into node_modules. Without these rules a local release build hashes
+# those half-written folders, embeds an unstable runtime version, and never matches the
+# updates that `eas update` publishes. (EAS Build passes its own precomputed fingerprint,
+# so cloud builds were never affected.)
+node_modules/**/.gradle/**
+node_modules/**/.kotlin/**
+node_modules/**/*gradle-plugin/build/**
+node_modules/@react-native/gradle-plugin/*/build/**
+
+# React Native's Gradle tooling rewrites some libraries' android/src/main/AndroidManifest.xml
+# in place during a local Android build (it strips the legacy package="" attribute). EAS
+# installs pristine copies, so the fingerprint computed on the uploading machine stopped
+# matching the one computed on EAS and iOS builds failed with "Runtime version mismatch".
+# A library's real native changes come with a version bump, and its package.json is still
+# hashed.
+node_modules/**/android/src/main/AndroidManifest.xml
+
+# eas.json only picks build profiles (APK vs bundle, channel, distribution); the app's server
+# settings come from EAS environments, not from here. Hashing it meant that adding a build
+# profile silently cut every installed build off from OTA updates.
+eas.json

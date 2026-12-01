@@ -1,0 +1,29 @@
+{
+  "agree": true,
+  "name": "STACKED",
+  "slugs": [
+    "stacked"
+  ],
+  "line": "A quick poker roguelike: stack multipliers in 2–5 minute runs, then play for collectible cards in challenges, stacks and raids at real places.",
+  "status": "beta",
+  "platforms": [
+    "ios",
+    "android",
+    "web"
+  ],
+  "creatorName": "NorthCtrl",
+  "descriptionMd": "STACKED is a quick poker roguelike. Play poker hands against a rising score target, pick up special cards that bend the rules, and build an engine that breaks the score. A run takes 2–5 minutes, and every run plays differently.\n\n## How a run plays\n\nYou hold 7 cards. Select up to 5 and play a poker hand, or discard and draw again. Each hand scores **chips × mult**: the hand sets a base, every card that scores adds its chips, and your special cards fire one by one. You watch every chip, mult and ×mult land, so you see exactly why a hand exploded.\n\nBeat the round's target within 3 hands to clear it, then choose 1 of 3 special cards. They stay for the rest of the run and combine: Mirror copies Wildfire, Echo retriggers your best card, and an ordinary pair turns into a round-winning hand. Clear five rounds to win.\n\nNot sure what a hand is worth? The Details drawer shows what's left in your deck, every hand's value, and a step-by-step breakdown of the cards you've selected.\n\n## The Arcade\n\nThe complete game. It needs no account, no location and no network, so it works on a train or in a queue. Runs pick up where you left off.\n\n## The World\n\nBuilt on the beacons.gg network around the game:\n\n- **Community challenges.** Everyone plays the same seeded deck, so scores are comparable. Finished runs add to a live shared total, and when it reaches the goal every player who took part claims a collectible card.\n- **Stacks.** Drop a spare card on the map. Players nearby win a card from the stack by playing a short run.\n- **Card caches.** Real places hold a small supply of cards: one per player, while they last.\n- **Raids.** Up to six players at one place play quick runs together to break the House before time runs out. When the party wins, everyone gets the same card.\n- **Daily packs and objectives.** Something to open and something to aim for every day.\n\nCards you collect are real items signed over to you. Foil, Neon, Holo and other variants change how a card scores, and putting one in your deck makes your next Arcade run stronger. Your identity is a key on your phone, or a passphrase vault on the web, with no account or password.\n\n## Beta\n\nSTACKED is in beta on iOS, Android and the web. It reads every Beacon server a player trusts, so any server that admits the `stacked` game can hold its stacks, caches and raids.",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "poker",
+    "roguelike",
+    "cards",
+    "score-chaser",
+    "collectible",
+    "co-op",
+    "location-based",
+    "mobile"
+  ]
+}

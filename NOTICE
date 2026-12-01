@@ -1,0 +1,16 @@
+STACKED
+Copyright 2026 NorthCtrl LLC
+
+Licensed under the Apache License, Version 2.0 (see LICENSE, or
+https://www.apache.org/licenses/LICENSE-2.0).
+
+Playfair Display, the title font, is by Claus Eggers Sørensen, licensed under the SIL Open
+Font License 1.1 (https://openfontlicense.org). It comes from @expo-google-fonts/playfair-display.
+
+Maps: OpenFreeMap (https://openfreemap.org) with OpenStreetMap data
+(https://www.openstreetmap.org/copyright), licensed under the ODbL. The map credits them.
+
+The San Juan Islands card back is drawn from Natural Earth's 1:10m land layer
+(https://www.naturalearthdata.com), which is in the public domain.
+
+The sound effects are synthesized by scripts/assets/make-sounds.py.

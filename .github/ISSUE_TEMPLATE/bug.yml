@@ -1,0 +1,31 @@
+name: Something's wrong
+description: The game doing something it shouldn't.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us. **Never paste your recovery phrase (the 12 words on the Identity screen) or your web passphrase.** A security problem goes in a private report instead (the Security tab, then Report a vulnerability).
+  - type: dropdown
+    id: how
+    attributes:
+      label: Where do you play?
+      options:
+        - iPhone or iPad
+        - Android
+        - In a browser
+        - From a checkout (npm run web, ios or android)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The line at the bottom of the home screen, like `v1.0.0 · production · update 1a2b3c4d (v1.0.3)`. In a browser, the browser and its version too.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead. Say whether it was an Arcade run or the World (a challenge, a stack, a cache or a raid). A screenshot helps a lot.
+    validations:
+      required: true

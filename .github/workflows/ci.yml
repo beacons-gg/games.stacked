@@ -1,0 +1,36 @@
+# CI: the gate (typecheck, lint and tests) on every pull request and every push to main, and
+# the release's gate (release.yml calls it). It calls the existing npm scripts: adding one would
+# change the app's native fingerprint (doc/releasing.md).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Expo's generated types (expo-env.d.ts, git-ignored); tsconfig.json stays as it is.
+      - run: npx expo customize tsconfig.json
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test

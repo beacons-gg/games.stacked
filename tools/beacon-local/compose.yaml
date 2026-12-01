@@ -1,0 +1,41 @@
+# A local Beacon server for the STACKED smoke test. From beacons.gg/docs/quickstart.
+# Not for the internet: no signing key (new server identity on every start), no TLS.
+#   docker compose -f tools/beacon-local/compose.yaml up -d --wait
+#   docker compose -f tools/beacon-local/compose.yaml down -v   # -v deletes the rooms
+name: stacked-beacon-local
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: beacon
+      POSTGRES_PASSWORD: beacon
+      POSTGRES_DB: beacon
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "beacon", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 30
+
+  server:
+    image: ghcr.io/beacons-gg/beacon-server:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3001:3001"
+    environment:
+      BEACON_DATABASE_URL: postgres://beacon:beacon@db:5432/beacon
+      BEACON_HOST: localhost:3001
+      BEACON_PUBLIC_URL: http://localhost:3001
+      BEACON_NAME: STACKED local test server
+      # Lets the web build (any origin) call this server. Never use "*" in production.
+      BEACON_CORS_ORIGINS: "*"
+    healthcheck:
+      test: node -e "fetch('http://127.0.0.1:3001/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 3s
+      start_period: 10s
+      retries: 20
+
+volumes:
+  db:

@@ -1,0 +1,29 @@
+# SITE_ADDRESS ":80" serves plain HTTP (put it behind your own HTTPS proxy).
+# Set it to a domain (e.g. "play.example.com") and Caddy gets a certificate
+# itself; then publish ports 80 and 443.
+{
+	admin off
+}
+
+{$SITE_ADDRESS::80} {
+	root * /srv
+	encode zstd gzip
+
+	# A single-page app: every route is index.html, except real files.
+	try_files {path} /index.html
+	file_server
+
+	# Bundles are content-hashed: cache them for good; never cache the page itself.
+	@hashed path /_expo/static/* /assets/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	@page path / /index.html
+	header @page Cache-Control "no-cache"
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		# Location (Discover) and camera (cache QR codes) only for this site; never the microphone.
+		Permissions-Policy "geolocation=(self), camera=(self), microphone=()"
+		-Server
+	}
+}

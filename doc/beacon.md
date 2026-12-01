@@ -1,0 +1,101 @@
+# How STACKED uses Beacon
+
+STACKED's World runs on [Beacon](https://beacons.gg), an open server network for games played at
+real places. There is no STACKED backend: Beacon servers hold the shared rooms and enforce their
+policies, and the app does the rest. Checked against Beacon 1.2.0 servers and the 1.2.0 packages
+(`@beaconsgg/client-sdk`, `identity`, `protocol-types` and `geo`).
+
+## Principles
+
+1. **The Arcade never waits on Beacon.** Card play, scoring, saves and best scores are local.
+   Beacon is reached only at the edges of the World. When no server answers, Home says so and the
+   Arcade plays as normal.
+2. **Only Beacon's own operations.** Every World feature is a room with a policy, run with the
+   seven room ops (`add`, `take`, `list`, `contribute`, `claim`, `collect`, `react`). Races, such as
+   two players claiming the last reward, are settled by the server, never by the app reading,
+   changing and writing state.
+3. **The engine never imports Beacon.** A challenge hands the engine a seed, a deck and starting
+   special cards (`src/world/challenges/game-config.ts`), and nothing else.
+4. **No server in game logic.** Every room id is `unique@host`, and the servers come from build
+   settings (`src/world/config.ts`). Content can live on more than one server.
+
+## Identity
+
+A player's identity is a Beacon account: a key, not a login (`src/beacon/identity.ts`,
+`src/hooks/use-beacon.tsx`).
+
+- **Phones** make one silently on first launch and keep it in the secure store. The Identity
+  screen shows the recovery phrase, and switches to another identity from its phrase, including
+  one from another Beacon game.
+- **Browsers** keep it in a passphrase vault. A reload locks the vault, so the player types the
+  passphrase on each visit, and unlocking makes a session key that lasts 7 days. The app asks again
+  before the session expires, rather than let the server refuse a write.
+- **Names and avatars** live in the player's Beacon profile (`src/beacon/profiles.ts`), which any
+  Beacon game can set. STACKED reads the newest copy that verifies from every server, and cleans
+  names of control and bidirectional characters before showing them.
+
+## Cards are signed items
+
+A card from the World is a signed Beacon item whose `birth` is
+`{ kind: 'card', rank, suit, variant }`, plus its back when it isn't Classic. The app checks the signature with
+`verifyItemProvenance`, then parses `birth` with its own schema and refuses unknown variants.
+
+- **Rewards** from challenges and caches must be signed by a trusted operator
+  (`EXPO_PUBLIC_STACKED_TRUSTED_MINTERS`, `src/beacon/trust.ts`).
+- **Cards dropped in stacks** are signed by the player who first dropped them, so a forged or
+  copied card always names the account that made it.
+- A card the player puts in their Arcade deck replaces the plain card. The deck stays 52 cards, so
+  the odds never change, only the payoffs.
+
+## The features
+
+| Feature | Room | Who places it | The server enforces |
+|---|---|---|---|
+| Community challenges | `challenge` | The operator ([own-world.md](own-world.md)) | Opening and closing times, contributions only from players, each reward tier paid once per player when the total reaches it |
+| Card caches | `cache` | The operator | One card per player, until the supply runs out |
+| Stacks | `stack` | The first player to drop a card there | 52 cards at most, anyone may take one, the stack closes when empty ([card-stacks.md](card-stacks.md)) |
+| Raids | `raid` | The player who spends a pass | Scores only while open, six players at most ([raids.md](raids.md)) |
+
+The policies are built in `src/world` (`challenges/policy.ts`, and each feature's `index.ts`), and
+the room ops are in `src/beacon`. Every feature has integration tests against a live server
+(`src/beacon/__tests__/*.integration.test.ts`, run with `BEACON_TEST_SERVER`).
+
+### Challenges
+
+Everyone plays the same seeded deal, so scores are comparable. A finished run is saved on the
+device as a draft before it's sent, so it's never lost offline. Sending is safe to repeat: the
+signed item and its nonce are saved first, a retry re-reads the room, and a server refuses an item
+it already holds. When the total reaches a tier's goal, every contributor collects one card from
+that tier's pool.
+
+### Live rooms
+
+Screens that show a room follow it over Beacon's live channel and re-read it on every change and
+on reconnect, without polling.
+
+### Restoring cards
+
+Beacon has no list of what a player owns, so "Restore my cards" reads the rooms the game knows
+about: the challenges, and the caches this device claimed from. Cards from packs, objectives and
+stacks are kept on the device.
+
+## What Beacon can't check
+
+The server never runs game logic, so some rules are kept by the app only:
+
+- **Scores** are reported by players. A challenge shows community progress, not a verified result.
+- **Presence.** A cache asks for GPS within 3 miles, or a QR code the operator signed over the
+  room id. Stacks and raids use the same distance check. A changed app can get past it.
+- **One card in two stacks.** A server refuses an item a room already holds, but it doesn't track
+  items across rooms, so a changed app could drop a card it took into a second stack. The account
+  that does it is named by the card's signature and can be blocked on the server.
+
+In a cooperative game a cheat mostly affects the cheater's own result, so these stay as they are.
+Two Beacon features would close most of the gap: a per-contributor limit in a policy, and a
+witness signature (from a QR code or a device on site) that a server could check for presence.
+
+## Servers
+
+A server before 1.2.0 refuses a policy with a reaction `ttl`. The app checks each server's
+descriptor with `unsupportedPolicyFeatures` and places a stack there without one, so stacks work
+on 1.1.3 too. The other features need 1.1.3 or later.

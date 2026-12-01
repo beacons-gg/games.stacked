@@ -1,0 +1,81 @@
+import type { HandTypeId, RunState } from '@/game';
+import { readJson, remove, writeJson } from './kv';
+
+const PROFILE_KEY = 'profile';
+
+/** Save slots: the Arcade run, and one per challenge so they never overwrite each other. */
+export type RunSlot = 'arcade' | `challenge:${string}`;
+const runKey = (slot: RunSlot) => (slot === 'arcade' ? 'run' : `run:${slot}`);
+
+export async function loadRun(slot: RunSlot = 'arcade'): Promise<RunState | null> {
+  const run = await readJson<RunState | null>(runKey(slot), null);
+  // Discard saves from an incompatible engine version or finished runs.
+  if (!run || run.version !== 1 || run.phase === 'won' || run.phase === 'lost') return null;
+  return { ...run, deckVariants: run.deckVariants ?? {} };
+}
+
+export function saveRun(run: RunState, slot: RunSlot = 'arcade'): Promise<void> {
+  return run.phase === 'won' || run.phase === 'lost' ? remove(runKey(slot)) : writeJson(runKey(slot), run);
+}
+
+/** Local-only player record. Not verified by anyone: never present it as such. */
+export interface Profile {
+  bestScore: number;
+  bestRound: number;
+  runs: number;
+  wins: number;
+  bestHand: { score: number; handType: HandTypeId } | null;
+  /** Special cards the player has been offered at least once. */
+  seenUpgrades: string[];
+  /** Special cards the player has picked at least once. */
+  pickedUpgrades: string[];
+}
+
+const EMPTY_PROFILE: Profile = {
+  bestScore: 0,
+  bestRound: 0,
+  runs: 0,
+  wins: 0,
+  bestHand: null,
+  seenUpgrades: [],
+  pickedUpgrades: [],
+};
+
+export async function loadProfile(): Promise<Profile> {
+  return { ...EMPTY_PROFILE, ...(await readJson<Partial<Profile>>(PROFILE_KEY, {})) };
+}
+
+export async function updateProfile(change: (p: Profile) => Profile): Promise<Profile> {
+  const next = change(await loadProfile());
+  await writeJson(PROFILE_KEY, next);
+  return next;
+}
+
+const union = (a: string[], b: readonly string[]) => [...new Set([...a, ...b])];
+
+export function noteOffer(offer: readonly string[]) {
+  return updateProfile((p) => ({ ...p, seenUpgrades: union(p.seenUpgrades, offer) }));
+}
+
+/** Record a finished run; returns whether it set a new best score. */
+export async function recordRunEnd(run: RunState): Promise<{ profile: Profile; newBest: boolean }> {
+  let newBest = false;
+  const profile = await updateProfile((p) => {
+    newBest = run.totalScore > p.bestScore;
+    const hand = run.stats.bestHand;
+    return {
+      ...p,
+      runs: p.runs + 1,
+      wins: p.wins + (run.phase === 'won' ? 1 : 0),
+      bestScore: Math.max(p.bestScore, run.totalScore),
+      bestRound: Math.max(p.bestRound, run.phase === 'won' ? run.round : run.round - 1),
+      bestHand:
+        hand && (!p.bestHand || hand.score > p.bestHand.score)
+          ? { score: hand.score, handType: hand.handType }
+          : p.bestHand,
+      pickedUpgrades: union(p.pickedUpgrades, run.upgrades),
+      seenUpgrades: union(p.seenUpgrades, run.upgrades),
+    };
+  });
+  return { profile, newBest };
+}

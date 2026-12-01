@@ -1,0 +1,82 @@
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { colors, radius } from '@/theme';
+import { WORLD_CONFIG } from '@/world/config';
+import maplibregl from 'maplibre-gl';
+import { useEffect, useRef } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { ME_DOT, pinAnchor, pinColor, sortPins, type MapPin, type WorldMapProps } from './world-map-shared';
+
+export type { MapPin, WorldMapProps };
+
+/** The World map (web): maplibre-gl with the same open style as the native MapLibre map. */
+export function WorldMap({ center, zoom = 13, pins = [], onPinPress, style }: WorldMapProps) {
+  const container = useRef<View>(null);
+  const map = useRef<maplibregl.Map | null>(null);
+  const markers = useRef<maplibregl.Marker[]>([]);
+  const onPress = useRef(onPinPress);
+  useEffect(() => {
+    onPress.current = onPinPress;
+  }, [onPinPress]);
+
+  // Create the map once; the initial view is where it opens, like the native Camera's initialViewState.
+  useEffect(() => {
+    const el = container.current as unknown as HTMLElement | null;
+    if (!el) return;
+    const m = new maplibregl.Map({ container: el, style: WORLD_CONFIG.mapStyle, center: [center.lng, center.lat], zoom, attributionControl: { compact: true } });
+    map.current = m;
+    // Start with the attribution folded to its (i) button; it opens on tap.
+    m.on('load', () => el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
+    return () => {
+      m.remove();
+      map.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initial view only
+  }, []);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    markers.current.forEach((mk) => mk.remove());
+    markers.current = sortPins(pins).map((p) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.setAttribute('aria-label', p.label);
+      if (p.kind === 'me') {
+        Object.assign(el.style, {
+          width: `${ME_DOT}px`,
+          height: `${ME_DOT}px`,
+          borderRadius: '50%',
+          background: pinColor(p),
+          border: `2px solid ${colors.text}`,
+          padding: '0',
+          boxShadow: `0 0 0 4px rgba(134,184,154,0.25)`,
+          cursor: 'default',
+        });
+        return new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([p.lng, p.lat]).addTo(m);
+      }
+      el.textContent = p.label;
+      Object.assign(el.style, {
+        background: pinColor(p),
+        color: colors.bgDeep,
+        font: '900 12px system-ui, sans-serif',
+        border: 'none',
+        borderRadius: `${radius}px`,
+        padding: '4px 8px',
+        maxWidth: '160px',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        opacity: p.dim ? '0.5' : '1',
+        cursor: 'pointer',
+      });
+      el.addEventListener('click', () => onPress.current?.(p.id));
+      return new maplibregl.Marker({ element: el, anchor: pinAnchor(p) }).setLngLat([p.lng, p.lat]).addTo(m);
+    });
+  }, [pins]);
+
+  return <View ref={container} style={[styles.wrap, style]} />;
+}
+
+const styles = StyleSheet.create({
+  wrap: { height: 260, borderRadius: radius, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
+});

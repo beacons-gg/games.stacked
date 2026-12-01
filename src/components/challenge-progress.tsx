@@ -1,0 +1,64 @@
+import type { LiveChallenge } from '@/hooks/use-challenge';
+import { colors, formatScore } from '@/theme';
+import { useEffect } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { pop } from './motion';
+
+/** The shared total, live. Pulses whenever someone, anywhere, contributes. */
+export function ChallengeProgress({ live, compact }: { live: LiveChallenge; compact?: boolean }) {
+  const { progress, state, pulse } = live;
+  const fraction = progress?.fraction ?? 0;
+  const bump = useSharedValue(1);
+  useEffect(() => {
+    if (pulse > 0) bump.value = pop(1.05, 100, 200);
+  }, [pulse, bump]);
+  const num = useAnimatedStyle(() => ({ transform: [{ scale: bump.value }] }));
+
+  if (state === 'offline' || state === 'missing') {
+    return (
+      <Text style={styles.offline}>
+        {state === 'offline'
+          ? "Can't reach the shared world right now. The Arcade works offline."
+          : 'This challenge has not been placed on its server yet.'}
+      </Text>
+    );
+  }
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={styles.row}>
+        <Animated.Text style={[compact ? styles.totalSm : styles.total, num]}>
+          {progress ? formatScore(progress.total) : '…'}
+        </Animated.Text>
+        <Text style={styles.goal}> / {progress ? formatScore(progress.goal) : '…'}</Text>
+        <Text style={[styles.live, { color: state === 'live' ? colors.win : colors.textMute }]}>
+          {state === 'live' ? '● LIVE' : '○'}
+        </Text>
+      </View>
+      <View style={styles.track}>
+        {/* A plain width: bursts of live updates must never leave the bar mid-animation. The number pulses instead. */}
+        <View
+          style={[styles.fill, { width: `${fraction * 100}%`, backgroundColor: progress?.goalReached ? colors.win : colors.chips }]}
+        />
+      </View>
+      {progress ? (
+        <Text style={styles.meta}>
+          {progress.contributors} player{progress.contributors === 1 ? '' : 's'} · {progress.rewardsLeft} rewards left
+          {progress.goalReached ? ' · GOAL REACHED' : progress.open ? '' : ' · ended'}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'baseline' },
+  total: { color: colors.text, fontSize: 34, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  totalSm: { color: colors.text, fontSize: 24, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  goal: { color: colors.textMute, fontSize: 15, fontWeight: '800', flex: 1 },
+  live: { fontSize: 11, fontWeight: '900', letterSpacing: 1 },
+  track: { height: 10, borderRadius: 5, backgroundColor: colors.bgDeep, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 5 },
+  meta: { color: colors.textDim, fontSize: 12, fontWeight: '700' },
+  offline: { color: colors.textMute, fontSize: 13, lineHeight: 19 },
+});

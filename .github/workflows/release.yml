@@ -1,0 +1,113 @@
+# Release: an over-the-air update for every installed build, started by pushing a version tag.
+#
+#   git tag v1.0.3 && git push origin v1.0.3
+#
+# Merges to main only run CI (ci.yml). A release is the tag, and only people with write access can
+# push one. In order:
+#
+#   1. check     the tag may be released (scripts/release/check-tag.sh): a version, on main, the
+#                newest release, containing the previous one, and not released already.
+#   2. gate      CI's own gate (ci.yml): the typecheck, lint and tests on the tagged commit.
+#   3. update    the tag check again, since re-running failed jobs skips the ones that passed. Then
+#                "did the native side move?" (scripts/release/check-fingerprint.mjs): this commit's
+#                fingerprint against the latest builds on the production channel. If it moved,
+#                nothing is published and the summary names the builds to make first; make them,
+#                then re-run the failed jobs. Then scripts/publish-update.mjs refuses an EAS
+#                environment that points at no server, localhost or http://, and publishes the update
+#                with the tag as its message and baked into the bundle (EXPO_PUBLIC_RELEASE_TAG,
+#                shown in Home's version line). The job runs in the `production` environment, which
+#                holds EXPO_TOKEN and can require a maintainer's approval. Only the two steps that
+#                talk to EAS see the token: `npm ci` runs dependencies' install scripts without it.
+#   4. release   the GitHub Release for the tag, with notes from the pull requests merged since the
+#                last one. Last, so a release exists only for an update that went out.
+#
+# Store builds stay by hand (doc/releasing.md): they're rare, and Apple asks questions on the first.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+# One release at a time, and a running one is never cancelled. A tag pushed while an older release
+# still waits (for approval, say) replaces it: GitHub keeps one waiting run, and the newer tag's
+# commit contains the older one's, so its update carries both.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # The eas-cli the release runs, pinned so a new release of it can't change a release.
+  EAS_CLI: eas-cli@27.11.0
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # main's history and the tags
+          persist-credentials: false
+      - name: The tag may be released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/release/check-tag.sh "$GITHUB_REF_NAME" "$GITHUB_SHA"
+          echo "### Releasing $GITHUB_REF_NAME at ${GITHUB_SHA::8}" >> "$GITHUB_STEP_SUMMARY"
+
+  gate:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  update:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag may still be released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release/check-tag.sh "$GITHUB_REF_NAME" "$GITHUB_SHA"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: "Did the native side move?"
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: node scripts/release/check-fingerprint.mjs production
+
+      - name: Publish the update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PUBLIC_RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          node scripts/publish-update.mjs production "$GITHUB_REF_NAME"
+          echo "## $GITHUB_REF_NAME published to the production channel" >> "$GITHUB_STEP_SUMMARY"
+          echo "Players get it on their next start, or when the app comes back to the front." >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: update
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: The GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" --generate-notes
+          echo "Released: https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
