@@ -4,23 +4,21 @@
  * report them to the people who run STACKED.
  */
 import { Avatar } from '@/components/avatar';
+import { EmailSupportButton } from '@/components/contact';
 import { Screen, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
 import { useBeacon } from '@/hooks/use-beacon';
 import { useShownPlayer } from '@/hooks/use-profile';
 import { blockPlayer, unblockPlayer } from '@/storage/blocked';
 import { colors, monoFont, titleStyle } from '@/theme';
-import { emailSupport, SUPPORT_EMAIL } from '@/utils/contact';
 import { haptic } from '@/utils/haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 export default function PlayerScreen() {
   const { did } = useLocalSearchParams<{ did: string }>();
   const beacon = useBeacon();
   const { profile, name, blocked } = useShownPlayer(did);
-  const [reported, setReported] = useState<null | 'sent' | 'no-mail'>(null);
 
   if (beacon.status === 'unknown') return <Screen kicker="PLAYER">{null}</Screen>;
   if (did === beacon.wallet?.account.did) {
@@ -30,14 +28,6 @@ export default function PlayerScreen() {
       </Screen>
     );
   }
-
-  const report = async () => {
-    const sent = await emailSupport(
-      'Report a player',
-      `Player ID: ${did}\nName shown in STACKED: ${name}\n\nWhat happened (their name, their avatar, or something else):\n`,
-    );
-    setReported(sent ? 'sent' : 'no-mail');
-  };
 
   return (
     <Screen kicker="PLAYER" title={name}>
@@ -80,18 +70,12 @@ export default function PlayerScreen() {
           Offensive name or avatar, or cheating? Report it to the people who run STACKED. They can block a player from our
           servers.
         </Text>
-        <Button label="Report this player" variant="secondary" onPress={report} />
-        {reported ? (
-          <Text style={text.body}>
-            {reported === 'no-mail' ? `If no email opened, write to ${SUPPORT_EMAIL} with the player ID above.` : 'Thanks. Send the email to finish the report.'}
-            {blocked ? '' : ' You can block them too.'}
-          </Text>
-        ) : null}
-        {reported === 'no-mail' ? (
-          <Text style={styles.email} selectable>
-            {SUPPORT_EMAIL}
-          </Text>
-        ) : null}
+        <EmailSupportButton
+          label="Report this player"
+          subject="Report a player"
+          body={`Player ID: ${did}\nName shown in STACKED: ${name}\n\nWhat happened (their name, their avatar, or something else):\n`}
+          sentNote="Thanks. Send the email to finish the report."
+        />
       </Panel>
     </Screen>
   );
@@ -102,5 +86,4 @@ const styles = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   big: { color: colors.gold, fontSize: 24, ...titleStyle() },
   mono: { color: colors.textMute, fontSize: 11, fontFamily: monoFont },
-  email: { color: colors.text, fontSize: 15, fontWeight: '700' },
 });

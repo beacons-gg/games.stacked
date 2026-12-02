@@ -2,37 +2,26 @@
  * Help and contact. A route, so it's the same page in the app and on the web
  * build (https://stacked.beacons.gg/support, the App Store's support URL).
  */
+import { EmailSupportButton, SupportEmail } from '@/components/contact';
 import { InfoSection, P } from '@/components/info-section';
 import { Screen, text } from '@/components/layout';
-import { Button } from '@/components/ui';
 import { buildLabel } from '@/hooks/use-ota';
-import { emailSupport, SUPPORT_EMAIL } from '@/utils/contact';
 import Constants from 'expo-constants';
 import { Link } from 'expo-router';
-import { useState } from 'react';
-import { Platform, Text } from 'react-native';
+import { Text } from 'react-native';
 
 const ISSUES_URL = 'https://github.com/beacons-gg/games.stacked/issues';
 
 export default function SupportScreen() {
-  const [noMail, setNoMail] = useState(false);
   const version = buildLabel(Constants.expoConfig?.version);
-
-  const write = async () => {
-    const sent = await emailSupport('STACKED support', `\n\n—\nVersion: ${version}\nDevice: ${Platform.OS} ${String(Platform.Version ?? '')}`);
-    setNoMail(!sent);
-  };
 
   return (
     <Screen kicker="STACKED" title="Support" intro="Questions, problems, or a player to report: we read everything.">
       <InfoSection title="CONTACT">
-        <P>Email {SUPPORT_EMAIL}. Say what happened and, for a problem, the version below.</P>
-        <Button label="Email support" variant="secondary" onPress={write} />
-        {noMail ? (
-          <Text style={text.note} selectable>
-            If no email opened, write to {SUPPORT_EMAIL} from any email account.
-          </Text>
-        ) : null}
+        <P>
+          Email <SupportEmail />. Say what happened; the email the button opens already says which version you run.
+        </P>
+        <EmailSupportButton label="Email support" subject="STACKED support" body="" />
         <P>
           Bugs and ideas can also go on GitHub:{' '}
           <Link href={ISSUES_URL} target="_blank" style={text.link}>

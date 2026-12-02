@@ -4,11 +4,10 @@
  * policy URL). Keep it true to the code: when what leaves the device
  * changes, change this page and its date in the same pull request.
  */
-import { InfoSection, P } from '@/components/info-section';
+import { SupportEmail } from '@/components/contact';
+import { InfoSection, LinkRow, P } from '@/components/info-section';
 import { Screen, text } from '@/components/layout';
-import { SUPPORT_EMAIL } from '@/utils/contact';
 import { Link } from 'expo-router';
-import { Text } from 'react-native';
 
 const PRIVACY_UPDATED = '1 December 2026';
 
@@ -33,7 +32,7 @@ export default function PrivacyScreen() {
       <InfoSection title="WHO WE ARE">
         <P>
           STACKED is made by beacons.gg, which also runs the Beacon servers the game uses. Questions about this policy or your data:{' '}
-          {SUPPORT_EMAIL}.
+          <SupportEmail />.
         </P>
       </InfoSection>
 
@@ -99,7 +98,7 @@ export default function PrivacyScreen() {
         </P>
         <P>
           Scores you added and cards you dropped stay in the game for other players, signed by your ID but with no name. To have
-          them removed, or for a copy of what we hold or any other request about your data, email {SUPPORT_EMAIL} with your
+          them removed, or for a copy of what we hold or any other request about your data, email <SupportEmail /> with your
           identity’s ID (on the Your identity screen).
         </P>
       </InfoSection>
@@ -111,11 +110,11 @@ export default function PrivacyScreen() {
       <InfoSection title="CHANGES">
         <P>When this policy changes, this page and its date change with it.</P>
       </InfoSection>
-      <Text style={[text.small, { textAlign: 'center' }]}>
+      <LinkRow>
         <Link href="/support" style={text.link}>
           Support
         </Link>
-      </Text>
+      </LinkRow>
     </Screen>
   );
 }
