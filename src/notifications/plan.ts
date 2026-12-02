@@ -1,3 +1,5 @@
+import { nextDailyReset } from '@/collection/packs';
+
 /**
  * What STACKED reminds the player of, and when: pure, so it's tested without
  * a phone. Every reminder is local (scheduled on the device, nothing sent to
@@ -28,12 +30,9 @@ export function wakingTime(at: number): number {
   return d.getTime();
 }
 
-/** 09:00 tomorrow, local time: the first morning after today's objectives reset. */
+/** 09:00 on the morning after the objectives next reset (nextDailyReset, the one source of that time). */
 export function nextGoalsTime(now: number): number {
-  const d = new Date(now);
-  d.setDate(d.getDate() + 1);
-  d.setHours(GOALS_HOUR, 0, 0, 0);
-  return d.getTime();
+  return new Date(nextDailyReset(now)).setHours(GOALS_HOUR, 0, 0, 0);
 }
 
 /**

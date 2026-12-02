@@ -1,3 +1,4 @@
+import { serialQueue } from '@/storage/kv';
 import { loadSettings } from '@/storage/settings';
 import { todaysPack } from '@/storage/daily';
 import * as Notifications from 'expo-notifications';
@@ -24,7 +25,8 @@ export async function setupNotifications(): Promise<void> {
   }
 }
 
-async function granted(): Promise<boolean> {
+/** Whether the system lets STACKED show notifications (the player can change it in Settings at any time). */
+export async function permissionGranted(): Promise<boolean> {
   const p = await Notifications.getPermissionsAsync();
   return p.granted || p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
 }
@@ -34,49 +36,63 @@ async function granted(): Promise<boolean> {
  * before, the system won't ask again, so this opens STACKED's settings.
  */
 export async function askPermission(): Promise<boolean> {
-  if (await granted()) return true;
+  if (await permissionGranted()) return true;
   const p = await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true, allowBadge: false } });
   if (p.granted) return true;
   if (!p.canAskAgain) await Linking.openSettings().catch(() => {});
   return false;
 }
 
-/** Schedule the reminders as they should be now, or clear them when notifications are off. */
-export async function syncReminders(now = Date.now()): Promise<void> {
-  await Promise.all(IDS.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
-  if (!(await loadSettings()).notifications || !(await granted())) return;
-  const pack = await todaysPack(now);
-  for (const r of planReminders({ now, packReadyAt: pack.claimed ? pack.readyAt : 0 })) {
-    await Notifications.scheduleNotificationAsync({
-      identifier: r.id,
-      content: { title: r.title, body: r.body, data: { url: r.url } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
-    });
-  }
+async function allowed(): Promise<boolean> {
+  return !!(await loadSettings()).notifications && (await permissionGranted());
 }
 
-/** Every scheduled reminder gone: for when the player deletes their identity. */
+/** One sync at a time, so one that started earlier can't schedule after a later one cleared them. */
+const serial = serialQueue();
+
+/** Schedule the reminders as they should be now, or clear them when notifications are off. */
+export function syncReminders(now = Date.now()): Promise<void> {
+  return serial(async () => {
+    await Promise.all(IDS.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
+    if (!(await allowed())) return;
+    const pack = await todaysPack(now);
+    for (const r of planReminders({ now, packReadyAt: pack.claimed ? pack.readyAt : 0 })) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: r.id,
+        content: { title: r.title, body: r.body, data: { url: r.url } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
+      });
+    }
+  });
+}
+
+/** Every notification gone, scheduled and shown: for when the player deletes their identity. */
 export async function clearNotifications(): Promise<void> {
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  await Promise.all([Notifications.cancelAllScheduledNotificationsAsync(), Notifications.dismissAllNotificationsAsync()]);
 }
 
 /** Show a notification now (the app may be open: the handler above shows it as a banner). */
 export async function notifyNow(note: { title: string; body: string; url: string }): Promise<void> {
-  if (!(await loadSettings()).notifications || !(await granted())) return;
-  await Notifications.scheduleNotificationAsync({ content: { title: note.title, body: note.body, data: { url: note.url } }, trigger: null });
+  if (!(await allowed())) return;
+  await Notifications.scheduleNotificationAsync({
+    content: { title: note.title, body: note.body, data: { url: note.url } },
+    trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null,
+  });
 }
 
-/** Where a tapped notification goes: the launch that a tap started, then every tap after. */
+/**
+ * Where a tapped notification goes: the tap that launched the app, then
+ * every tap after. Each is handled once (cleared), so a reload doesn't
+ * replay it. Call once the router can navigate.
+ */
 export function onNotificationTap(open: (url: string) => void): () => void {
-  const urlOf = (r: Notifications.NotificationResponse | null) => {
-    const url = r?.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER ? r.notification.request.content.data?.url : null;
-    return typeof url === 'string' ? url : null;
+  const handle = (r: Notifications.NotificationResponse | null) => {
+    if (r?.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    Notifications.clearLastNotificationResponse();
+    const url = r.notification.request.content.data?.url;
+    if (typeof url === 'string') open(url);
   };
-  const first = urlOf(Notifications.getLastNotificationResponse());
-  if (first) open(first);
-  const sub = Notifications.addNotificationResponseReceivedListener((r) => {
-    const url = urlOf(r);
-    if (url) open(url);
-  });
+  handle(Notifications.getLastNotificationResponse());
+  const sub = Notifications.addNotificationResponseReceivedListener(handle);
   return () => sub.remove();
 }
