@@ -46,14 +46,16 @@ function BackupPanel() {
     return (
       <Panel style={styles.gap}>
         <Text style={text.kicker}>RECOVERY PHRASE</Text>
-        <Text style={styles.p}>In a browser it’s shown once, when the identity is created.</Text>
+        <Text style={styles.p}>In a browser it’s shown once, when the identity is created. With it, you can play as this identity on any device.</Text>
       </Panel>
     );
   }
   return (
     <Panel style={styles.gap}>
       <Text style={text.kicker}>RECOVERY PHRASE</Text>
-      <Text style={styles.p}>Write it down and keep it private. It’s the only way back if you lose this phone.</Text>
+      <Text style={styles.p}>
+        Write it down and never share it: anyone who has it can play as you. It’s the only way back if you lose this phone.
+      </Text>
       {phrase ? (
         <>
           <PhraseWords phrase={phrase} />
@@ -401,15 +403,14 @@ function DeletePanel() {
 }
 
 /** What a Beacon identity is, for the few who want to know: behind the screen's "?". */
-function IdentityHelp() {
-  const { needsPassphrase } = useBeacon();
+function IdentityHelp({ needsPassphrase }: { needsPassphrase: boolean }) {
   return (
     <HelpButton title="Your identity">
       <HelpPart title="WHAT IT IS">
         Your Beacon identity is how STACKED knows a card or a score is yours.{' '}
         {needsPassphrase
           ? 'In a browser it’s kept under a passphrase you choose.'
-          : 'STACKED made one on this device the first time you opened it, or you brought yours with its recovery phrase.'}{' '}
+          : 'On a phone, STACKED makes one the first time you open it, or you bring yours with its recovery phrase.'}{' '}
         No account, no email, no password.
       </HelpPart>
       <HelpPart title="NOT A CRYPTO WALLET">
@@ -434,7 +435,7 @@ export default function IdentityScreen() {
   }, [beacon]);
   const did = beacon.wallet?.account.did ?? null;
   return (
-    <Screen kicker="BEACON" title="Your identity" intro="How other players see you, and the key that owns your cards." right={<IdentityHelp />}>
+    <Screen kicker="BEACON" title="Your identity" intro="How other players see you, and the key that owns your cards." right={<IdentityHelp needsPassphrase={beacon.needsPassphrase} />}>
 
           {beacon.status === 'unknown' ? (
             <Text style={styles.p}>…</Text>
