@@ -60,6 +60,15 @@ export function Panel({ children, style }: { children: ReactNode; style?: StyleP
   );
 }
 
+/** A thin bar filled to `fraction` (0..1). */
+export function ProgressBar({ fraction, color = colors.gold, height = 6 }: { fraction: number; color?: string; height?: number }) {
+  return (
+    <View style={[styles.track, { height }]}>
+      <View style={[styles.fill, { width: `${Math.min(1, Math.max(0, fraction)) * 100}%`, backgroundColor: color }]} />
+    </View>
+  );
+}
+
 export function Pips({ total, left, color }: { total: number; left: number; color: string }) {
   return (
     <View style={styles.pips}>
@@ -101,6 +110,8 @@ const styles = StyleSheet.create({
     borderRadius: radius - 2,
     opacity: 0.55,
   },
+  track: { borderRadius: radius, backgroundColor: colors.bgDeep, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: radius },
   pips: { flexDirection: 'row', gap: 4 },
   pip: { width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
 });

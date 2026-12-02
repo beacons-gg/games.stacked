@@ -11,12 +11,13 @@ import { SessionExpiredError } from '@/beacon/trust';
 import { HelpButton, HelpPart } from '@/components/help';
 import { IdentityPanel } from '@/components/identity-panel';
 import { PlayingCardView } from '@/components/playing-card';
-import { Badge, Screen, text } from '@/components/layout';
+import { Screen, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
-import { WorldMap } from '@/components/world-map';
+import { mePin, WorldMap } from '@/components/world-map';
+import { AwayBadge } from '@/components/nearby-cards';
+import { usePlayerPosition } from '@/hooks/use-player-position';
 import { cardFromId, cardId, DEFAULT_GAME_DATA, getVariant } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
-import { loadArea, saveArea } from '@/location/area';
 import { getPosition } from '@/location/position';
 import { playSound } from '@/audio/sfx';
 import { colors, radius, titleStyle } from '@/theme';
@@ -41,11 +42,7 @@ export default function CacheScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [camera, requestCamera] = useCameraPermissions();
-  /** Where the player last was (if they've shared it), to say how far the cache is. */
-  const [you, setYou] = useState<{ lat: number; lng: number } | null>(null);
-  useEffect(() => {
-    loadArea().then((a) => a?.fromDevice && setYou({ lat: a.lat, lng: a.lng }));
-  }, []);
+  const { you, remember } = usePlayerPosition();
 
   const load = useCallback(async () => {
     try {
@@ -103,8 +100,7 @@ export default function CacheScreen() {
       setMessage(r.reason === 'denied' ? 'Location is off for STACKED. Scan the code at the cache instead.' : r.message);
       return null;
     }
-    await saveArea(r.position.lat, r.position.lng);
-    setYou({ lat: r.position.lat, lng: r.position.lng });
+    await remember(r.position);
     const d = distanceMeters(r.position, cache.location);
     setDistance(d);
     if (withinReach(r.position, cache.location)) {
@@ -156,7 +152,6 @@ export default function CacheScreen() {
     }
   };
 
-  const away = you ? distanceMeters(you, cache.location) : null;
   return (
     <Screen kicker="CARD CACHE" title={cache.name} right={<CacheHelp />}>
       <Panel style={styles.cardPanel}>
@@ -164,9 +159,9 @@ export default function CacheScreen() {
           <PlayingCardView card={card} width={96} dimmed={!cache.mine && cache.left === 0} onPress={() => openCard(card.id, cache.card!.variant, cache.card!.back)} />
         ) : null}
         <View style={{ flex: 1, gap: 4 }}>
-          {away !== null ? (
+          {you ? (
             <View style={styles.badgeRow}>
-              <Badge label={`${formatDistance(away).toUpperCase()} AWAY`} tone={withinReach(you!, cache.location) ? 'win' : 'mute'} />
+              <AwayBadge you={you} at={cache.location} />
             </View>
           ) : null}
           <Text style={styles.cardName}>{cardName}</Text>
@@ -210,7 +205,7 @@ export default function CacheScreen() {
       <WorldMap
         center={cache.location}
         zoom={15}
-        pins={[{ id: 'cache', lat: cache.location.lat, lng: cache.location.lng, label: cache.name, kind: 'cache' }, ...(you ? [{ id: 'me', lat: you.lat, lng: you.lng, label: 'You', kind: 'me' as const }] : [])]}
+        pins={[{ id: 'cache', lat: cache.location.lat, lng: cache.location.lng, label: cache.name, kind: 'cache' }, ...mePin(you)]}
         style={{ height: 180 }}
       />
     </Screen>

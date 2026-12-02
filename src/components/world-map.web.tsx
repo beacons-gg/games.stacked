@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ME_DOT, pinAnchor, pinColor, sortPins, type MapPin, type WorldMapProps } from './world-map-shared';
 
+export { mePin } from './world-map-shared';
 export type { MapPin, WorldMapProps };
 
 /** The World map (web): maplibre-gl with the same open style as the native MapLibre map. */

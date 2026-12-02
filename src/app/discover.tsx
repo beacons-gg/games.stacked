@@ -16,11 +16,12 @@ import { Screen, SectionLabel, text } from '@/components/layout';
 import { CacheCard, RaidCard, StackCard } from '@/components/nearby-cards';
 import { Button } from '@/components/ui';
 import { ChallengeCard } from '@/components/world-card';
-import { WorldMap, type MapPin } from '@/components/world-map';
+import { mePin, WorldMap, type MapPin } from '@/components/world-map';
 import { DEFAULT_GAME_DATA as data, cardLabel } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
 import { useNearbyCaches, useNearbyRaids, useNearbyStacks } from '@/hooks/use-nearby';
-import { loadArea, saveArea } from '@/location/area';
+import { usePlayerPosition } from '@/hooks/use-player-position';
+import { loadArea } from '@/location/area';
 import { getPosition } from '@/location/position';
 import { loadAllCards } from '@/storage/collection';
 import { colors, textGlyphs } from '@/theme';
@@ -34,6 +35,7 @@ import {
   movedFar,
   nearbyFeed,
   playingCardOf,
+  RAID_OPEN_SEC,
   RAID_PARTY_MAX,
   type NearbyKind,
 } from '@/world';
@@ -52,7 +54,7 @@ export default function Discover() {
   const myDid = beacon.wallet?.account.did ?? null;
   const featured = featuredChallenge();
   /** Where the player is, once they've shared it. */
-  const [you, setYou] = useState<Point | null>(null);
+  const { you, remember } = usePlayerPosition();
   /** Where the last search looked: the player, the map's centre after a pan, or the featured challenge's home. */
   const [searchAt, setSearchAt] = useState<Point | null>(null);
   /** Where the map opens; a new value (with a new key) recentres it. */
@@ -65,30 +67,28 @@ export default function Discover() {
 
   useEffect(() => {
     beacon.probe();
+  }, [beacon]);
+  // Where to look first, once: a later pan or ◎ is the player's choice, never undone here.
+  useEffect(() => {
     loadArea().then((a) => {
       const at = a ?? featured.home;
-      if (a?.fromDevice) setYou({ lat: a.lat, lng: a.lng });
       setSearchAt({ lat: at.lat, lng: at.lng });
       setMapView({ center: { lat: at.lat, lng: at.lng }, key: 0 });
     });
-  }, [beacon, featured.home]);
+  }, [featured.home]);
 
   const caches = useNearbyCaches(searchAt, myDid);
   const stacks = useNearbyStacks(searchAt, myDid);
   const raids = useNearbyRaids(searchAt);
-  const { refresh: refreshCaches } = caches;
-  const { refresh: refreshStacks } = stacks;
-  const { refresh: refreshRaids } = raids;
-
-  // On open, and coming back from a cache you claimed, a stack you dropped in or won from, or a raid: show it as it is now.
+  // The hooks search when the point changes and when the screen comes back into view.
   useFocusEffect(
     useCallback(() => {
-      refreshCaches();
-      refreshStacks();
-      refreshRaids();
-      setNow(Date.now());
       loadAllCards().then((cards) => setMine(ownedKeys(data, cards)));
-    }, [refreshCaches, refreshStacks, refreshRaids]),
+      // Raid countdowns stay true while the list is open.
+      setNow(Date.now());
+      const tick = setInterval(() => setNow(Date.now()), 30_000);
+      return () => clearInterval(tick);
+    }, []),
   );
 
   // The map settled after a pan: look again there once it's far enough from the last search.
@@ -105,20 +105,23 @@ export default function Discover() {
     const r = await getPosition();
     setLocating(false);
     if (!r.ok) return setNote(r.reason === 'denied' ? 'Location is off for STACKED. You can still pan the map to look around.' : r.message);
-    await saveArea(r.position.lat, r.position.lng);
     const at = { lat: r.position.lat, lng: r.position.lng };
-    setYou(at);
+    await remember(at);
     setSearchAt(at);
     setMapView((v) => ({ center: at, key: (v?.key ?? 0) + 1 }));
   };
 
   // Distances from the player when we know where they are, else from where the search looked.
   const from = you ?? searchAt;
+  // A raid whose time ran out while the list was open is gone from it. Keyed by the ended raids, so the
+  // 30-second tick rebuilds the list (and the map's pins) only when one actually ends.
+  const ended = raids.raids.filter((r) => r.endsAt <= now).map((r) => r.id).join(',');
   const feed = useMemo(() => {
     if (!from) return [];
+    const gone = new Set(ended.split(','));
     const near = <T extends { location: Point }>(list: T[]) => list.map((x) => ({ ...x, distance: distanceMeters(from, x.location) }));
-    return nearbyFeed(near(raids.raids), near(stacks.stacks), near(caches.caches));
-  }, [from, raids.raids, stacks.stacks, caches.caches]);
+    return nearbyFeed(near(raids.raids.filter((r) => !gone.has(r.id))), near(stacks.stacks), near(caches.caches));
+  }, [from, raids.raids, stacks.stacks, caches.caches, ended]);
 
   const counts = { raid: 0, stack: 0, cache: 0 };
   for (const e of feed) counts[e.kind] += 1;
@@ -140,18 +143,18 @@ export default function Discover() {
         // Short pins (the card) so neighbouring caches don't cover each other; the list has the names.
         return { id: `cache:${c.id}`, lat: c.location.lat, lng: c.location.lng, label: c.card ? textGlyphs(cardLabel(playingCardOf(c.card))) : c.name, kind: 'cache', dim: !!c.mine || c.left === 0 };
       }),
-      ...(you ? [{ id: 'me', lat: you.lat, lng: you.lng, label: 'You', kind: 'me' as const }] : []),
+      ...mePin(you),
     ],
     [feed, you],
   );
 
-  const openPin = (id: string) => {
+  const openPin = useCallback((id: string) => {
     const [kind, ...rest] = id.split(':');
     const key = rest.join(':');
     if (kind === 'cache') router.push({ pathname: '/cache/[id]', params: { id: key } });
     else if (kind === 'stack') router.push({ pathname: '/stack/[id]', params: { id: key } });
     else if (kind === 'raid') router.push({ pathname: '/raid/[id]', params: { id: key } });
-  };
+  }, []);
 
   const looking = [caches.state, stacks.state, raids.state];
   const offline = looking.every((s) => s === 'offline');
@@ -198,11 +201,11 @@ export default function Discover() {
         <View style={styles.list}>
           {shown.map((e) =>
             e.kind === 'raid' ? (
-              <RaidCard key={e.item.id} raid={e.item} distance={e.distance} away={!!you} now={now} />
+              <RaidCard key={`raid:${e.item.id}`} raid={e.item} distance={e.distance} away={!!you} now={now} />
             ) : e.kind === 'stack' ? (
-              <StackCard key={e.item.id} stack={e.item} distance={e.distance} away={!!you} newCards={newIn(e.item.cards)} />
+              <StackCard key={`stack:${e.item.id}`} stack={e.item} distance={e.distance} away={!!you} newCards={newIn(e.item.cards)} />
             ) : (
-              <CacheCard key={e.item.id} cache={e.item} distance={e.distance} away={!!you} />
+              <CacheCard key={`cache:${e.item.id}`} cache={e.item} distance={e.distance} away={!!you} />
             ),
           )}
         </View>
@@ -216,9 +219,8 @@ export default function Discover() {
       <SectionLabel right="join from anywhere">COMMUNITY CHALLENGES</SectionLabel>
       <View style={styles.list}>
         {CHALLENGES.map((c) => {
-          const kind = challengePhase(c, null).kind;
           // Only an open challenge follows its room live; the rest are as defined.
-          return <ChallengeCard key={c.id} def={c} live={kind === 'open' || kind === 'goal-reached'} />;
+          return <ChallengeCard key={c.id} def={c} live={challengePhase(c, null).kind === 'open'} />;
         })}
       </View>
     </Screen>
@@ -228,7 +230,7 @@ export default function Discover() {
 function DiscoverHelp() {
   return (
     <HelpButton title="Discover">
-      <HelpPart title="RAIDS">A raid is open for 20 minutes. Players near it play short runs together to break the House; beat it and everyone who played gets the same card.</HelpPart>
+      <HelpPart title="RAIDS">{`A raid is open for ${RAID_OPEN_SEC / 60} minutes. Up to ${RAID_PARTY_MAX} players near it play short runs together to break the House; beat it and everyone who played gets the same card.`}</HelpPart>
       <HelpPart title="CARD STACKS">Spare cards players dropped. Clear a short run near the stack to win one: first come, first served.</HelpPart>
       <HelpPart title="CARD CACHES">A card left at a place: claim yours when you’re there, or with the code posted at the spot.</HelpPart>
       <HelpPart title="LOOKING AROUND">Pan the map and Discover looks around where you stop, so you can find things a drive away. Tap ◎ to come back to where you are.</HelpPart>

@@ -8,23 +8,24 @@
 import { readRaid, sendPendingRaidScores, subscribeRaid } from '@/beacon/raids';
 import { HelpButton, HelpPart } from '@/components/help';
 import { IdentityPanel } from '@/components/identity-panel';
-import { WorldMap } from '@/components/world-map';
+import { mePin, WorldMap } from '@/components/world-map';
+import { AwayBadge } from '@/components/nearby-cards';
+import { usePlayerPosition } from '@/hooks/use-player-position';
 import { Badge, Screen, SectionLabel, text } from '@/components/layout';
 import { RevealCard } from '@/components/pack';
 import { PlayerTag } from '@/components/avatar';
 import { UpgradeChip } from '@/components/upgrade-card';
-import { Button, Panel } from '@/components/ui';
+import { Button, Panel, ProgressBar } from '@/components/ui';
 import { DEFAULT_GAME_DATA as data, getUpgrade } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
-import { loadArea, saveArea } from '@/location/area';
 import { getPosition } from '@/location/position';
 import { useBlockedPlayers } from '@/storage/blocked';
 import type { OwnedCard } from '@/storage/collection';
 import { claimRaidReward, raidReward } from '@/storage/raids';
-import { colors, formatScore, radius, textGlyphs, titleStyle } from '@/theme';
+import { colors, formatScore, textGlyphs, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { variantCardName } from '@/utils/names';
-import { canJoin, distanceMeters, formatClock, formatDistance, PICKUP_RADIUS_M, RAID_PARTY_MAX, withinReach, type RaidView } from '@/world';
+import { canJoin, distanceMeters, formatClock, formatDistance, PICKUP_RADIUS_M, RAID_OPEN_SEC, RAID_PARTY_MAX, withinReach, type RaidView } from '@/world';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -57,11 +58,7 @@ export default function RaidScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [reward, setReward] = useState<OwnedCard | null>(null);
-  /** Where the player last was (if they've shared it), to say how far the raid is. */
-  const [you, setYou] = useState<{ lat: number; lng: number } | null>(null);
-  useEffect(() => {
-    loadArea().then((a) => a?.fromDevice && setYou({ lat: a.lat, lng: a.lng }));
-  }, []);
+  const { you, remember } = usePlayerPosition();
 
   const wallet = beacon.wallet;
   /** Read the raid; a beaten raid's reward joins the collection (once) and shows once it's there. */
@@ -159,8 +156,7 @@ export default function RaidScreen() {
       const r = await getPosition();
       setBusy(false);
       if (!r.ok) return setMessage(r.reason === 'denied' ? 'Location is off for STACKED, so it can’t tell you’re near the raid.' : r.message);
-      await saveArea(r.position.lat, r.position.lng);
-      setYou({ lat: r.position.lat, lng: r.position.lng });
+      await remember(r.position);
       if (!withinReach(r.position, raid.location)) {
         haptic.fail();
         return setMessage(`You’re ${formatDistance(distanceMeters(r.position, raid.location))} away. Get within ${formatDistance(PICKUP_RADIUS_M)} to join.`);
@@ -171,7 +167,6 @@ export default function RaidScreen() {
   };
 
   const title = raid.beaten ? 'The House is broken' : open ? 'Break the House' : 'The House won';
-  const away = you ? distanceMeters(you, raid.location) : null;
   return (
     <Screen kicker="RAID" title={title} right={<RaidHelp />}>
       {/* The House: time, the totals, and where it is. */}
@@ -180,7 +175,7 @@ export default function RaidScreen() {
           <Text style={[styles.clock, !open && { color: colors.textMute }]}>{open ? formatClock(raid.endsAt - now) : 'Over'}</Text>
           {open ? <Text style={styles.clockLabel}>left to play</Text> : null}
           <View style={{ flex: 1 }} />
-          {away !== null ? <Badge label={`${formatDistance(away).toUpperCase()} AWAY`} tone={withinReach(you!, raid.location) ? 'win' : 'mute'} /> : null}
+          <AwayBadge you={you} at={raid.location} />
         </View>
         <View style={styles.houseRow}>
           <View style={{ flex: 1 }}>
@@ -192,9 +187,7 @@ export default function RaidScreen() {
             <Text style={styles.target}>{formatScore(raid.target)}</Text>
           </View>
         </View>
-        <View style={styles.bar}>
-          <View style={[styles.barFill, { width: `${pct * 100}%`, backgroundColor: raid.beaten ? colors.win : colors.gold }]} />
-        </View>
+        <ProgressBar fraction={pct} height={12} color={raid.beaten ? colors.win : colors.gold} />
         <Text style={text.small}>
           {raid.beaten
             ? `Beaten by a party of ${raid.beaten.party}.${open ? ' Score before time is up and you get the card too.' : ''}`
@@ -276,7 +269,7 @@ export default function RaidScreen() {
       <WorldMap
         center={raid.location}
         zoom={15}
-        pins={[{ id: 'raid', lat: raid.location.lat, lng: raid.location.lng, label: 'Raid', kind: 'raid' }, ...(you ? [{ id: 'me', lat: you.lat, lng: you.lng, label: 'You', kind: 'me' as const }] : [])]}
+        pins={[{ id: 'raid', lat: raid.location.lat, lng: raid.location.lng, label: 'Raid', kind: 'raid' }, ...mePin(you)]}
         style={{ height: 180 }}
       />
     </Screen>
@@ -287,8 +280,7 @@ function RaidHelp() {
   return (
     <HelpButton title="Raids">
       <HelpPart title="BREAK THE HOUSE">
-        A raid is open for 20 minutes. Up to 6 players near it play short raid runs, as many as they like, and every hand knocks the House down. The House grows a little with
-        each new player, but less than a player adds.
+        {`A raid is open for ${RAID_OPEN_SEC / 60} minutes. Up to ${RAID_PARTY_MAX} players near it play short raid runs, as many as they like, and every hand knocks the House down. The House grows a little with each new player, but less than a player adds.`}
       </HelpPart>
       <HelpPart title="THE REWARD">Beat the House in time and everyone who played gets the same card, with the San Juan Islands back that only raids give.</HelpPart>
       <HelpPart title="WHERE IT IS">{`Play within ${formatDistance(PICKUP_RADIUS_M)} of the raid. It sits in the middle of a block-sized map square, never where someone stood.`}</HelpPart>
@@ -305,8 +297,6 @@ const styles = StyleSheet.create({
   label: { color: colors.textMute, fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
   total: { color: colors.text, fontSize: 34, fontWeight: '900', fontVariant: ['tabular-nums'] },
   target: { color: colors.gold, fontSize: 24, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  bar: { height: 12, borderRadius: radius, backgroundColor: colors.bgDeep, overflow: 'hidden' },
-  barFill: { height: '100%', borderRadius: radius },
   houseRule: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   ruleName: { color: colors.text, fontSize: 18, ...titleStyle() },
   member: { flexDirection: 'row', alignItems: 'center', gap: 8 },

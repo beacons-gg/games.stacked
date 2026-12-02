@@ -2,9 +2,9 @@ import { useBeacon } from '@/hooks/use-beacon';
 import { useChallenge } from '@/hooks/use-challenge';
 import { useBlockedPlayers } from '@/storage/blocked';
 import { colors, formatScore } from '@/theme';
-import { CHALLENGES, challengePhase, featuredChallenge, formatDuration, recentActivity, type ChallengeDefinition, type ChallengePhase } from '@/world';
+import { CHALLENGES, challengePhase, featuredChallenge, formatDuration, recentActivity, type ChallengeDefinition, type ChallengePhase, type ChallengeProgress as Progress } from '@/world';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityFeed } from './activity-feed';
 import { ChallengeProgress } from './challenge-progress';
@@ -12,11 +12,11 @@ import { Badge, text } from './layout';
 import { tierCardName } from './phase-banner';
 import { Panel } from './ui';
 
-/** A challenge's status as a badge: "12D 1H LEFT", "GOAL REACHED", "OPENS IN 12D 1H", "ENDED". */
-export function challengeStatus(phase: ChallengePhase): { label: string; tone: 'gold' | 'win' | 'mute' } {
+/** A challenge's status as a badge: "12D 1H LEFT", "GOAL REACHED", "STRETCH GOAL NEXT", "OPENS IN 12D 1H", "ENDED". */
+function challengeStatus(phase: ChallengePhase, progress?: Progress | null): { label: string; tone: 'gold' | 'win' | 'mute' } {
   if (phase.kind === 'upcoming') return { label: `OPENS IN ${formatDuration(phase.startsInMs).toUpperCase()}`, tone: 'mute' };
   if (phase.kind === 'open') return { label: `${formatDuration(phase.endsInMs).toUpperCase()} LEFT`, tone: 'gold' };
-  if (phase.kind === 'goal-reached') return { label: 'GOAL REACHED', tone: 'win' };
+  if (phase.kind === 'goal-reached') return { label: progress && !progress.allReached ? 'STRETCH GOAL NEXT' : 'GOAL REACHED', tone: 'win' };
   return { label: 'ENDED', tone: 'mute' };
 }
 
@@ -26,18 +26,18 @@ export function challengeStatus(phase: ChallengePhase): { label: string; tone: '
  * follows the challenge's room (one subscription per card on screen), so a
  * list shows the open challenge live and the others as they're defined.
  */
-export function ChallengeCard({ def, live, footer }: { def: ChallengeDefinition; live?: boolean; footer?: ReactNode }) {
+export const ChallengeCard = memo(function ChallengeCard({ def, live, footer }: { def: ChallengeDefinition; live?: boolean; footer?: ReactNode }) {
   return live ? (
     <LiveChallengeCard def={def} footer={footer} />
   ) : (
-    <ChallengeFrame def={def} phase={challengePhase(def, null)}>
+    <ChallengeFrame def={def} status={challengeStatus(challengePhase(def, null))}>
       <Text style={text.small}>
         Goal {formatScore(def.rewards[0].goal)} · a {tierCardName(def.rewards[0])} for every contributor
       </Text>
       {footer}
     </ChallengeFrame>
   );
-}
+});
 
 function LiveChallengeCard({ def, footer }: { def: ChallengeDefinition; footer?: ReactNode }) {
   const did = useBeacon().wallet?.account.did ?? null;
@@ -46,7 +46,8 @@ function LiveChallengeCard({ def, footer }: { def: ChallengeDefinition; footer?:
   const phase = challengePhase(def, live.progress);
   const feed = recentActivity(live.roomState, did, 2, blocked);
   return (
-    <ChallengeFrame def={def} phase={phase}>
+    // The badge waits for the room: until then the definition's dates alone could say the wrong thing.
+    <ChallengeFrame def={def} status={live.state === 'live' ? challengeStatus(phase, live.progress) : null}>
       <ChallengeProgress live={live} phase={phase} compact />
       {live.state === 'live' && feed.length ? <ActivityFeed entries={feed} compact /> : null}
       {footer}
@@ -54,13 +55,12 @@ function LiveChallengeCard({ def, footer }: { def: ChallengeDefinition; footer?:
   );
 }
 
-function ChallengeFrame({ def, phase, children }: { def: ChallengeDefinition; phase: ChallengePhase; children: ReactNode }) {
-  const status = challengeStatus(phase);
+function ChallengeFrame({ def, status, children }: { def: ChallengeDefinition; status: ReturnType<typeof challengeStatus> | null; children: ReactNode }) {
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: def.id } })}
       accessibilityRole="button"
-      accessibilityLabel={`${def.title}, community challenge, ${status.label.toLowerCase()}`}
+      accessibilityLabel={`${def.title}, community challenge${status ? `, ${status.label.toLowerCase()}` : ''}`}
     >
       {({ pressed }) => (
         <Panel style={[styles.card, pressed && { opacity: 0.85 }]}>
@@ -68,7 +68,7 @@ function ChallengeFrame({ def, phase, children }: { def: ChallengeDefinition; ph
             <Text style={[text.kicker, { flexShrink: 1 }]} numberOfLines={1}>
               COMMUNITY CHALLENGE
             </Text>
-            <Badge label={status.label} tone={status.tone} />
+            {status ? <Badge label={status.label} tone={status.tone} /> : null}
           </View>
           <View style={styles.titleRow}>
             <View style={{ flex: 1 }}>

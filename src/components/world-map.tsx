@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius } from '@/theme';
 import { ME_DOT, pinAnchor, pinColor, sortPins, type MapPin, type WorldMapProps } from './world-map-shared';
 
+export { mePin } from './world-map-shared';
 export type { MapPin, WorldMapProps };
 
 /** The World map (native): MapLibre with an open dark style. Web uses world-map.web.tsx. */

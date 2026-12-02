@@ -13,10 +13,11 @@ import { CardWithBack } from '@/components/card-with-back';
 import { HelpButton, HelpPart } from '@/components/help';
 import { backName } from '@/cosmetics/catalog';
 import { Button, Panel } from '@/components/ui';
-import { WorldMap } from '@/components/world-map';
+import { mePin, WorldMap } from '@/components/world-map';
+import { AwayBadge } from '@/components/nearby-cards';
+import { usePlayerPosition } from '@/hooks/use-player-position';
 import { DEFAULT_GAME_DATA as data } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
-import { loadArea, saveArea } from '@/location/area';
 import { getPosition } from '@/location/position';
 import { loadStackWin, spendStackWin } from '@/storage/stack-wins';
 import { entryKey, ownedKeys } from '@/collection/deck';
@@ -24,7 +25,7 @@ import { loadAllCards } from '@/storage/collection';
 import { loadRun } from '@/storage/saves';
 import { colors, radius, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
-import { variantCardName } from '@/utils/names';
+import { plural, variantCardName } from '@/utils/names';
 import { openCard } from '@/utils/navigation';
 import { distanceMeters, formatDistance, PICKUP_RADIUS_M, PICKUP_ROUNDS, playingCardOf, STACK_CAPACITY, withinReach, type StackCard, type StackView } from '@/world';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -46,11 +47,7 @@ export default function StackScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [mine, setMine] = useState<Set<string>>(new Set());
-  /** Where the player last was (if they've shared it), to say how far the stack is. */
-  const [you, setYou] = useState<{ lat: number; lng: number } | null>(null);
-  useEffect(() => {
-    loadArea().then((a) => a?.fromDevice && setYou({ lat: a.lat, lng: a.lng }));
-  }, []);
+  const { you, remember } = usePlayerPosition();
   const isNew = (c: StackCard) => !mine.has(entryKey(playingCardOf(c.card).id, c.card.variant, c.card.back));
   const details = (c: StackCard) => openCard(playingCardOf(c.card).id, c.card.variant, c.card.back);
 
@@ -132,8 +129,7 @@ export default function StackScreen() {
       const r = await getPosition();
       setBusy(null);
       if (!r.ok) return setMessage(r.reason === 'denied' ? 'Location is off for STACKED, so it can’t tell you’re near the stack.' : r.message);
-      await saveArea(r.position.lat, r.position.lng);
-      setYou({ lat: r.position.lat, lng: r.position.lng });
+      await remember(r.position);
       const d = distanceMeters(r.position, stack.location);
       if (!withinReach(r.position, stack.location)) {
         haptic.fail();
@@ -171,12 +167,11 @@ export default function StackScreen() {
   };
 
   const n = stack.cards.length;
-  const away = you ? distanceMeters(you, stack.location) : null;
   const pickedCard = stack.cards.find((c) => c.unique === picked);
   return (
-    <Screen kicker="CARD STACK" title={`${n} card${n === 1 ? '' : 's'} to win`} right={<StackHelp />}>
+    <Screen kicker="CARD STACK" title={`${plural(n, 'card', 'cards')} to win`} right={<StackHelp />}>
       <View style={styles.row}>
-        {away !== null ? <Badge label={`${formatDistance(away).toUpperCase()} AWAY`} tone={withinReach(you!, stack.location) ? 'win' : 'mute'} /> : null}
+        <AwayBadge you={you} at={stack.location} />
         {stack.playing > 0 ? <Badge label={`${stack.playing} PLAYING NOW`} tone="win" /> : null}
         <Text style={[text.small, { flex: 1 }]}>Clear a {PICKUP_ROUNDS}-round run to win one. First come, first served.</Text>
       </View>
@@ -241,7 +236,7 @@ export default function StackScreen() {
       <WorldMap
         center={stack.location}
         zoom={15}
-        pins={[{ id: 'stack', lat: stack.location.lat, lng: stack.location.lng, label: 'Card stack', kind: 'stack' }, ...(you ? [{ id: 'me', lat: you.lat, lng: you.lng, label: 'You', kind: 'me' as const }] : [])]}
+        pins={[{ id: 'stack', lat: stack.location.lat, lng: stack.location.lng, label: 'Card stack', kind: 'stack' }, ...mePin(you)]}
         style={{ height: 180 }}
       />
     </Screen>

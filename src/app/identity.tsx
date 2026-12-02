@@ -5,6 +5,7 @@
  * device, or from another Beacon game: the phrase is the identity, not the app).
  */
 import { syncCollection } from '@/beacon/challenges';
+import { SessionExpiredError } from '@/beacon/trust';
 import { phraseAccountDid } from '@/beacon/phrase';
 import { cleanName, MAX_NAME_LENGTH, nameProblem, publishProfile } from '@/beacon/profiles';
 import { Avatar, PlayerTag } from '@/components/avatar';
@@ -18,6 +19,7 @@ import { unblockPlayer, useBlockedPlayers } from '@/storage/blocked';
 import { haptic } from '@/utils/haptics';
 import { colors, titleStyle, radius, monoFont } from '@/theme';
 import { playerNickname } from '@/world';
+import { plural } from '@/utils/names';
 import { SupportEmail } from '@/components/contact';
 import { LinkRow } from '@/components/info-section';
 import * as Clipboard from 'expo-clipboard';
@@ -43,7 +45,7 @@ function PhraseWords({ phrase }: { phrase: string }) {
 /** World cards live with the identity on Beacon: fetch them again if this device is missing any. */
 function WorldCardsPanel() {
   const beacon = useBeacon();
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   return (
     <Panel style={styles.gap}>
@@ -58,15 +60,16 @@ function WorldCardsPanel() {
           setNote(null);
           try {
             const cards = await syncCollection(beacon.wallet!);
-            setNote(`Your collection has ${cards.length} card${cards.length === 1 ? '' : 's'}.`);
+            setNote({ ok: true, text: `Your collection has ${plural(cards.length, 'card', 'cards')}.` });
           } catch (err) {
-            setNote(err instanceof Error ? err.message : String(err));
+            if (err instanceof SessionExpiredError) beacon.sessionExpired();
+            setNote({ ok: false, text: err instanceof Error ? err.message : String(err) });
           } finally {
             setBusy(false);
           }
         }}
       />
-      {note ? <Text style={styles.ok}>{note}</Text> : null}
+      {note ? <Text style={note.ok ? styles.ok : styles.err}>{note.text}</Text> : null}
     </Panel>
   );
 }

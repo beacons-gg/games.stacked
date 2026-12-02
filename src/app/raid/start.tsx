@@ -19,8 +19,8 @@ import { colors, formatScore } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { playSound } from '@/audio/sfx';
 import { RAID_OPEN_SEC, RAID_PARTY_MAX, raidTarget, stackCell, stackLocation } from '@/world';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
 export default function StartRaidScreen() {
@@ -31,9 +31,11 @@ export default function StartRaidScreen() {
   const [message, setMessage] = useState<string | null>(null);
   /** An Arcade run in progress: the way to a pass is to finish it, not start another. */
   const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    loadRun().then((r) => setSaved(!!r));
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadRun().then((r) => setSaved(!!r));
+    }, []),
+  );
 
   useEffect(() => {
     beacon.probe();
