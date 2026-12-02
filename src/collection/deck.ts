@@ -87,10 +87,20 @@ export function cardsForVariant(data: GameData, variantId: string): PlayingCard[
   return SUITS.flatMap((suit) => RANKS.filter((r) => !v.ranks || v.ranks.includes(r)).map((rank) => cardFromId(cardId(rank, suit), variantId)!));
 }
 
-/** How many distinct (card, variant, back) cards exist to collect. */
-export function collectibleCount(data: GameData): number {
-  return data.variants.reduce((n, v) => n + cardsForVariant(data, v.id).length, 0) * BACKS.length;
+const sizes = new WeakMap<GameData, Map<string, number>>();
+
+/** How many cards a variant can be on: 52 (Royal: 12). Cached, since game data never changes. */
+export function variantSize(data: GameData, variantId: string): number {
+  let bySize = sizes.get(data);
+  if (!bySize) sizes.set(data, (bySize = new Map(data.variants.map((v) => [v.id, cardsForVariant(data, v.id).length]))));
+  return bySize.get(variantId) ?? 0;
 }
+
+/** How many cards one back's sets hold, across every variant. */
+export const cardsPerBack = (data: GameData) => data.variants.reduce((n, v) => n + variantSize(data, v.id), 0);
+
+/** How many distinct (card, variant, back) cards exist to collect. */
+export const collectibleCount = (data: GameData) => cardsPerBack(data) * BACKS.length;
 
 const valid = (data: GameData, card: string, variant: string) => {
   const c = cardFromId(card);

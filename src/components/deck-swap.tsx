@@ -5,8 +5,7 @@ import { variantCardName } from '@/utils/names';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { deckCardWidth, deckSlots, DeckSlot } from './deck-bar';
 import { text } from './layout';
-import { Sheet, SHEET_MARGIN, SHEET_MAX } from './sheet';
-import { PANEL_INSET } from './ui';
+import { Sheet, sheetInner } from './sheet';
 
 /**
  * A full deck doesn't refuse a card: it asks which one to swap out. A sheet
@@ -28,7 +27,7 @@ export function DeckSwapSheet({
   onClose: () => void;
 }) {
   const { width } = useWindowDimensions();
-  const w = deckCardWidth(Math.min(width - SHEET_MARGIN * 2, SHEET_MAX) - PANEL_INSET * 2, 50);
+  const w = deckCardWidth(sheetInner(width), 50);
   return (
     <Sheet visible={!!incoming} onClose={onClose} closeLabel="Cancel">
       <Text style={text.kicker}>YOUR DECK IS FULL</Text>

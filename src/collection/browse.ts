@@ -3,12 +3,12 @@
  * which cards a view shows, and how far each card back's set of a variant
  * is (a full Art Deco Foil deck is 52 cards to find).
  */
-import { BACKS } from '@/cosmetics/catalog';
-import type { GameData, PlayingCard } from '@/game';
-import { cardsForVariant, collectibleCount, spareCopies, type CollectionEntry } from './deck';
+import { BACKS, type Cosmetic } from '@/cosmetics/catalog';
+import { RARITY_ORDER, type GameData, type PlayingCard } from '@/game';
+import { cardsForVariant, cardsPerBack, spareCopies, variantSize, type CollectionEntry } from './deck';
 
-/** Owned: by variant. Newest: latest finds first. Spares: copies to share. All: every card, gaps included. */
-export type CollectionView = 'owned' | 'newest' | 'spares' | 'all';
+/** Owned: by variant. Newest: latest finds first. Spares: copies to share. Sets: each started set's progress. All: every card, gaps included. */
+export type CollectionView = 'owned' | 'newest' | 'spares' | 'sets' | 'all';
 
 /** A place in a grid: a copy the player has, or a card still to find. */
 export type GridCell = { kind: 'owned'; entry: CollectionEntry } | { kind: 'missing'; card: PlayingCard };
@@ -39,22 +39,40 @@ export function variantCells(data: GameData, entries: readonly CollectionEntry[]
   });
 }
 
-export interface BackProgress {
+/** A set: one variant with one back (Art Deco Foil), 52 cards to find (12 for Royal). */
+export interface SetProgress {
+  variant: string;
   back: string;
-  /** Cards of this variant found with this back. */
   have: number;
-  /** Cards there are: a full set. */
   total: number;
 }
 
-/** How far each back's set of one variant is. */
-export function backProgress(data: GameData, entries: readonly CollectionEntry[], variantId: string): BackProgress[] {
-  const total = cardsForVariant(data, variantId).length;
-  return BACKS.map((b) => ({ back: b.id, have: entries.filter((e) => e.variant === variantId && e.back === b.id).length, total }));
+/** Every set the player has started: closest to complete first. */
+export function startedSets(data: GameData, entries: readonly CollectionEntry[]): SetProgress[] {
+  const counts = new Map<string, SetProgress>();
+  for (const e of entries) {
+    const key = `${e.variant}:${e.back}`;
+    const set = counts.get(key) ?? { variant: e.variant, back: e.back, have: 0, total: variantSize(data, e.variant) };
+    set.have += 1;
+    counts.set(key, set);
+  }
+  return [...counts.values()].sort((a, b) => b.have / b.total - a.have / a.total || b.have - a.have);
 }
 
-/** Found and total, across every variant: for one back, or every back. */
-export function setTotals(data: GameData, entries: readonly CollectionEntry[], back: string | null): { have: number; total: number } {
-  const all = collectibleCount(data);
-  return { have: withBack(entries, back).length, total: back ? all / BACKS.length : all };
+export interface BackSummary {
+  back: Cosmetic;
+  /** Cards found with this back, across every variant. */
+  have: number;
+  total: number;
+}
+
+/**
+ * The back picker's list: backs the player has cards with first (in catalog
+ * order), then the rest from common to rarest, so it stays easy to scan as
+ * backs are added.
+ */
+export function backSummaries(data: GameData, entries: readonly CollectionEntry[], backs: readonly Cosmetic[] = BACKS): BackSummary[] {
+  const total = cardsPerBack(data);
+  const rank = (b: BackSummary) => (b.have ? 0 : 1 + RARITY_ORDER.indexOf(b.back.rarity));
+  return backs.map((back) => ({ back, have: entries.filter((e) => e.back === back.id).length, total })).sort((a, b) => rank(a) - rank(b) || a.back.order - b.back.order);
 }

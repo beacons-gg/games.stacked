@@ -1,6 +1,7 @@
-import { backProgress, flatView, setTotals, variantCells } from '@/collection/browse';
+import { backSummaries, flatView, startedSets, variantCells } from '@/collection/browse';
+import { COSMETICS, type Cosmetic } from '@/cosmetics/catalog';
 import { countSpares, groupCollection, swapCopy } from '@/collection/deck';
-import { DEFAULT_GAME_DATA as data } from '@/game';
+import { DEFAULT_GAME_DATA as data, RARITY_ORDER } from '@/game';
 import type { OwnedCard } from '@/storage/collection';
 import { describe, expect, it } from 'vitest';
 
@@ -48,12 +49,42 @@ describe('collection views', () => {
     expect(deco.filter((c) => c.kind === 'owned')).toHaveLength(1);
   });
 
-  it('counts each back’s set of a variant', () => {
-    const p = backProgress(data, entries, 'foil');
-    expect(p.find((x) => x.back === 'back-classic')).toEqual({ back: 'back-classic', have: 2, total: 52 });
-    expect(p.find((x) => x.back === 'back-deco')).toEqual({ back: 'back-deco', have: 1, total: 52 });
-    expect(backProgress(data, entries, 'royal')[0].total).toBe(12);
-    expect(setTotals(data, entries, 'back-deco')).toEqual({ have: 1, total: (data.variants.length - 1) * 52 + 12 });
+  it('lists started sets, closest to complete first', () => {
+    const royal = groupCollection(data, [own(12, 'hearts', 'royal'), own(13, 'hearts', 'royal'), ...[2, 3, 4].map((r) => own(r as OwnedCard['rank'], 'clubs', 'brass'))]);
+    // Royal 2/12 beats Brass 3/52.
+    expect(startedSets(data, royal).map((s) => `${s.variant}:${s.have}/${s.total}`)).toEqual(['royal:2/12', 'brass:3/52']);
+    expect(startedSets(data, entries).filter((s) => s.back === 'back-deco')).toEqual([{ variant: 'foil', back: 'back-deco', have: 1, total: 52 }]);
+  });
+});
+
+describe('the back picker', () => {
+  // As many backs as the catalog may grow to: owned ones first, then by rarity.
+  const backs: Cosmetic[] = Array.from({ length: 16 }, (_, i) => ({
+    id: `back-${i}`,
+    kind: 'back',
+    name: `Back ${i}`,
+    description: '',
+    rarity: RARITY_ORDER[(i * 3) % RARITY_ORDER.length],
+    order: 16 - i,
+    sources: [{ type: 'default' }],
+  }));
+
+  it('puts backs with cards first (catalog order), then the rest from common to rarest', () => {
+    // groupCollection only knows the real catalog's backs, so the test backs go on the entries directly.
+    const mine = groupCollection(data, [own(7, 'hearts', 'foil'), own(8, 'hearts', 'foil')]).map((e, i) => ({ ...e, back: ['back-3', 'back-9'][i] }));
+    const list = backSummaries(data, mine, backs);
+    expect(list).toHaveLength(16);
+    expect(list.slice(0, 2).map((b) => b.back.id)).toEqual(['back-9', 'back-3']);
+    const rest = list.slice(2).map((b) => RARITY_ORDER.indexOf(b.back.rarity));
+    expect(rest).toEqual([...rest].sort((a, b) => a - b));
+    expect(list[2].total).toBe((data.variants.length - 1) * 52 + 12);
+  });
+
+  it('has a distinct order for every cosmetic of a kind (so lists never tie)', () => {
+    for (const kind of new Set(COSMETICS.map((c) => c.kind))) {
+      const orders = COSMETICS.filter((c) => c.kind === kind).map((c) => c.order);
+      expect(new Set(orders).size).toBe(orders.length);
+    }
   });
 });
 

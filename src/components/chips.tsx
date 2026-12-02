@@ -7,8 +7,45 @@ export interface ChipOption<T extends string> {
   label: string;
   /** A small count after the label ("Spares 2"). */
   count?: number;
-  /** Drawn before the label (a card back swatch). */
-  icon?: ReactNode;
+}
+
+/** One pill: a filter choice (`radio`), or a button that opens a picker (with `before` art and an `after` mark). */
+export function Chip({
+  label,
+  on,
+  count,
+  before,
+  after,
+  role = 'radio',
+  a11yLabel,
+  onPress,
+}: {
+  label: string;
+  on: boolean;
+  count?: number;
+  before?: ReactNode;
+  after?: string;
+  role?: 'radio' | 'button';
+  a11yLabel: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole={role}
+      aria-checked={role === 'radio' ? on : undefined}
+      accessibilityLabel={a11yLabel}
+      hitSlop={{ top: 6, bottom: 6 }}
+      style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && { opacity: 0.7 }]}
+    >
+      {before}
+      <Text style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>
+        {label}
+      </Text>
+      {count ? <Text style={[styles.count, on && styles.chipTextOn]}>{count}</Text> : null}
+      {after ? <Text style={[styles.count, on && styles.chipTextOn]}>{after}</Text> : null}
+    </Pressable>
+  );
 }
 
 /**
@@ -18,24 +55,16 @@ export interface ChipOption<T extends string> {
 export function ChipRow<T extends string>({ label, options, value, onChange }: { label: string; options: ChipOption<T>[]; value: T; onChange: (v: T) => void }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} accessibilityLabel={label}>
-      {options.map((o) => {
-        const on = o.id === value;
-        return (
-          <Pressable
-            key={o.id}
-            onPress={() => onChange(o.id)}
-            accessibilityRole="radio"
-            aria-checked={on}
-            accessibilityLabel={`${label}: ${o.label}${o.count ? `, ${o.count}` : ''}`}
-            hitSlop={{ top: 6, bottom: 6 }}
-            style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && { opacity: 0.7 }]}
-          >
-            {o.icon}
-            <Text style={[styles.chipText, on && styles.chipTextOn]}>{o.label}</Text>
-            {o.count ? <Text style={[styles.count, on && styles.chipTextOn]}>{o.count}</Text> : null}
-          </Pressable>
-        );
-      })}
+      {options.map((o) => (
+        <Chip
+          key={o.id}
+          label={o.label}
+          count={o.count}
+          on={o.id === value}
+          a11yLabel={`${label}: ${o.label}${o.count ? `, ${o.count}` : ''}`}
+          onPress={() => onChange(o.id)}
+        />
+      ))}
     </ScrollView>
   );
 }
@@ -66,9 +95,9 @@ export function Tabs<T extends string>({ options, value, onChange }: { options: 
 
 const styles = StyleSheet.create({
   row: { gap: 6, paddingRight: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 11, borderRadius: 16, borderWidth: 1, borderColor: colors.line },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 11, borderRadius: 16, borderWidth: 1, borderColor: colors.line, flexShrink: 1 },
   chipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
-  chipText: { color: colors.textDim, fontSize: 13, fontWeight: '800' },
+  chipText: { color: colors.textDim, fontSize: 13, fontWeight: '800', flexShrink: 1 },
   chipTextOn: { color: colors.bgDeep },
   count: { color: colors.gold, fontSize: 12, fontWeight: '900', fontVariant: ['tabular-nums'] },
   tabs: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.line },

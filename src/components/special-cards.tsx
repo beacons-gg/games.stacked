@@ -1,5 +1,5 @@
-import { DEFAULT_GAME_DATA as data } from '@/game';
-import { colors, radius, RARITY_ORDER, rarityColors } from '@/theme';
+import { DEFAULT_GAME_DATA as data, RARITY_ORDER } from '@/game';
+import { colors, radius, rarityColors } from '@/theme';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { text } from './layout';

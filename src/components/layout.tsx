@@ -90,7 +90,7 @@ export function SectionLabel({ children, right, style }: { children: ReactNode; 
   return (
     <View style={[styles.section, style]}>
       <Text style={[text.kicker, { flexShrink: 1 }]}>{children}</Text>
-      {right ? <Text style={styles.sectionRight}>{right}</Text> : null}
+      {right ? <Text style={text.count}>{right}</Text> : null}
     </View>
   );
 }
@@ -168,6 +168,8 @@ export const text = StyleSheet.create({
   heading: { color: colors.text, fontSize: 18, ...titleStyle() },
   body: { color: colors.textDim, fontSize: 14, lineHeight: 21 },
   small: { color: colors.textMute, fontSize: 12, lineHeight: 17 },
+  /** A count beside a heading or a filter ("3 of 5", "64 found"). */
+  count: { color: colors.textMute, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
   good: { color: colors.win, fontSize: 13, fontWeight: '800' },
   bad: { color: colors.lose, fontSize: 13, lineHeight: 19 },
   note: { color: colors.gold, fontSize: 13, fontWeight: '700', lineHeight: 19 },
@@ -185,7 +187,6 @@ const styles = StyleSheet.create({
   backText: { color: colors.textDim, fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
   header: { gap: 4, marginBottom: 2 },
   section: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 8 },
-  sectionRight: { color: colors.textMute, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
   badge: { borderRadius: radius, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 2 },
   badgeText: { fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   tile: { gap: 8 },
