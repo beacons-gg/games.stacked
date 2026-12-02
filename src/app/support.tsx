@@ -58,8 +58,8 @@ export default function SupportScreen() {
 
       <InfoSection title="A PLAYER WITH AN OFFENSIVE NAME">
         <P>
-          Tap their name in a challenge or raid feed. Block hides their name and avatar on your device; Report sends us their ID so
-          we can block them from our servers.
+          Tap their name in a challenge or raid feed. Block hides their name and avatar on your device; Report sends the report to
+          our servers’ moderators, who can block them from our servers.
         </P>
       </InfoSection>
 

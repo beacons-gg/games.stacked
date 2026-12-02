@@ -46,8 +46,11 @@ A player's identity is a Beacon account: a key, not a login (`src/beacon/identit
   emoji avatars.
 - **Blocking and reporting.** Tapping another player's name opens their player screen. Block hides
   their name, avatar and feed lines on that device (`src/storage/blocked.ts`); their scores still
-  count. Report opens an email to support with their ID, so an operator can block the account on
-  the server ([own-world.md](own-world.md#blocking-an-account)).
+  count. Report sends a signed Beacon report (`src/beacon/reports.ts`, `client.report`) with a
+  reason and an optional note to every server that lists the `reports` capability, into its
+  Moderation → Reports queue, where an operator can block the account
+  ([own-world.md](own-world.md#blocking-an-account)). With no such server, or a browser identity
+  that's locked, Report emails support with the player's ID instead.
 
 ## Cards are signed items
 
