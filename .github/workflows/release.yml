@@ -125,14 +125,19 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+          cache: npm
+      # eas-cli reads the project's app config, which needs its config plugins installed. Before the
+      # token, so install scripts never see it.
+      - run: npm ci
       - id: settings
         name: The web build's settings
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
+          args=$(node scripts/release/web-build-args.mjs production)
           {
             echo 'build-args<<EOF'
-            node scripts/release/web-build-args.mjs production
+            echo "$args"
             echo "EXPO_PUBLIC_RELEASE_TAG=$GITHUB_REF_NAME"
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
