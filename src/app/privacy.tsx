@@ -9,7 +9,7 @@ import { InfoSection, LinkRow, P } from '@/components/info-section';
 import { Screen, text } from '@/components/layout';
 import { Link } from 'expo-router';
 
-const PRIVACY_UPDATED = '1 December 2026';
+const PRIVACY_UPDATED = '2 December 2026';
 
 export default function PrivacyScreen() {
   return (
@@ -31,7 +31,7 @@ export default function PrivacyScreen() {
 
       <InfoSection title="WHO WE ARE">
         <P>
-          STACKED is made by beacons.gg, which also runs the Beacon servers the game uses. Questions about this policy or your data:{' '}
+          STACKED is made by NorthCtrl LLC (beacons.gg), which also runs the Beacon servers the game uses. Questions about this policy or your data:{' '}
           <SupportEmail />.
         </P>
       </InfoSection>

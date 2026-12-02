@@ -7,6 +7,7 @@
 import { phraseAccountDid } from '@/beacon/phrase';
 import { cleanName, MAX_NAME_LENGTH, nameProblem, publishProfile } from '@/beacon/profiles';
 import { Avatar, PlayerTag } from '@/components/avatar';
+import { HelpButton, HelpPart } from '@/components/help';
 import { IdentityPanel } from '@/components/identity-panel';
 import { Screen, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
@@ -45,20 +46,14 @@ function BackupPanel() {
     return (
       <Panel style={styles.gap}>
         <Text style={text.kicker}>RECOVERY PHRASE</Text>
-        <Text style={styles.p}>
-          In a browser, your recovery phrase is shown once, when the identity is created. If you saved it, you can use it to
-          switch to this identity on any device.
-        </Text>
+        <Text style={styles.p}>In a browser it’s shown once, when the identity is created.</Text>
       </Panel>
     );
   }
   return (
     <Panel style={styles.gap}>
       <Text style={text.kicker}>RECOVERY PHRASE</Text>
-      <Text style={styles.p}>
-        These words are your identity. Write them down and keep them private: anyone who has them can act as you, and
-        they’re the only way back if you lose this phone.
-      </Text>
+      <Text style={styles.p}>Write it down and keep it private. It’s the only way back if you lose this phone.</Text>
       {phrase ? (
         <>
           <PhraseWords phrase={phrase} />
@@ -261,9 +256,7 @@ function SwitchPanel() {
   return (
     <Panel style={styles.gap}>
       <Text style={text.kicker}>USE A DIFFERENT IDENTITY</Text>
-      <Text style={styles.p}>
-        Have a recovery phrase from another device or another Beacon game? Enter it to play as that identity here.
-      </Text>
+      <Text style={styles.p}>Enter a recovery phrase to play as that identity here.</Text>
       <TextInput
         style={[styles.input, { minHeight: 76 }]}
         multiline
@@ -407,22 +400,41 @@ function DeletePanel() {
   );
 }
 
+/** What a Beacon identity is, for the few who want to know: behind the screen's "?". */
+function IdentityHelp() {
+  const { needsPassphrase } = useBeacon();
+  return (
+    <HelpButton title="Your identity">
+      <HelpPart title="WHAT IT IS">
+        Your Beacon identity is how STACKED knows a card or a score is yours.{' '}
+        {needsPassphrase
+          ? 'In a browser it’s kept under a passphrase you choose.'
+          : 'STACKED made one on this device the first time you opened it, or you brought yours with its recovery phrase.'}{' '}
+        No account, no email, no password.
+      </HelpPart>
+      <HelpPart title="NOT A CRYPTO WALLET">
+        It’s a signing key. There’s no blockchain, no tokens and nothing to buy, and cards can’t be sold or traded for money.
+      </HelpPart>
+      <HelpPart title="THE RECOVERY PHRASE">
+        Its 12 or 24 words are the identity itself: anyone who has them can play as you, and only they bring your cards to a new
+        device. The same phrase works in every Beacon game. We never have it, so we can’t recover it.
+      </HelpPart>
+      <HelpPart title="YOUR NAME AND AVATAR">
+        They’re in your public Beacon profile on our servers, and other players see them in challenges and raids. Leave the name
+        empty to show a generated one.
+      </HelpPart>
+    </HelpButton>
+  );
+}
+
 export default function IdentityScreen() {
   const beacon = useBeacon();
   useEffect(() => {
     beacon.probe();
   }, [beacon]);
   const did = beacon.wallet?.account.did ?? null;
-  const keptWhere = beacon.needsPassphrase
-    ? 'It’s kept in this browser under a passphrase you choose'
-    : 'STACKED makes one on first launch, or you bring yours with its recovery phrase';
-
   return (
-    <Screen
-      kicker="BEACON"
-      title="Your identity"
-      intro={`Your Beacon identity is how STACKED knows a card or a score is yours. ${keptWhere}: no account, no email, no password. It’s a signing key, not a crypto wallet: no blockchain, no tokens, nothing to buy. The same recovery phrase works in every Beacon game.`}
-    >
+    <Screen kicker="BEACON" title="Your identity" intro="How other players see you, and the key that owns your cards." right={<IdentityHelp />}>
 
           {beacon.status === 'unknown' ? (
             <Text style={styles.p}>…</Text>
