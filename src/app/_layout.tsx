@@ -1,5 +1,6 @@
 import { text } from '@/components/layout';
 import { BeaconProvider, useBeacon } from '@/hooks/use-beacon';
+import { useNotifications } from '@/hooks/use-notifications';
 import { useOtaForegroundCheck } from '@/hooks/use-ota';
 import { colors, titleFonts } from '@/theme';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
@@ -32,7 +33,18 @@ function AppOrDeleted() {
       </View>
     );
   }
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade' }} />;
+  return (
+    <>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade' }} />
+      <Notifications />
+    </>
+  );
+}
+
+/** Notifications run beside the screens, and stop with them once an identity is deleted. */
+function Notifications() {
+  useNotifications();
+  return null;
 }
 
 export default function RootLayout() {
