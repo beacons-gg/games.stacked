@@ -1,6 +1,6 @@
 import * as Updates from 'expo-updates';
 import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
+import { useOnForeground } from './use-foreground';
 
 /** Don't ask the update server more often than this when the app returns to the foreground. */
 const FOREGROUND_CHECK_INTERVAL_MS = 30 * 60 * 1000;
@@ -15,20 +15,18 @@ const FOREGROUND_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 export function useOtaForegroundCheck() {
   const lastCheck = useRef(0);
   useEffect(() => {
-    if (!Updates.isEnabled || __DEV__) return;
     lastCheck.current = Date.now(); // the launch check just ran
-    const sub = AppState.addEventListener('change', async (state) => {
-      if (state !== 'active' || Date.now() - lastCheck.current < FOREGROUND_CHECK_INTERVAL_MS) return;
-      lastCheck.current = Date.now();
-      try {
-        const result = await Updates.checkForUpdateAsync();
-        if (result.isAvailable) await Updates.fetchUpdateAsync();
-      } catch {
-        // Offline or rate limited: try again next time.
-      }
-    });
-    return () => sub.remove();
   }, []);
+  useOnForeground(async () => {
+    if (!Updates.isEnabled || __DEV__ || Date.now() - lastCheck.current < FOREGROUND_CHECK_INTERVAL_MS) return;
+    lastCheck.current = Date.now();
+    try {
+      const result = await Updates.checkForUpdateAsync();
+      if (result.isAvailable) await Updates.fetchUpdateAsync();
+    } catch {
+      // Offline or rate limited: try again next time.
+    }
+  });
 }
 
 export function useUpdateReady(): { ready: boolean; restart: () => void } {

@@ -5,21 +5,29 @@ import { readJson, writeJson } from './kv';
 export interface Settings {
   sound: boolean;
   haptics: boolean;
+  /** Local notifications (pack ready, new objectives, a dropped card won). null: never asked. */
+  notifications: boolean | null;
 }
 
-/** Sound starts off: players turn it on (Home or the run screen). Haptics start on. */
-const DEFAULTS: Settings = { sound: false, haptics: true };
+/** Sound starts off: players turn it on (Home or the run screen). Haptics start on. Notifications wait to be asked. */
+const DEFAULTS: Settings = { sound: false, haptics: true, notifications: null };
 let current: Settings = DEFAULTS;
 /** Changes made before the saved settings finished loading win over them. */
 let changedBeforeLoad: Partial<Settings> = {};
 let loaded = false;
 const listeners = new Set<() => void>();
 
-readJson<Partial<Settings>>('settings', {}).then((saved) => {
+const loading = readJson<Partial<Settings>>('settings', {}).then((saved) => {
   loaded = true;
   current = { ...DEFAULTS, ...saved, ...changedBeforeLoad };
   listeners.forEach((l) => l());
 });
+
+/** The settings once the saved ones are in: for code that runs before any screen has shown them. */
+export async function loadSettings(): Promise<Settings> {
+  await loading;
+  return current;
+}
 
 export function getSettings(): Settings {
   return current;

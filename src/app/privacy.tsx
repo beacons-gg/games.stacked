@@ -88,6 +88,11 @@ export default function PrivacyScreen() {
           Location: only while you use STACKED, and only when you tap something that needs it. Never in the background.
         </P>
         <P>Camera: only to scan the QR code at a card cache. The picture stays on your device and isn’t saved.</P>
+        <P>
+          Notifications, if you turn them on: your pack is ready, new objectives are up, a card you dropped was won (found when
+          STACKED checks your stacks, while it’s open). STACKED makes them on your device; nothing is sent to a server to deliver
+          them.
+        </P>
         <P>STACKED doesn’t read your contacts, photos, microphone or motion data.</P>
       </InfoSection>
 

@@ -11,6 +11,7 @@ import { DAILY_PACK, type PackCard } from '@/collection/packs';
 import { loadAllCards } from '@/storage/collection';
 import { FlipCard, RevealBurst, revealFeedback, SealedPack } from '@/components/pack';
 import { Screen } from '@/components/layout';
+import { NotificationsPrompt } from '@/components/notifications';
 import { Button } from '@/components/ui';
 import { cardLabel, DEFAULT_GAME_DATA as data, getVariant } from '@/game';
 import { openTodaysPack, todaysPack, type DailyPack } from '@/storage/daily';
@@ -156,6 +157,7 @@ export default function PackScreen() {
                   <Text style={styles.next}>
                     Next pack in {formatDuration(nextIn)}, at {new Date(pack.readyAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.
                   </Text>
+                  <NotificationsPrompt />
                 </Animated.View>
               )}
             </Animated.View>

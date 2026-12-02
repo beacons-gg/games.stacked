@@ -21,7 +21,7 @@ import { readJson, serialQueue, writeJsonStrict } from './kv';
  * dropped (src/collection/deck.ts), so neither reward can feed itself.
  */
 const KEY = 'shares';
-const CHECK_EVERY_MS = 5 * 60 * 1000;
+export const CHECK_EVERY_MS = 5 * 60 * 1000;
 /** Stacks read per check: the ones read longest ago first, so every stack gets its turn. */
 const STACKS_PER_CHECK = 10;
 
@@ -114,6 +114,15 @@ const dealerCard = (s: Share, now: number): OwnedCard => ({
 /** Reads a stack's items: null when it closed, undefined when it can't be read now. */
 export type StackReader = (stackId: string) => Promise<string[] | null | undefined>;
 
+/** Told about cards another player won from this phone's drops, as their Dealer copies arrive. */
+const wonListeners = new Set<(won: Share[]) => void>();
+export function subscribeCardsWon(listener: (won: Share[]) => void): () => void {
+  wonListeners.add(listener);
+  return () => {
+    wonListeners.delete(listener);
+  };
+}
+
 let lastCheck = 0;
 /** When each stack was last read (this session). */
 const readAt = new Map<string, number>();
@@ -155,6 +164,7 @@ export async function checkShares(read: StackReader, { now = Date.now(), force =
     });
     if (won.length) await addDeviceCards(won.map((s) => dealerCard(s, now)));
     await save(next);
+    if (won.length) wonListeners.forEach((l) => l(won));
     return won;
   });
 }

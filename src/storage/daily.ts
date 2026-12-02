@@ -18,6 +18,15 @@ import { readJson, writeJson, writeJsonStrict } from './kv';
 const INSTALL_KEY = 'install-id';
 const CLAIM_KEY = 'daily-pack';
 
+/** Told when a pack is opened (the next one's time changed). */
+const openedListeners = new Set<() => void>();
+export function subscribePackOpened(listener: () => void): () => void {
+  openedListeners.add(listener);
+  return () => {
+    openedListeners.delete(listener);
+  };
+}
+
 /** How long after opening a pack the next one is ready. */
 export const PACK_COOLDOWN_MS = 23 * 60 * 60 * 1000;
 
@@ -93,5 +102,6 @@ export async function openTodaysPack(now = Date.now()): Promise<DailyPack> {
   }));
   await addDeviceCards(cards);
   await writeJsonStrict(CLAIM_KEY, { openedAt: now, opened: n + 1, seed: seedFor(id, n) } satisfies Claim);
+  openedListeners.forEach((l) => l());
   return { ...pack, claimed: true, readyAt: now + PACK_COOLDOWN_MS };
 }

@@ -10,8 +10,8 @@ import { Badge, SectionLabel, text, Tile } from '@/components/layout';
 import { CardSlot } from '@/components/playing-card';
 import { CardWithBack } from '@/components/card-with-back';
 import { giftLegacyDeco } from '@/storage/cosmetics';
-import { checkShares, shareCounts, useShares } from '@/storage/shares';
-import { stackItems } from '@/beacon/stacks';
+import { shareCounts, useShares } from '@/storage/shares';
+import { NotificationsToggle } from '@/components/notifications';
 import { SoundToggle } from '@/components/sound-toggle';
 import { Button, Panel } from '@/components/ui';
 import { DiscoverTile } from '@/components/discover-tile';
@@ -150,8 +150,6 @@ export default function Home() {
   useFocusEffect(
     useCallback(() => {
       loadProfile().then(setProfile);
-      // Were any cards this player shared won? (Throttled; Dealer copies join the collection.)
-      checkShares(stackItems).catch(() => {});
       loadRun().then((r) => setSaved(r ? { round: r.round } : null));
       // Players who unlocked the old Art Deco back get their Art Deco card first.
       giftLegacyDeco()
@@ -287,6 +285,7 @@ export default function Home() {
           <View style={styles.footer}>
             <View style={styles.footerRow}>
               <SoundToggle label />
+              <NotificationsToggle />
               {!newPlayer ? (
                 <Pressable onPress={() => setShowHow((s) => !s)} accessibilityRole="button" hitSlop={8}>
                   <Text style={styles.footerLink}>{showHow ? 'Hide how to play' : 'How to play'}</Text>
@@ -339,7 +338,7 @@ const styles = StyleSheet.create({
   update: { flexDirection: 'row', alignItems: 'center', gap: 12, borderColor: colors.win },
   updateText: { flex: 1, color: colors.text, fontWeight: '700' },
   footer: { alignItems: 'center', gap: 10, marginTop: 16 },
-  footerRow: { flexDirection: 'row', alignItems: 'center', gap: 24 },
+  footerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 24, rowGap: 10 },
   topRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: -8 },
   chip: {
     flexDirection: 'row',
