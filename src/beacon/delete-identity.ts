@@ -1,4 +1,5 @@
 import type { Wallet } from '@beaconsgg/identity';
+import { clearNotifications } from '@/notifications';
 import { wipeAndClose } from '@/storage/kv';
 import { deleteLocalIdentity } from './identity';
 import { publishProfile } from './profiles';
@@ -11,7 +12,7 @@ export type DeleteResult = 'deleted' | 'unreachable' | 'locked';
  * what we hold is the public profile, so its name and avatar are cleared on
  * every server and this device is listed as revoked (handles and services
  * other Beacon games added stay theirs). Then everything STACKED keeps on
- * this device goes, then the keys: in that order, so a failure leaves an
+ * this device goes (storage, then its notifications), then the keys: in that order, so a failure leaves an
  * identity that can try again, never records without one. The caller
  * restarts the app.
  *
@@ -25,6 +26,7 @@ export async function deleteIdentity(wallet: Wallet | null, evenIfNotCleared = f
     if (!evenIfNotCleared && (!r || r.saved < r.servers)) return 'unreachable';
   } else if (!evenIfNotCleared) return 'locked';
   await wipeAndClose();
+  await clearNotifications().catch(() => {});
   await deleteLocalIdentity();
   return 'deleted';
 }

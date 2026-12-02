@@ -1,9 +1,9 @@
 import { serialQueue } from '@/storage/kv';
-import { loadSettings } from '@/storage/settings';
+import { loadSettings, updateSettings } from '@/storage/settings';
 import { todaysPack } from '@/storage/daily';
 import * as Notifications from 'expo-notifications';
 import { Linking, Platform } from 'react-native';
-import { planReminders, type Reminder } from './plan';
+import { planReminders } from './plan';
 
 /**
  * Local notifications: scheduled on this phone, never pushed from a server,
@@ -13,20 +13,27 @@ import { planReminders, type Reminder } from './plan';
 export const notificationsSupported = true;
 
 const CHANNEL = 'reminders';
-const IDS: Reminder['id'][] = ['pack-ready', 'new-goals'];
+type Note = { title: string; body: string; url: string };
+const content = (n: Note) => ({ title: n.title, body: n.body, data: { url: n.url } });
 
-/** Once per launch: show notifications while the app is open, and Android's channel (it must exist before asking). */
-export async function setupNotifications(): Promise<void> {
+/**
+ * Once per launch: how a notification shows while the app is open (a banner,
+ * unless it's about the screen already open: `currentPath`), and Android's
+ * channel (it must exist before asking).
+ */
+export async function setupNotifications(currentPath: () => string): Promise<void> {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+    handleNotification: async (n) => {
+      const here = n.request.content.data?.url === currentPath();
+      return { shouldShowBanner: !here, shouldShowList: !here, shouldPlaySound: false, shouldSetBadge: false };
+    },
   });
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Reminders', importance: Notifications.AndroidImportance.DEFAULT });
   }
 }
 
-/** Whether the system lets STACKED show notifications (the player can change it in Settings at any time). */
-export async function permissionGranted(): Promise<boolean> {
+async function permissionGranted(): Promise<boolean> {
   const p = await Notifications.getPermissionsAsync();
   return p.granted || p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
 }
@@ -43,6 +50,11 @@ export async function askPermission(): Promise<boolean> {
   return false;
 }
 
+/** The player turned notifications off in the system's Settings: the setting goes off too, so it's the one truth. */
+export async function clearPermissionIfRevoked(): Promise<void> {
+  if ((await loadSettings()).notifications && !(await permissionGranted())) updateSettings({ notifications: false });
+}
+
 async function allowed(): Promise<boolean> {
   return !!(await loadSettings()).notifications && (await permissionGranted());
 }
@@ -50,16 +62,16 @@ async function allowed(): Promise<boolean> {
 /** One sync at a time, so one that started earlier can't schedule after a later one cleared them. */
 const serial = serialQueue();
 
-/** Schedule the reminders as they should be now, or clear them when notifications are off. */
+/** Schedule the reminders as they should be now (the only scheduled notifications), or clear them when off. */
 export function syncReminders(now = Date.now()): Promise<void> {
   return serial(async () => {
-    await Promise.all(IDS.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
+    await Notifications.cancelAllScheduledNotificationsAsync();
     if (!(await allowed())) return;
     const pack = await todaysPack(now);
     for (const r of planReminders({ now, packReadyAt: pack.claimed ? pack.readyAt : 0 })) {
       await Notifications.scheduleNotificationAsync({
         identifier: r.id,
-        content: { title: r.title, body: r.body, data: { url: r.url } },
+        content: content(r),
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
       });
     }
@@ -71,13 +83,10 @@ export async function clearNotifications(): Promise<void> {
   await Promise.all([Notifications.cancelAllScheduledNotificationsAsync(), Notifications.dismissAllNotificationsAsync()]);
 }
 
-/** Show a notification now (the app may be open: the handler above shows it as a banner). */
-export async function notifyNow(note: { title: string; body: string; url: string }): Promise<void> {
+/** Show a notification now (the app may be open: see setupNotifications). */
+export async function notifyNow(note: Note): Promise<void> {
   if (!(await allowed())) return;
-  await Notifications.scheduleNotificationAsync({
-    content: { title: note.title, body: note.body, data: { url: note.url } },
-    trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null,
-  });
+  await Notifications.scheduleNotificationAsync({ content: content(note), trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null });
 }
 
 /**

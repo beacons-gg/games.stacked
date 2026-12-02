@@ -16,10 +16,10 @@ export interface Reminder {
 }
 
 /** No reminders before 08:00 or from 22:00, local time: those wait until 08:00. */
-export const WAKE_HOUR = 8;
-export const SLEEP_HOUR = 22;
+const WAKE_HOUR = 8;
+const SLEEP_HOUR = 22;
 /** The new objectives are announced at this hour, the morning after they reset at local midnight. */
-export const GOALS_HOUR = 9;
+const GOALS_HOUR = 9;
 
 /** `at`, or the next 08:00 when `at` falls in the night. */
 export function wakingTime(at: number): number {

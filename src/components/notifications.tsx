@@ -1,46 +1,21 @@
-import { askPermission, notificationsSupported, permissionGranted } from '@/notifications';
+import { askPermission, notificationsSupported } from '@/notifications';
 import { updateSettings, useSettings } from '@/storage/settings';
 import { colors } from '@/theme';
-import { useEffect, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { text } from './layout';
 import { Button, Panel } from './ui';
 
-let asking = false;
-/** Turn notifications on: ask the system (once at a time), and remember the answer. */
-async function turnOn() {
-  if (asking) return;
-  asking = true;
-  try {
-    updateSettings({ notifications: await askPermission() });
-  } catch {
-    updateSettings({ notifications: false });
-  } finally {
-    asking = false;
-  }
-}
-
-/** Whether the system allows notifications, checked again whenever the player comes back (from Settings, say). */
-function usePermission(): boolean | null {
-  const [granted, setGranted] = useState<boolean | null>(null);
-  useEffect(() => {
-    const check = () => void permissionGranted().then(setGranted, () => setGranted(false));
-    check();
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
-    return () => sub.remove();
-  }, []);
-  return granted;
-}
+/** Turn notifications on: ask the system, and remember the answer. */
+const turnOn = async () => updateSettings({ notifications: await askPermission().catch(() => false) });
 
 /**
- * Notifications on or off, beside the sound toggle on Home. Phones only. On
- * means the player turned them on and the system still allows them.
+ * Notifications on or off, beside the sound toggle on Home. Phones only.
+ * (Turned off in the system's Settings, the setting goes off: useNotifications.)
  */
 export function NotificationsToggle() {
   const { notifications } = useSettings();
-  const granted = usePermission();
   if (!notificationsSupported) return null;
-  const on = !!notifications && granted !== false;
+  const on = !!notifications;
   return (
     <Pressable
       onPress={() => (on ? updateSettings({ notifications: false }) : void turnOn())}

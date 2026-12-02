@@ -12,7 +12,6 @@ import { loadAllCards } from '@/storage/collection';
 import { FlipCard, RevealBurst, revealFeedback, SealedPack } from '@/components/pack';
 import { Screen } from '@/components/layout';
 import { NotificationsPrompt } from '@/components/notifications';
-import { syncReminders } from '@/notifications';
 import { Button } from '@/components/ui';
 import { cardLabel, DEFAULT_GAME_DATA as data, getVariant } from '@/game';
 import { openTodaysPack, todaysPack, type DailyPack } from '@/storage/daily';
@@ -59,7 +58,6 @@ export default function PackScreen() {
     playSound('play');
     setStage('revealing');
     setPack(await openTodaysPack());
-    syncReminders().catch(() => {});
   };
 
   // The latest reveal state, for 'turn them all over' (timers outlive a render).

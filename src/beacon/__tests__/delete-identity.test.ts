@@ -12,6 +12,7 @@ vi.mock('../profiles', () => ({
 }));
 vi.mock('../identity', () => ({ deleteLocalIdentity: () => deleteKeys() }));
 vi.mock('@/storage/kv', () => ({ wipeAndClose: async () => void calls.push('storage') }));
+vi.mock('@/notifications', () => ({ clearNotifications: async () => void calls.push('notifications') }));
 
 const { deleteIdentity } = await import('../delete-identity');
 const cleared = 'publish:{"name":"","avatar":null}:true';
@@ -23,9 +24,9 @@ describe('deleteIdentity', () => {
     deleteKeys = async () => void calls.push('keys');
   });
 
-  it('clears the profile and retires this device on the servers, then storage, then the keys', async () => {
+  it('clears the profile and retires this device on the servers, then storage and notifications, then the keys', async () => {
     expect(await deleteIdentity(createWallet())).toBe('deleted');
-    expect(calls).toEqual([cleared, 'storage', 'keys']);
+    expect(calls).toEqual([cleared, 'storage', 'notifications', 'keys']);
   });
 
   it('deletes nothing when a server keeps the old profile, unless told to go ahead', async () => {
@@ -36,19 +37,19 @@ describe('deleteIdentity', () => {
       throw new Error('NetworkError');
     };
     expect(await deleteIdentity(createWallet(), true)).toBe('deleted');
-    expect(calls.slice(-2)).toEqual(['storage', 'keys']);
+    expect(calls.slice(-3)).toEqual(['storage', 'notifications', 'keys']);
   });
 
   it('asks to unlock first when it cannot sign, unless told to go ahead', async () => {
     expect(await deleteIdentity(null)).toBe('locked');
     expect(calls).toEqual([]);
     expect(await deleteIdentity(null, true)).toBe('deleted');
-    expect(calls).toEqual(['storage', 'keys']);
+    expect(calls).toEqual(['storage', 'notifications', 'keys']);
   });
 
   it('throws when the keys cannot be deleted, after storage', async () => {
     deleteKeys = async () => Promise.reject(new Error('keychain'));
     await expect(deleteIdentity(createWallet())).rejects.toThrow('keychain');
-    expect(calls).toEqual([cleared, 'storage']);
+    expect(calls).toEqual([cleared, 'storage', 'notifications']);
   });
 });

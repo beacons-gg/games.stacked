@@ -10,8 +10,7 @@ import { Badge, SectionLabel, text, Tile } from '@/components/layout';
 import { CardSlot } from '@/components/playing-card';
 import { CardWithBack } from '@/components/card-with-back';
 import { giftLegacyDeco } from '@/storage/cosmetics';
-import { checkShares, shareCounts, useShares } from '@/storage/shares';
-import { stackItems } from '@/beacon/stacks';
+import { shareCounts, useShares } from '@/storage/shares';
 import { NotificationsToggle } from '@/components/notifications';
 import { SoundToggle } from '@/components/sound-toggle';
 import { Button, Panel } from '@/components/ui';
@@ -151,8 +150,6 @@ export default function Home() {
   useFocusEffect(
     useCallback(() => {
       loadProfile().then(setProfile);
-      // Were any cards this player shared won? (Throttled; Dealer copies join the collection.)
-      checkShares(stackItems).catch(() => {});
       loadRun().then((r) => setSaved(r ? { round: r.round } : null));
       // Players who unlocked the old Art Deco back get their Art Deco card first.
       giftLegacyDeco()

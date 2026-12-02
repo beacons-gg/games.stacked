@@ -12,7 +12,6 @@ import {
 } from '@/beacon/identity';
 import { syncCollection } from '@/beacon/challenges';
 import { deleteIdentity, type DeleteResult } from '@/beacon/delete-identity';
-import { clearNotifications } from '@/notifications';
 import { restartApp } from '@/utils/restart';
 import { getProfile } from '@/beacon/profiles';
 import type { Wallet } from '@beaconsgg/identity';
@@ -171,7 +170,6 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
           // identity's state; if the restart fails the player reopens STACKED from there.
           setWallet(null);
           setStatus('deleted');
-          await clearNotifications().catch(() => {});
           await restartApp().catch(() => {});
         }
         return r;
