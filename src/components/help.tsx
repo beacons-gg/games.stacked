@@ -1,6 +1,7 @@
-import { colors, titleStyle } from '@/theme';
+import { colors } from '@/theme';
 import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { P } from './info-section';
 import { text } from './layout';
 import { Button, Panel } from './ui';
 
@@ -11,6 +12,7 @@ import { Button, Panel } from './ui';
  */
 export function HelpButton({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
   return (
     <>
       <Pressable
@@ -28,19 +30,19 @@ export function HelpButton({ title, children }: { title: string; children: React
         animationType="fade"
         statusBarTranslucent
         navigationBarTranslucent
-        onRequestClose={() => setOpen(false)}
+        onRequestClose={close}
       >
         <View style={styles.backdrop}>
           {/* Tapping outside closes; the sheet is a sibling so taps and screen readers reach its content (as in run-info). */}
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel="Close help" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close help" />
           {/* Only as tall as the sheet, so the space around it is the backdrop's to tap. */}
           <ScrollView style={styles.scroll} accessibilityViewIsModal>
-            <Panel style={[styles.sheet, styles.gap]}>
-              <Text style={styles.title} accessibilityRole="header">
+            <Panel style={styles.sheet}>
+              <Text style={text.title} accessibilityRole="header">
                 {title}
               </Text>
               {children}
-              <Button label="Close" variant="secondary" onPress={() => setOpen(false)} />
+              <Button label="Close" variant="secondary" onPress={close} />
             </Panel>
           </ScrollView>
         </View>
@@ -54,7 +56,7 @@ export function HelpPart({ title, children }: { title: string; children: ReactNo
   return (
     <View style={styles.part}>
       <Text style={text.kicker}>{title}</Text>
-      <Text style={text.body}>{children}</Text>
+      <P>{children}</P>
     </View>
   );
 }
@@ -64,8 +66,6 @@ const styles = StyleSheet.create({
   mark: { color: colors.gold, fontSize: 16, fontWeight: '900' },
   backdrop: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', padding: 16 },
   scroll: { flexGrow: 0 },
-  sheet: { width: '100%', maxWidth: 480, alignSelf: 'center' },
-  gap: { gap: 14 },
+  sheet: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: 14 },
   part: { gap: 4 },
-  title: { color: colors.text, fontSize: 24, ...titleStyle() },
 });
