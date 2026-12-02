@@ -16,7 +16,10 @@ import { unblockPlayer, useBlockedPlayers } from '@/storage/blocked';
 import { haptic } from '@/utils/haptics';
 import { colors, titleStyle, radius, monoFont } from '@/theme';
 import { playerNickname } from '@/world';
+import { SupportEmail } from '@/components/contact';
+import { LinkRow } from '@/components/info-section';
 import * as Clipboard from 'expo-clipboard';
+import { Link } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -176,7 +179,7 @@ function ProfilePanel({ did }: { did: string }) {
               </EmojiChoice>
             ))}
           </View>
-          <Text style={text.small}>Other players see your name and avatar in community challenges. Photos are coming in a later update.</Text>
+          <Text style={text.small}>Other players see your name and avatar in community challenges and raids.</Text>
           <Button label={saving ? 'Saving…' : 'Save profile'} disabled={saving} onPress={save} />
           <Button label="Cancel" variant="ghost" disabled={saving} onPress={() => setEditing(false)} />
         </>
@@ -410,12 +413,15 @@ export default function IdentityScreen() {
     beacon.probe();
   }, [beacon]);
   const did = beacon.wallet?.account.did ?? null;
+  const keptWhere = beacon.needsPassphrase
+    ? 'It’s kept in this browser under a passphrase you choose'
+    : 'STACKED makes one on first launch, or you bring yours with its recovery phrase';
 
   return (
     <Screen
       kicker="BEACON"
       title="Your identity"
-      intro="Your Beacon identity is a key, not an account: no email, no password. It signs your challenge runs and owns the cards you win, and the same recovery phrase works in every Beacon game."
+      intro={`Your Beacon identity is how STACKED knows a card or a score is yours. ${keptWhere}: no account, no email, no password. It’s a signing key, not a crypto wallet: no blockchain, no tokens, nothing to buy. The same recovery phrase works in every Beacon game.`}
     >
 
           {beacon.status === 'unknown' ? (
@@ -436,6 +442,15 @@ export default function IdentityScreen() {
           <BlockedPanel />
           {/* Stays mounted while unlocking ('working'), so the delete flow carries on after. */}
           {beacon.status === 'ready' || beacon.status === 'locked' || beacon.status === 'working' ? <DeletePanel /> : null}
+          <LinkRow>
+            <Link href="/privacy" style={text.link}>
+              Privacy policy
+            </Link>
+            <Link href="/support" style={text.link}>
+              Support
+            </Link>
+            <SupportEmail />
+          </LinkRow>
     </Screen>
   );
 }

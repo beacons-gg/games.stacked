@@ -30,7 +30,7 @@ import { formatDuration } from '@/world';
 import { Avatar } from '@/components/avatar';
 import { playerName, usePlayerProfile, OWN_PROFILE_MAX_AGE } from '@/hooks/use-profile';
 import Constants from 'expo-constants';
-import { router, useFocusEffect } from 'expo-router';
+import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
@@ -292,6 +292,14 @@ export default function Home() {
                   <Text style={styles.footerLink}>{showHow ? 'Hide how to play' : 'How to play'}</Text>
                 </Pressable>
               ) : null}
+            </View>
+            <View style={styles.footerRow}>
+              <Link href="/privacy" style={styles.footerLink}>
+                Privacy
+              </Link>
+              <Link href="/support" style={styles.footerLink}>
+                Support
+              </Link>
             </View>
             <Text style={styles.build} selectable>
               {buildLabel(Constants.expoConfig?.version)}
