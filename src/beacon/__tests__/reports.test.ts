@@ -22,7 +22,7 @@ class ApiError extends Error {
   }
 }
 vi.mock('@beaconsgg/client-sdk', () => ({
-  ApiError,
+  isRefusal: (e: unknown) => e instanceof ApiError,
   serverHasCapability: (s: { descriptor: { capabilities: string[] } | null }, c: string) => !!s.descriptor?.capabilities.includes(c),
 }));
 
@@ -46,24 +46,24 @@ describe('reports', () => {
 
   it('reports the player, signed, with the reason and the trimmed note', async () => {
     const r = await reportPlayer(createWallet(), 'did:key:zBad', 'hate', '  their name  ');
-    expect(r).toEqual({ sent: 2, servers: 2, problem: null });
+    expect(r).toBeNull();
     expect(calls[0]).toEqual(['https://a.test', { type: 'player', did: 'did:key:zBad' }, 'hate', 'their name']);
   });
 
   it('counts a server that refuses or is down as not sent, and says why when none took it', async () => {
     replies['https://a.test'] = async () => ({ ok: false, error: 'rateLimited' });
     replies['https://b.test'] = async () => Promise.reject(new Error('NetworkError'));
-    expect(await reportPlayer(createWallet(), 'did:key:zBad', 'spam', '')).toEqual({ sent: 0, servers: 2, problem: 'rateLimited' });
+    expect(await reportPlayer(createWallet(), 'did:key:zBad', 'spam', '')).toBe('rateLimited');
     replies['https://a.test'] = async () => Promise.reject(new Error('NetworkError'));
-    expect((await reportPlayer(createWallet(), 'did:key:zBad', 'spam', '')).problem).toBe('unreachable');
+    expect(await reportPlayer(createWallet(), 'did:key:zBad', 'spam', '')).toBe('unreachable');
     replies['https://b.test'] = async () => ({ ok: true });
-    expect(await reportPlayer(createWallet(), 'did:key:zBad', 'spam', '')).toEqual({ sent: 1, servers: 2, problem: null });
+    expect(await reportPlayer(createWallet(), 'did:key:zBad', 'spam', '')).toBeNull();
   });
 
   it('tells a server in maintenance from one that can’t be reached', async () => {
     replies['https://a.test'] = async () => Promise.reject(new ApiError(503, 'locked', 'writeLocked'));
     replies['https://b.test'] = async () => Promise.reject(new Error('NetworkError'));
-    expect((await reportPlayer(createWallet(), 'did:key:zBad', 'spam', '')).problem).toBe('writeLocked');
+    expect(await reportPlayer(createWallet(), 'did:key:zBad', 'spam', '')).toBe('writeLocked');
   });
 
   it('asks for a new unlock when the servers refuse the signature', async () => {

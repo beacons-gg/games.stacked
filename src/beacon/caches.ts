@@ -17,7 +17,7 @@ import {
   type RoomItem,
 } from '@/world';
 import { getBeacon, originForRoom, subscribeRoomById } from './client';
-import { isTrustedMinter, isTrustedReward, isTrustedRoom, ownedFrom, placerOf, SessionExpiredError } from './trust';
+import { isTrustedMinter, isTrustedReward, isTrustedRoom, ownedFrom, placerOf, sessionExpired } from './trust';
 
 /**
  * Card caches on Beacon: discovered by position, read, and collected from.
@@ -74,7 +74,7 @@ export async function collectCache(id: string, wallet: Wallet): Promise<OwnedCar
   const name = summarizeCache(room, null).name;
   const result = await client.sendOp(origin, wallet, id, 'collect', {});
   if (!result.ok) {
-    if (result.error === 'badsig') throw new SessionExpiredError('Your session expired. Unlock your identity again to continue.');
+    if (result.error === 'badsig') throw sessionExpired();
     throw new Error(`The server refused the claim (${result.error}).`);
   }
   await rememberCacheRoom(id);

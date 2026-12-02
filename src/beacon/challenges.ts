@@ -21,7 +21,7 @@ import {
 } from '@/world';
 import { cacheCardsFor } from './caches';
 import { getBeacon, originForRoom } from './client';
-import { isTrustedReward, ownedFrom, placerOf, SessionExpiredError } from './trust';
+import { isTrustedReward, ownedFrom, placerOf, sessionExpired } from './trust';
 
 export { SessionExpiredError } from './trust';
 
@@ -130,7 +130,7 @@ async function sendOnce(def: ChallengeDefinition, wallet: Wallet, runId: string)
 
 /** A refused op as a player-facing error. `badsig` means the identity's session expired. */
 function refusal(code: string, what: string, def: ChallengeDefinition): Error {
-  if (code === 'badsig') return new SessionExpiredError('Your session expired. Unlock your identity again to continue.');
+  if (code === 'badsig') return sessionExpired();
   if (code === 'phase')
     return new Error(def.startsAt && Date.parse(def.startsAt) > Date.now() ? 'This challenge hasn’t started yet.' : 'This challenge has ended.');
   return new Error(`The server refused the ${what} (${code}).`);

@@ -25,7 +25,7 @@ describe.skipIf(!SERVER)('reports against a live Beacon server', async () => {
     expect(await serversTakeReports()).toBe(true);
     const reporter = createWallet();
     const reported = createWallet().account.did;
-    expect(await reportPlayer(reporter, reported, 'hate', 'Test report: an offensive name')).toEqual({ sent: 1, servers: 1, problem: null });
-    expect(await reportPlayer(reporter, reported, 'harassment', '')).toEqual({ sent: 1, servers: 1, problem: null });
+    expect(await reportPlayer(reporter, reported, 'hate', 'Test report: an offensive name')).toBeNull();
+    expect(await reportPlayer(reporter, reported, 'harassment', '')).toBeNull();
   });
 });

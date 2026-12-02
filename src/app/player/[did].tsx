@@ -21,9 +21,10 @@ export default function PlayerScreen() {
   const beacon = useBeacon();
   const { profile, name, blocked } = useShownPlayer(did);
   // Opened from a link or a reload, nothing has looked up the identity yet (Home does, normally).
+  const { probe } = beacon;
   useEffect(() => {
-    beacon.probe();
-  }, [beacon]);
+    probe();
+  }, [probe]);
 
   if (beacon.status === 'unknown') return <Screen kicker="PLAYER">{null}</Screen>;
   if (did === beacon.wallet?.account.did) {

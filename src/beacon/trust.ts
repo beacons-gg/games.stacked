@@ -14,6 +14,9 @@ export const IS_DEV = typeof __DEV__ === 'undefined' || __DEV__;
 /** A server refused a signature: on web, the identity's session expired. */
 export class SessionExpiredError extends Error {}
 
+/** The error for a `badsig` refusal: the caller locks the identity so the player unlocks again. */
+export const sessionExpired = () => new SessionExpiredError('Your session expired. Unlock your identity again to continue.');
+
 export function isTrustedMinter(minter: string | undefined, roomPlacer?: string): boolean {
   if (!minter) return false;
   if (WORLD_CONFIG.trustedMinters.length) return WORLD_CONFIG.trustedMinters.includes(minter);

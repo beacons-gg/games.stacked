@@ -7,6 +7,7 @@ import { MAX_REPORT_NOTE, REPORT_REASONS, type ReportReason } from '@beaconsgg/p
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EmailSupportButton } from './contact';
+import { IdentityPanel } from './identity-panel';
 import { text } from './layout';
 import { Button } from './ui';
 
@@ -40,25 +41,11 @@ function problemText(problem: string): string {
   }
 }
 
-/** Why this identity can't sign a report now, or null when it can (or is about to). */
-function cantSign(status: ReturnType<typeof useBeacon>['status']): string | null {
-  switch (status) {
-    case 'locked':
-      return 'Unlock your identity to send a report, or email us instead.';
-    case 'none':
-      return 'A report is signed by your identity: create one first, or email us instead.';
-    case 'unsupported':
-      return 'This browser can’t hold an identity, so email us instead.';
-    default:
-      return null;
-  }
-}
-
 /**
  * Report a player to the people who run STACKED's servers: a reason, an
  * optional note, signed by the player's identity, into the servers'
  * moderation queue. Email instead when no server takes reports, or the
- * identity can't sign.
+ * identity can't sign yet (the identity panel offers to unlock or create it).
  */
 export function ReportPlayer({ did, name }: { did: string; name: string }) {
   const beacon = useBeacon();
@@ -66,7 +53,8 @@ export function ReportPlayer({ did, name }: { did: string; name: string }) {
   const [takesReports, setTakesReports] = useState<boolean | null>(null);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
-  const [state, setState] = useState<'idle' | 'sending' | 'sent' | { problem: string }>('idle');
+  const [phase, setPhase] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     serversTakeReports().then(setTakesReports, () => {});
@@ -81,35 +69,30 @@ export function ReportPlayer({ did, name }: { did: string; name: string }) {
     />
   );
   if (takesReports === false) return email;
-
-  // Changing the report clears the last refusal, so it never looks like the new one was refused.
-  const edit = <T,>(set: (v: T) => void) => (v: T) => {
-    set(v);
-    if (typeof state === 'object') setState('idle');
-  };
-
-  const send = async () => {
-    const wallet = beacon.requireWallet();
-    if (!wallet || !reason) return;
-    setState('sending');
-    try {
-      const r = await reportPlayer(wallet, did, reason, note);
-      if (r.sent) haptic.success();
-      setState(r.problem ? { problem: r.problem } : 'sent');
-    } catch (err) {
-      if (err instanceof SessionExpiredError) beacon.sessionExpired();
-      setState('idle');
-    }
-  };
-
-  if (state === 'sent') {
+  if (phase === 'sent') {
     return (
       <Text style={text.good}>
         Sent. The people who run our servers will look at it. Reporting {name} again replaces this report.
       </Text>
     );
   }
-  const blocker = cantSign(beacon.status);
+
+  const send = async () => {
+    const wallet = beacon.requireWallet();
+    if (!wallet || !reason) return;
+    setPhase('sending');
+    try {
+      const refused = await reportPlayer(wallet, did, reason, note);
+      setProblem(refused);
+      if (!refused) haptic.success();
+      setPhase(refused ? 'idle' : 'sent');
+    } catch (err) {
+      if (err instanceof SessionExpiredError) beacon.sessionExpired();
+      setPhase('idle');
+    }
+  };
+
+  const ready = beacon.status === 'ready';
   return (
     <>
       <Text style={text.small}>Why are you reporting {name}?</Text>
@@ -117,7 +100,11 @@ export function ReportPlayer({ did, name }: { did: string; name: string }) {
         {REPORT_REASONS.map((r) => (
           <Pressable
             key={r}
-            onPress={() => edit(setReason)(r)}
+            onPress={() => {
+              haptic.select();
+              setReason(r);
+              setProblem(null);
+            }}
             accessibilityRole="radio"
             aria-checked={reason === r}
             style={[styles.reason, reason === r && styles.reasonOn]}
@@ -129,31 +116,27 @@ export function ReportPlayer({ did, name }: { did: string; name: string }) {
       <TextInput
         style={styles.note}
         value={note}
-        onChangeText={edit(setNote)}
+        onChangeText={(t) => {
+          setNote(t);
+          setProblem(null);
+        }}
         maxLength={MAX_REPORT_NOTE}
         multiline
         placeholder="What happened? (optional)"
         placeholderTextColor={colors.textMute}
         accessibilityLabel="What happened"
       />
-      {blocker ? (
-        <>
-          <Text style={text.small}>{blocker}</Text>
-          {email}
-        </>
+      {ready ? (
+        <Button label={phase === 'sending' ? 'Sending…' : 'Send report'} variant="secondary" disabled={!reason || phase === 'sending'} onPress={send} />
       ) : (
-        <Button
-          label={state === 'sending' ? 'Sending…' : 'Send report'}
-          variant="secondary"
-          disabled={!reason || state === 'sending' || beacon.status !== 'ready'}
-          onPress={send}
-        />
+        <IdentityPanel hideReady reason="A report is signed by your identity." />
       )}
-      {typeof state === 'object' ? <Text style={text.bad}>{problemText(state.problem)}</Text> : null}
-      {typeof state === 'object' && state.problem === 'unreachable' ? email : null}
+      {problem ? <Text style={text.bad}>{problemText(problem)}</Text> : null}
+      {!ready || problem === 'unreachable' ? email : null}
     </>
   );
 }
+
 const styles = StyleSheet.create({
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   reason: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bgDeep },
