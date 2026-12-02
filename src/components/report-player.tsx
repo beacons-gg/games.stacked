@@ -1,4 +1,5 @@
-import { reportPlayer, reportServers } from '@/beacon/reports';
+import { reportPlayer, serversTakeReports } from '@/beacon/reports';
+import { SessionExpiredError } from '@/beacon/trust';
 import { useBeacon } from '@/hooks/use-beacon';
 import { colors, radius } from '@/theme';
 import { haptic } from '@/utils/haptics';
@@ -28,12 +29,28 @@ function problemText(problem: string): string {
       return 'Too many reports in a short time. Wait a minute and try again.';
     case 'full':
       return 'The server can’t take more reports right now. Try again later.';
+    case 'writeLocked':
+      return 'Our servers are in maintenance. Try again in a little while.';
     case 'denied':
       return 'The server isn’t taking reports from this identity.';
     case 'unreachable':
-      return 'Couldn’t reach our servers. Check your connection and try again.';
+      return 'Couldn’t reach our servers. Check your connection and try again, or email us.';
     default:
       return 'The report wasn’t accepted. Try again, or email us instead.';
+  }
+}
+
+/** Why this identity can't sign a report now, or null when it can (or is about to). */
+function cantSign(status: ReturnType<typeof useBeacon>['status']): string | null {
+  switch (status) {
+    case 'locked':
+      return 'Unlock your identity to send a report, or email us instead.';
+    case 'none':
+      return 'A report is signed by your identity: create one first, or email us instead.';
+    case 'unsupported':
+      return 'This browser can’t hold an identity, so email us instead.';
+    default:
+      return null;
   }
 }
 
@@ -41,17 +58,18 @@ function problemText(problem: string): string {
  * Report a player to the people who run STACKED's servers: a reason, an
  * optional note, signed by the player's identity, into the servers'
  * moderation queue. Email instead when no server takes reports, or the
- * identity can't sign (a locked browser identity).
+ * identity can't sign.
  */
 export function ReportPlayer({ did, name }: { did: string; name: string }) {
   const beacon = useBeacon();
-  const [servers, setServers] = useState<string[] | null>(null);
+  // null until known; a failed lookup stays unknown, and sending tries again.
+  const [takesReports, setTakesReports] = useState<boolean | null>(null);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | { problem: string }>('idle');
 
   useEffect(() => {
-    reportServers().then(setServers, () => setServers([]));
+    serversTakeReports().then(setTakesReports, () => {});
   }, []);
 
   const email = (
@@ -62,16 +80,26 @@ export function ReportPlayer({ did, name }: { did: string; name: string }) {
       sentNote="Thanks. Send the email to finish the report."
     />
   );
-  if (servers === null) return null;
-  if (!servers.length) return email;
+  if (takesReports === false) return email;
+
+  // Changing the report clears the last refusal, so it never looks like the new one was refused.
+  const edit = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    if (typeof state === 'object') setState('idle');
+  };
 
   const send = async () => {
     const wallet = beacon.requireWallet();
     if (!wallet || !reason) return;
     setState('sending');
-    const r = await reportPlayer(wallet, did, reason, note);
-    if (r.sent) haptic.success();
-    setState(r.problem ? { problem: r.problem } : 'sent');
+    try {
+      const r = await reportPlayer(wallet, did, reason, note);
+      if (r.sent) haptic.success();
+      setState(r.problem ? { problem: r.problem } : 'sent');
+    } catch (err) {
+      if (err instanceof SessionExpiredError) beacon.sessionExpired();
+      setState('idle');
+    }
   };
 
   if (state === 'sent') {
@@ -81,6 +109,7 @@ export function ReportPlayer({ did, name }: { did: string; name: string }) {
       </Text>
     );
   }
+  const blocker = cantSign(beacon.status);
   return (
     <>
       <Text style={text.small}>Why are you reporting {name}?</Text>
@@ -88,7 +117,7 @@ export function ReportPlayer({ did, name }: { did: string; name: string }) {
         {REPORT_REASONS.map((r) => (
           <Pressable
             key={r}
-            onPress={() => setReason(r)}
+            onPress={() => edit(setReason)(r)}
             accessibilityRole="radio"
             aria-checked={reason === r}
             style={[styles.reason, reason === r && styles.reasonOn]}
@@ -100,34 +129,31 @@ export function ReportPlayer({ did, name }: { did: string; name: string }) {
       <TextInput
         style={styles.note}
         value={note}
-        onChangeText={setNote}
+        onChangeText={edit(setNote)}
         maxLength={MAX_REPORT_NOTE}
         multiline
         placeholder="What happened? (optional)"
         placeholderTextColor={colors.textMute}
         accessibilityLabel="What happened"
       />
-      {beacon.status === 'ready' ? (
+      {blocker ? (
+        <>
+          <Text style={text.small}>{blocker}</Text>
+          {email}
+        </>
+      ) : (
         <Button
           label={state === 'sending' ? 'Sending…' : 'Send report'}
           variant="secondary"
-          disabled={!reason || state === 'sending'}
+          disabled={!reason || state === 'sending' || beacon.status !== 'ready'}
           onPress={send}
         />
-      ) : (
-        <>
-          <Text style={text.small}>
-            {beacon.status === 'locked' ? 'Unlock your identity to send a report' : 'A report is signed by your identity: create one first'}, or email
-            us instead.
-          </Text>
-          {email}
-        </>
       )}
       {typeof state === 'object' ? <Text style={text.bad}>{problemText(state.problem)}</Text> : null}
+      {typeof state === 'object' && state.problem === 'unreachable' ? email : null}
     </>
   );
 }
-
 const styles = StyleSheet.create({
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   reason: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bgDeep },

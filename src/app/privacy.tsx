@@ -71,7 +71,7 @@ export default function PrivacyScreen() {
         <P>
           When you report a player, the report goes to our servers’ moderators, signed with your ID: the reason and note you
           give, the player’s ID, and the name their profile shows. The reported player isn’t told. We keep a report while it’s
-          open, and 180 days after we close it.
+          open, and for 180 days after we close it.
         </P>
         <P>
           When you email us, we get what you send: your email address and your message. We use it to answer you, and to act on

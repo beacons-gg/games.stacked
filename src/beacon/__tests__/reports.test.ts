@@ -12,11 +12,22 @@ const client = {
 const entry = (origin: string, capabilities: string[]) => ({ origin, descriptor: { capabilities }, verified: true });
 let servers = [entry('https://a.test', ['reports']), entry('https://b.test', ['reports']), entry('https://old.test', [])];
 vi.mock('../client', () => ({ getBeacon: async () => ({ client, servers }) }));
+class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+    public code?: string,
+  ) {
+    super(message);
+  }
+}
 vi.mock('@beaconsgg/client-sdk', () => ({
+  ApiError,
   serverHasCapability: (s: { descriptor: { capabilities: string[] } | null }, c: string) => !!s.descriptor?.capabilities.includes(c),
 }));
 
-const { reportPlayer, reportServers } = await import('../reports');
+const { reportPlayer, serversTakeReports } = await import('../reports');
+const { SessionExpiredError } = await import('../trust');
 
 describe('reports', () => {
   beforeEach(() => {
@@ -26,7 +37,11 @@ describe('reports', () => {
   });
 
   it('goes only to the servers that take reports', async () => {
-    expect(await reportServers()).toEqual(['https://a.test', 'https://b.test']);
+    expect(await serversTakeReports()).toBe(true);
+    await reportPlayer(createWallet(), 'did:key:zBad', 'spam', '');
+    expect(calls.map((c) => c[0])).toEqual(['https://a.test', 'https://b.test']);
+    servers = [entry('https://old.test', [])];
+    expect(await serversTakeReports()).toBe(false);
   });
 
   it('reports the player, signed, with the reason and the trimmed note', async () => {
@@ -43,5 +58,17 @@ describe('reports', () => {
     expect((await reportPlayer(createWallet(), 'did:key:zBad', 'spam', '')).problem).toBe('unreachable');
     replies['https://b.test'] = async () => ({ ok: true });
     expect(await reportPlayer(createWallet(), 'did:key:zBad', 'spam', '')).toEqual({ sent: 1, servers: 2, problem: null });
+  });
+
+  it('tells a server in maintenance from one that can’t be reached', async () => {
+    replies['https://a.test'] = async () => Promise.reject(new ApiError(503, 'locked', 'writeLocked'));
+    replies['https://b.test'] = async () => Promise.reject(new Error('NetworkError'));
+    expect((await reportPlayer(createWallet(), 'did:key:zBad', 'spam', '')).problem).toBe('writeLocked');
+  });
+
+  it('asks for a new unlock when the servers refuse the signature', async () => {
+    replies['https://a.test'] = async () => ({ ok: false, error: 'badsig' });
+    replies['https://b.test'] = async () => ({ ok: false, error: 'badsig' });
+    await expect(reportPlayer(createWallet(), 'did:key:zBad', 'spam', '')).rejects.toBeInstanceOf(SessionExpiredError);
   });
 });

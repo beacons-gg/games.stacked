@@ -19,10 +19,10 @@ if (SERVER && !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(SERVER)) thro
 if (SERVER) process.env.EXPO_PUBLIC_BEACON_SERVERS = SERVER;
 
 describe.skipIf(!SERVER)('reports against a live Beacon server', async () => {
-  const { reportPlayer, reportServers } = await import('../reports');
+  const { reportPlayer, serversTakeReports } = await import('../reports');
 
   it('the server takes reports, records one, and takes a second as an edit of the first', async () => {
-    expect(await reportServers()).toEqual([SERVER!.replace(/\/+$/, '')]);
+    expect(await serversTakeReports()).toBe(true);
     const reporter = createWallet();
     const reported = createWallet().account.did;
     expect(await reportPlayer(reporter, reported, 'hate', 'Test report: an offensive name')).toEqual({ sent: 1, servers: 1, problem: null });
