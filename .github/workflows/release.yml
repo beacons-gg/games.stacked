@@ -20,12 +20,13 @@
 #                talk to EAS see the token: `npm ci` runs dependencies' install scripts without it.
 #   4. release   the GitHub Release for the tag, with notes from the pull requests merged since the
 #                last one. Last, so a release exists only for an update that went out.
-#   web          beside update, after the gate: the web build as a Docker image (Dockerfile), pushed
+#   web          beside update, after the gate: the web build as a Docker image (deploy/web), pushed
 #                to ghcr.io/<repo>/web as :<version> (1.0.3) and :latest. It doesn't wait for the
 #                update: the web has no native side, so a fingerprint stop doesn't hold it back. Its
-#                settings come from the same EAS environment (scripts/release/web-env.mjs, which
-#                refuses the same bad servers); only that step sees EXPO_TOKEN, and the image build
-#                gets the settings as a BuildKit secret, never the token.
+#                build args come from the same EAS environment (scripts/release/web-build-args.mjs,
+#                which refuses the same bad servers); only that step sees EXPO_TOKEN.
+#   release      waits for both, so a failed web job can still be re-run: the tag check refuses a
+#                tag that already has a GitHub Release.
 #
 # Store builds stay by hand (doc/releasing.md): they're rare, and Apple asks questions on the first.
 name: release
@@ -124,10 +125,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - name: The web build's settings
+      - id: settings
+        name: The web build's settings
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: node scripts/release/web-env.mjs production "$GITHUB_REF_NAME" > "$RUNNER_TEMP/web.env"
+        run: |
+          {
+            echo 'build-args<<EOF'
+            node scripts/release/web-build-args.mjs production "$GITHUB_REF_NAME"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -146,10 +153,14 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
+          file: deploy/web/Dockerfile
           push: true
+          build-args: ${{ steps.settings.outputs.build-args }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          secret-files: web_env=${{ runner.temp }}/web.env
+          # The npm ci layer is reused while package-lock.json doesn't change.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       - name: Summary
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
@@ -158,7 +169,7 @@ jobs:
           while IFS= read -r tag; do echo "- \`$tag\`"; done <<< "$TAGS" >> "$GITHUB_STEP_SUMMARY"
 
   release:
-    needs: update
+    needs: [update, web]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

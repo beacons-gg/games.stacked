@@ -1,15 +1,15 @@
-# Only what the web build needs goes into the build context.
-.git
+# Keep the build context small, and never ship secrets into an image.
 node_modules
+.git
+.expo
 dist
 web-build
-.expo
-ios
 android
-doc
-.github
-.claude
-.vscode
-AGENTS.md
+ios
+tools/beacon-local/*.local.json
+*.key
+*.pem
+*.p8
+*.p12
+*.jks
 .env*
-web.env

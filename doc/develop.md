@@ -150,6 +150,8 @@ SITE_ADDRESS=play.example.com HTTP_PORT=80 HTTPS_PORT=443 \
   WebCrypto, which browsers only offer on secure pages.
 - **The Beacon server must allow the site's origin** in `BEACON_CORS_ORIGINS`. Without it the
   Arcade works, but the World can't reach the server.
-- The settings are build args (`BEACON_SERVERS`, `TRUSTED_MINTERS`, `CHALLENGE_HOST`). They default
-  to the public beta server and its operator. The build refuses `localhost` and `http://` servers
+- The settings are build args (`BEACON_SERVERS`, `TRUSTED_MINTERS`, `CHALLENGE_HOST`, and
+  `BLOCKED_DIDS`, `MAP_STYLE`, `RELEASE_TAG`). They default to the public beta server and its
+  operator. Each release also pushes this image, built with the production settings, to GHCR
+  ([releasing.md](releasing.md#the-web-build-and-the-stores-pages)). The build refuses `localhost` and `http://` servers
   unless `LOCAL_SERVER_OK=1`.

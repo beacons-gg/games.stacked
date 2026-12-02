@@ -49,7 +49,8 @@ export function buildLabel(appVersion: string | undefined): string {
     if (Updates.isEmbeddedLaunch || !Updates.updateId) parts.push('built-in');
     else parts.push(`update ${Updates.updateId.slice(0, 8)}${RELEASE_TAG ? ` (${RELEASE_TAG})` : ''}`);
   } else {
-    parts.push(__DEV__ ? 'dev' : 'web');
+    // The web image bakes in its release too (deploy/web/Dockerfile).
+    parts.push(__DEV__ ? 'dev' : RELEASE_TAG ? `web (${RELEASE_TAG})` : 'web');
   }
   return parts.join(' · ');
 }
