@@ -115,8 +115,26 @@ export function SealedPack({ width, title, subtitle }: { width: number; title: s
   );
 }
 
-/** A card back. `design` is a back cosmetic's id (src/cosmetics/catalog.ts); unknown ids draw the classic back. */
-export function CardBack({ width, design = 'back-classic' }: { width: number; design?: string }) {
+/** The art's rules and insets are fixed sizes: below this width a back is drawn at it and scaled down. */
+const MIN_BACK_ART = 30;
+
+/**
+ * A card back. `design` is a back cosmetic's id (src/cosmetics/catalog.ts); unknown ids draw the classic back.
+ * Memoized: grids and filter chips draw many, and a back never changes.
+ */
+export const CardBack = memo(function CardBack({ width, design = 'back-classic' }: { width: number; design?: string }) {
+  if (width >= MIN_BACK_ART) return <BackArt width={width} design={design} />;
+  const height = Math.round(width * 1.4);
+  return (
+    <View style={{ width, height, overflow: 'hidden', borderRadius: Math.max(2, width * 0.12) }} pointerEvents="none">
+      <View style={{ position: 'absolute', left: (width - MIN_BACK_ART) / 2, top: (height - MIN_BACK_ART * 1.4) / 2, transform: [{ scale: width / MIN_BACK_ART }] }}>
+        <BackArt width={MIN_BACK_ART} design={design} />
+      </View>
+    </View>
+  );
+});
+
+function BackArt({ width, design }: { width: number; design: string }) {
   if (design === 'back-deco') return <DecoBack width={width} />;
   if (design === 'back-dealer') return <DealerBack width={width} />;
   if (design === 'back-sanjuan') return <SanJuanBack width={width} />;

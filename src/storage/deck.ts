@@ -12,7 +12,7 @@ export function loadDeck(): Promise<DeckVariants | null> {
   return readJson<DeckVariants | null>(KEY, null);
 }
 
-export function saveDeck(deck: DeckVariants): Promise<void> {
+function saveDeck(deck: DeckVariants): Promise<void> {
   return writeJson(KEY, deck);
 }
 
@@ -23,6 +23,11 @@ export function loadDeckBacks(): Promise<Record<string, string>> {
   return readJson<Record<string, string>>(BACKS_KEY, {});
 }
 
-export function saveDeckBacks(backs: Record<string, string>): Promise<void> {
+function saveDeckBacks(backs: Record<string, string>): Promise<void> {
   return writeJson(BACKS_KEY, backs);
+}
+
+/** Save a deck change: its cards and their backs. */
+export function saveDeckAndBacks(deck: DeckVariants, backs: Record<string, string>): Promise<void> {
+  return Promise.all([saveDeck(deck), saveDeckBacks(backs)]).then(() => undefined);
 }

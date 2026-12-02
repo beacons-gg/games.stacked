@@ -1,3 +1,4 @@
+import { frameFor, type FrameTier } from '@/cosmetics/catalog';
 import type { Rank, Suit } from '@/game';
 import { readJson, serialQueue, writeJson, writeJsonStrict } from './kv';
 
@@ -220,6 +221,10 @@ export async function loadCopiesEver(): Promise<Record<string, number>> {
 }
 
 export const copiesEverOf = (counts: Record<string, number>, c: Pick<OwnedCard, 'rank' | 'suit' | 'variant'>) => counts[copyKey(c)] ?? 0;
+
+/** The frame a card variant has earned (a plain card has none). */
+export const frameOfCard = (counts: Record<string, number>, c: { rank: Rank; suit: Suit; variant?: string }): FrameTier | null =>
+  c.variant ? frameFor(copiesEverOf(counts, { rank: c.rank, suit: c.suit, variant: c.variant })) : null;
 
 /** Add the cards held now to the lifetime count (called whenever the collection is read). */
 async function noteCopies(cards: readonly OwnedCard[]): Promise<void> {

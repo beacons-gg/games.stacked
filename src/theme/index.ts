@@ -62,6 +62,9 @@ export const colors = {
 /** Four-colour deck, dark enough to read on the cream card face. */
 export const suitColors: Record<Suit, string> = { spades: P.ink, hearts: P.garnet, clubs: '#22573A', diamonds: '#8A6430' };
 
+/** Rarities from most common to rarest. */
+export const RARITY_ORDER: readonly Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+
 export const rarityColors: Record<Rarity, { bg: string; edge: string; label: string }> = {
   common: { bg: '#24392C', edge: P.antiqueGold, label: 'Common' },
   uncommon: { bg: '#1E4030', edge: P.sage, label: 'Uncommon' },
