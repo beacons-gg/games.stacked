@@ -13,12 +13,17 @@ import { blockPlayer, unblockPlayer } from '@/storage/blocked';
 import { colors, monoFont, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 export default function PlayerScreen() {
   const { did } = useLocalSearchParams<{ did: string }>();
   const beacon = useBeacon();
   const { profile, name, blocked } = useShownPlayer(did);
+  // Opened from a link or a reload, nothing has looked up the identity yet (Home does, normally).
+  useEffect(() => {
+    beacon.probe();
+  }, [beacon]);
 
   if (beacon.status === 'unknown') return <Screen kicker="PLAYER">{null}</Screen>;
   if (did === beacon.wallet?.account.did) {

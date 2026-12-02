@@ -116,7 +116,10 @@ export function ReportPlayer({ did, name }: { did: string; name: string }) {
         />
       ) : (
         <>
-          <Text style={text.small}>Unlock your identity to send a report, or email us.</Text>
+          <Text style={text.small}>
+            {beacon.status === 'locked' ? 'Unlock your identity to send a report' : 'A report is signed by your identity: create one first'}, or email
+            us instead.
+          </Text>
           {email}
         </>
       )}
