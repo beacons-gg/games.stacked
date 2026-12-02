@@ -1,55 +1,74 @@
 import { useBeacon } from '@/hooks/use-beacon';
 import { useChallenge } from '@/hooks/use-challenge';
 import { useBlockedPlayers } from '@/storage/blocked';
-import { colors } from '@/theme';
-import { CHALLENGES, challengePhase, featuredChallenge, formatDuration, recentActivity } from '@/world';
+import { colors, formatScore } from '@/theme';
+import { CHALLENGES, challengePhase, featuredChallenge, formatDuration, recentActivity, type ChallengeDefinition, type ChallengePhase } from '@/world';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityFeed } from './activity-feed';
 import { ChallengeProgress } from './challenge-progress';
 import { Badge, text } from './layout';
+import { tierCardName } from './phase-banner';
 import { Panel } from './ui';
 
+/** A challenge's status as a badge: "12D 1H LEFT", "GOAL REACHED", "OPENS IN 12D 1H", "ENDED". */
+export function challengeStatus(phase: ChallengePhase): { label: string; tone: 'gold' | 'win' | 'mute' } {
+  if (phase.kind === 'upcoming') return { label: `OPENS IN ${formatDuration(phase.startsInMs).toUpperCase()}`, tone: 'mute' };
+  if (phase.kind === 'open') return { label: `${formatDuration(phase.endsInMs).toUpperCase()} LEFT`, tone: 'gold' };
+  if (phase.kind === 'goal-reached') return { label: 'GOAL REACHED', tone: 'win' };
+  return { label: 'ENDED', tone: 'mute' };
+}
+
 /**
- * Home screen entry into the World: the live total and who just played,
- * so it's obvious other people are in here too. If Beacon is unreachable it
- * says so and gets out of the way.
+ * A community challenge as a card (Home, Discover): its status, title and
+ * tagline, then the live total and who just played. Only a `live` card
+ * follows the challenge's room (one subscription per card on screen), so a
+ * list shows the open challenge live and the others as they're defined.
  */
-export function WorldCard() {
-  const beacon = useBeacon();
-  const did = beacon.wallet?.account.did ?? null;
-  // Picked once per mount: the open challenge, else the next one, else the last.
-  const [now] = useState(() => Date.now());
-  const def = featuredChallenge(now);
-  const next = CHALLENGES.find((c) => c !== def && c.startsAt && Date.parse(c.startsAt) > now);
+export function ChallengeCard({ def, live, footer }: { def: ChallengeDefinition; live?: boolean; footer?: ReactNode }) {
+  return live ? (
+    <LiveChallengeCard def={def} footer={footer} />
+  ) : (
+    <ChallengeFrame def={def} phase={challengePhase(def, null)}>
+      <Text style={text.small}>
+        Goal {formatScore(def.rewards[0].goal)} · a {tierCardName(def.rewards[0])} for every contributor
+      </Text>
+      {footer}
+    </ChallengeFrame>
+  );
+}
+
+function LiveChallengeCard({ def, footer }: { def: ChallengeDefinition; footer?: ReactNode }) {
+  const did = useBeacon().wallet?.account.did ?? null;
   const live = useChallenge(def, did);
   const blocked = useBlockedPlayers();
-  const phase = challengePhase(def, live.progress, now);
+  const phase = challengePhase(def, live.progress);
   const feed = recentActivity(live.roomState, did, 2, blocked);
-  const status =
-    live.state !== 'live'
-      ? null
-      : phase.kind === 'upcoming'
-        ? `Opens in ${formatDuration(phase.startsInMs)}`
-        : phase.kind === 'open'
-        ? `${formatDuration(phase.endsInMs)} left`
-        : phase.kind === 'goal-reached'
-          ? live.progress?.allReached
-            ? 'Goal reached · rewards unlocked'
-            : 'Goal reached · stretch goal next'
-          : 'Ended';
+  return (
+    <ChallengeFrame def={def} phase={phase}>
+      <ChallengeProgress live={live} phase={phase} compact />
+      {live.state === 'live' && feed.length ? <ActivityFeed entries={feed} compact /> : null}
+      {footer}
+    </ChallengeFrame>
+  );
+}
+
+function ChallengeFrame({ def, phase, children }: { def: ChallengeDefinition; phase: ChallengePhase; children: ReactNode }) {
+  const status = challengeStatus(phase);
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: def.id } })}
       accessibilityRole="button"
-      accessibilityLabel={`${def.title}, community challenge`}
+      accessibilityLabel={`${def.title}, community challenge, ${status.label.toLowerCase()}`}
     >
       {({ pressed }) => (
         <Panel style={[styles.card, pressed && { opacity: 0.85 }]}>
           <View style={styles.top}>
-            <Text style={[text.kicker, { flexShrink: 1 }]}>COMMUNITY CHALLENGE</Text>
-            {status ? <Badge label={status.toUpperCase()} tone={phase.kind === 'goal-reached' ? 'win' : 'mute'} /> : null}
+            <Text style={[text.kicker, { flexShrink: 1 }]} numberOfLines={1}>
+              COMMUNITY CHALLENGE
+            </Text>
+            <Badge label={status.label} tone={status.tone} />
           </View>
           <View style={styles.titleRow}>
             <View style={{ flex: 1 }}>
@@ -58,16 +77,25 @@ export function WorldCard() {
             </View>
             <Text style={styles.chevron}>›</Text>
           </View>
-          <ChallengeProgress live={live} compact />
-          {live.state === 'live' && feed.length ? <ActivityFeed entries={feed} compact /> : null}
-          {next ? (
-            <Text style={styles.next}>
-              Next: {next.title}, opens in {formatDuration(Date.parse(next.startsAt!) - now)}
-            </Text>
-          ) : null}
+          {children}
         </Panel>
       )}
     </Pressable>
+  );
+}
+
+/** Home's way into the World: the featured challenge, live, and when the next one opens. */
+export function WorldCard() {
+  // Picked once per mount: the open challenge, else the next one, else the last.
+  const [now] = useState(() => Date.now());
+  const def = featuredChallenge(now);
+  const next = CHALLENGES.find((c) => c !== def && c.startsAt && Date.parse(c.startsAt) > now);
+  return (
+    <ChallengeCard
+      def={def}
+      live
+      footer={next ? <Text style={styles.next}>Next: {next.title}, opens in {formatDuration(Date.parse(next.startsAt!) - now)}</Text> : null}
+    />
   );
 }
 

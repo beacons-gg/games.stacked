@@ -1,247 +1,259 @@
 /**
- * The World, on a map: the community challenges and the card caches around
- * you. Location is asked for only here, only when you tap for it, and only
- * while you use the app. Without it the map opens on the challenge's home.
+ * The World around you: a map you can pan and zoom, and everything it finds
+ * (raids, stacks of cards players dropped, card caches) in one list, nearest
+ * first, then the community challenges you can join from anywhere.
+ *
+ * Location is asked for only here, only when you tap for it, and only while
+ * you use the app. When you pan the map, Discover looks again around where
+ * it settles, so an empty neighbourhood is never the end of the search;
+ * distances stay from you when it knows where you are.
  */
-import { discoverRaids, type NearbyRaid } from '@/beacon/raids';
-import { PlayingCardView } from '@/components/playing-card';
-import { Badge, Screen, SectionLabel, text, Tile } from '@/components/layout';
-import { Button, Panel } from '@/components/ui';
-import { WorldMap, type MapPin } from '@/components/world-map';
+import type { NearbyStack } from '@/beacon/stacks';
 import { entryKey, ownedKeys } from '@/collection/deck';
-import { cardFromId, cardId, cardLabel, DEFAULT_GAME_DATA as data } from '@/game';
-import { loadAllCards } from '@/storage/collection';
+import { ChipRow, type ChipOption } from '@/components/chips';
+import { HelpButton, HelpPart } from '@/components/help';
+import { Screen, SectionLabel, text } from '@/components/layout';
+import { CacheCard, RaidCard, StackCard } from '@/components/nearby-cards';
+import { Button } from '@/components/ui';
+import { ChallengeCard } from '@/components/world-card';
+import { WorldMap, type MapPin } from '@/components/world-map';
+import { DEFAULT_GAME_DATA as data, cardLabel } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
-import { useNearbyCaches, useNearbyStacks } from '@/hooks/use-nearby';
-import { loadArea, saveArea, type Area } from '@/location/area';
+import { useNearbyCaches, useNearbyRaids, useNearbyStacks } from '@/hooks/use-nearby';
+import { loadArea, saveArea } from '@/location/area';
 import { getPosition } from '@/location/position';
+import { loadAllCards } from '@/storage/collection';
 import { colors, textGlyphs } from '@/theme';
-import { CHALLENGES, DISCOVER_RADIUS_M, challengePhase, featuredChallenge, formatDistance, formatDuration, distanceMeters, RAID_PARTY_MAX, raidMinutesLeft, type CardItemBirth } from '@/world';
+import {
+  CHALLENGES,
+  challengePhase,
+  DISCOVER_RADIUS_M,
+  distanceMeters,
+  featuredChallenge,
+  formatDistance,
+  movedFar,
+  nearbyFeed,
+  playingCardOf,
+  RAID_PARTY_MAX,
+  type NearbyKind,
+} from '@/world';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-const cardOf = (c: CardItemBirth) => cardFromId(cardId(c.rank, c.suit), c.variant)!;
+type Point = { lat: number; lng: number };
+/** How long the map rests before Discover looks around where it settled. */
+const SETTLE_MS = 400;
+
+const LABELS: Record<NearbyKind, string> = { raid: 'Raids', stack: 'Stacks', cache: 'Caches' };
 
 export default function Discover() {
   const beacon = useBeacon();
   const myDid = beacon.wallet?.account.did ?? null;
   const featured = featuredChallenge();
-  const [area, setArea] = useState<Area | null>(null);
+  /** Where the player is, once they've shared it. */
+  const [you, setYou] = useState<Point | null>(null);
+  /** Where the last search looked: the player, the map's centre after a pan, or the featured challenge's home. */
+  const [searchAt, setSearchAt] = useState<Point | null>(null);
+  /** Where the map opens; a new value (with a new key) recentres it. */
+  const [mapView, setMapView] = useState<{ center: Point; key: number } | null>(null);
+  const [filter, setFilter] = useState<'all' | NearbyKind>('all');
   const [locating, setLocating] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [mine, setMine] = useState<Set<string>>(new Set());
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     beacon.probe();
-    loadArea().then((a) => setArea(a ?? { lat: featured.home.lat, lng: featured.home.lng, fromDevice: false }));
-  }, [beacon, featured.home.lat, featured.home.lng]);
+    loadArea().then((a) => {
+      const at = a ?? featured.home;
+      if (a?.fromDevice) setYou({ lat: a.lat, lng: a.lng });
+      setSearchAt({ lat: at.lat, lng: at.lng });
+      setMapView({ center: { lat: at.lat, lng: at.lng }, key: 0 });
+    });
+  }, [beacon, featured.home]);
 
-  const { caches, state, refresh } = useNearbyCaches(area, myDid);
-  const stacks = useNearbyStacks(area, myDid);
-  const [mine, setMine] = useState<Set<string>>(new Set());
-  const newIn = (s: { cards: { card: CardItemBirth }[] }) => s.cards.filter((c) => !mine.has(entryKey(cardOf(c.card).id, c.card.variant, c.card.back))).length;
-  const refreshStacks = stacks.refresh;
-  // Raids still taking scores near you (doc/raids.md).
-  const [raids, setRaids] = useState<NearbyRaid[]>([]);
-  const [clockNow, setClockNow] = useState(() => Date.now());
+  const caches = useNearbyCaches(searchAt, myDid);
+  const stacks = useNearbyStacks(searchAt, myDid);
+  const raids = useNearbyRaids(searchAt);
+  const { refresh: refreshCaches } = caches;
+  const { refresh: refreshStacks } = stacks;
+  const { refresh: refreshRaids } = raids;
+
+  // On open, and coming back from a cache you claimed, a stack you dropped in or won from, or a raid: show it as it is now.
   useFocusEffect(
     useCallback(() => {
-      if (!area) return;
-      let cancelled = false;
-      discoverRaids(area)
-        .then((r) => !cancelled && setRaids(r))
-        .catch(() => {});
-      setClockNow(Date.now());
-      return () => {
-        cancelled = true;
-      };
-    }, [area]),
-  );
-  // Coming back from a cache you claimed, or a stack you dropped in or won from: show it.
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
+      refreshCaches();
       refreshStacks();
+      refreshRaids();
+      setNow(Date.now());
       loadAllCards().then((cards) => setMine(ownedKeys(data, cards)));
-    }, [refresh, refreshStacks]),
+    }, [refreshCaches, refreshStacks, refreshRaids]),
   );
+
+  // The map settled after a pan: look again there once it's far enough from the last search.
+  const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(settle.current), []);
+  const onMoved = useCallback((center: Point) => {
+    clearTimeout(settle.current);
+    settle.current = setTimeout(() => setSearchAt((at) => (at && movedFar(at, center) ? center : at)), SETTLE_MS);
+  }, []);
 
   const locate = async () => {
     setLocating(true);
     setNote(null);
     const r = await getPosition();
     setLocating(false);
-    if (!r.ok) return setNote(r.reason === 'denied' ? 'Location is off for STACKED. You can still browse the map.' : r.message);
+    if (!r.ok) return setNote(r.reason === 'denied' ? 'Location is off for STACKED. You can still pan the map to look around.' : r.message);
     await saveArea(r.position.lat, r.position.lng);
-    setArea({ lat: r.position.lat, lng: r.position.lng, fromDevice: true });
+    const at = { lat: r.position.lat, lng: r.position.lng };
+    setYou(at);
+    setSearchAt(at);
+    setMapView((v) => ({ center: at, key: (v?.key ?? 0) + 1 }));
   };
+
+  // Distances from the player when we know where they are, else from where the search looked.
+  const from = you ?? searchAt;
+  const feed = useMemo(() => {
+    if (!from) return [];
+    const near = <T extends { location: Point }>(list: T[]) => list.map((x) => ({ ...x, distance: distanceMeters(from, x.location) }));
+    return nearbyFeed(near(raids.raids), near(stacks.stacks), near(caches.caches));
+  }, [from, raids.raids, stacks.stacks, caches.caches]);
+
+  const counts = { raid: 0, stack: 0, cache: 0 };
+  for (const e of feed) counts[e.kind] += 1;
+  const filters: ChipOption<'all' | NearbyKind>[] = [
+    { id: 'all', label: 'All', count: feed.length },
+    ...(['raid', 'stack', 'cache'] as const).filter((k) => counts[k]).map((k) => ({ id: k, label: LABELS[k], count: counts[k] })),
+  ];
+  // A kind that's no longer around shows everything.
+  const shownFilter = filters.some((f) => f.id === filter) ? filter : 'all';
+  const shown = shownFilter === 'all' ? feed : feed.filter((e) => e.kind === shownFilter);
+  const newIn = (cards: NearbyStack['cards']) => cards.filter((c) => !mine.has(entryKey(playingCardOf(c.card).id, c.card.variant, c.card.back))).length;
 
   const pins = useMemo<MapPin[]>(
     () => [
-      ...CHALLENGES.map((c) => ({ id: `challenge:${c.id}`, lat: c.home.lat, lng: c.home.lng, label: `♛ ${c.title}`, kind: 'challenge' as const, dim: c !== featured })),
-      ...caches.map((c) => ({
-        id: `cache:${c.id}`,
-        lat: c.location.lat,
-        lng: c.location.lng,
+      ...feed.map((e): MapPin => {
+        if (e.kind === 'raid') return { id: `raid:${e.item.id}`, lat: e.item.location.lat, lng: e.item.location.lng, label: `Raid · ${e.item.party.length}/${RAID_PARTY_MAX}`, kind: 'raid' };
+        if (e.kind === 'stack') return { id: `stack:${e.item.id}`, lat: e.item.location.lat, lng: e.item.location.lng, label: `Stack · ${e.item.cards.length}`, kind: 'stack' };
+        const c = e.item;
         // Short pins (the card) so neighbouring caches don't cover each other; the list has the names.
-        label: c.card ? textGlyphs(cardLabel(cardOf(c.card))) : c.name,
-        kind: 'cache' as const,
-        dim: !!c.mine || c.left === 0,
-      })),
-      ...stacks.stacks.map((j) => ({ id: `stack:${j.id}`, lat: j.location.lat, lng: j.location.lng, label: `Stack · ${j.cards.length}`, kind: 'stack' as const })),
-      ...raids.map((r) => ({ id: `raid:${r.id}`, lat: r.location.lat, lng: r.location.lng, label: `Raid · ${r.party.length}/${RAID_PARTY_MAX}`, kind: 'raid' as const })),
-      ...(area?.fromDevice ? [{ id: 'me', lat: area.lat, lng: area.lng, label: 'You', kind: 'me' as const }] : []),
+        return { id: `cache:${c.id}`, lat: c.location.lat, lng: c.location.lng, label: c.card ? textGlyphs(cardLabel(playingCardOf(c.card))) : c.name, kind: 'cache', dim: !!c.mine || c.left === 0 };
+      }),
+      ...(you ? [{ id: 'me', lat: you.lat, lng: you.lng, label: 'You', kind: 'me' as const }] : []),
     ],
-    [caches, stacks.stacks, raids, area, featured],
+    [feed, you],
   );
 
   const openPin = (id: string) => {
-    if (id.startsWith('challenge:')) router.push({ pathname: '/challenge/[id]', params: { id: id.slice(10) } });
-    else if (id.startsWith('cache:')) router.push({ pathname: '/cache/[id]', params: { id: id.slice(6) } });
-    else if (id.startsWith('stack:')) router.push({ pathname: '/stack/[id]', params: { id: id.slice('stack:'.length) } });
-    else if (id.startsWith('raid:')) router.push({ pathname: '/raid/[id]', params: { id: id.slice('raid:'.length) } });
+    const [kind, ...rest] = id.split(':');
+    const key = rest.join(':');
+    if (kind === 'cache') router.push({ pathname: '/cache/[id]', params: { id: key } });
+    else if (kind === 'stack') router.push({ pathname: '/stack/[id]', params: { id: key } });
+    else if (kind === 'raid') router.push({ pathname: '/raid/[id]', params: { id: key } });
   };
 
+  const looking = [caches.state, stacks.state, raids.state];
+  const offline = looking.every((s) => s === 'offline');
+  const loading = !feed.length && looking.some((s) => s === 'loading' || s === 'idle');
+  const awayFromYou = !!you && !!searchAt && movedFar(you, searchAt);
+  const searchingHome = !you && !!searchAt && distanceMeters(searchAt, featured.home) < 1;
+  const where = !you
+    ? searchingHome
+      ? `Around ${featured.home.name}. Tap ◎ to look near you.`
+      : 'Around the map’s centre. Tap ◎ to look near you.'
+    : awayFromYou
+      ? 'Around the map’s centre · distances from you'
+      : `Within ${formatDistance(DISCOVER_RADIUS_M)} of you, nearest first`;
+
   return (
-    <Screen
-      kicker="THE WORLD"
-      title="Discover"
-      intro="What’s around you: stacks of cards other players dropped, and card caches to claim. Below them, community challenges you can join from anywhere."
-    >
-
-          {area ? <WorldMap key={`${area.lat},${area.lng}`} center={area} zoom={area.fromDevice ? 14 : 13} pins={pins} onPinPress={openPin} /> : null}
-
-          <Button
-            label={locating ? 'Finding you…' : area?.fromDevice ? 'Update my location' : 'Show what’s near me'}
-            variant="secondary"
-            disabled={locating}
+    <Screen kicker="THE WORLD" title="Discover" right={<DiscoverHelp />}>
+      {mapView ? (
+        <View>
+          <WorldMap key={mapView.key} center={mapView.center} zoom={you ? 13 : 12} pins={pins} onPinPress={openPin} onMoved={onMoved} style={styles.map} />
+          <Pressable
             onPress={locate}
-          />
-          {note ? <Text style={text.bad}>{note}</Text> : null}
-          {!area?.fromDevice ? (
-            <Text style={text.small}>Showing around {featured.home.name}. Your location stays on this phone; Beacon only sees which map area you look at.</Text>
-          ) : null}
+            disabled={locating}
+            accessibilityRole="button"
+            accessibilityLabel={you ? 'Back to where I am' : 'Show what’s near me'}
+            hitSlop={6}
+            style={({ pressed }) => [styles.locate, (pressed || locating) && { opacity: 0.6 }]}
+          >
+            <Text style={styles.locateIcon}>{locating ? '…' : '◎'}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      <Text style={text.small}>{where}</Text>
+      {note ? <Text style={text.bad}>{note}</Text> : null}
 
-          {raids.length ? (
-            <>
-              <SectionLabel right={`${raids.length} open`}>RAIDS NEAR YOU</SectionLabel>
-              {raids.map((r) => (
-                <Tile
-                  key={r.id}
-                  title={r.beaten ? 'The House is broken' : 'Break the House'}
-                  detail={`${formatDistance(r.distance)} away · ${r.party.length} of ${RAID_PARTY_MAX} players · ${raidMinutesLeft(r.endsAt - clockNow)} left`}
-                  badge={<Badge label={r.beaten ? 'BEATEN' : `${Math.round((r.total / Math.max(1, r.target)) * 100)}%`} tone={r.beaten ? 'win' : 'gold'} />}
-                  onPress={() => router.push({ pathname: '/raid/[id]', params: { id: r.id } })}
-                />
-              ))}
-            </>
-          ) : null}
+      {feed.length > 1 && filters.length > 2 ? <ChipRow label="Show" options={filters} value={shownFilter} onChange={setFilter} /> : null}
 
-          <SectionLabel right={stacks.stacks.length ? `${stacks.stacks.length} within ${formatDistance(DISCOVER_RADIUS_M)}` : undefined}>STACKS NEAR YOU</SectionLabel>
-          <Panel style={styles.gap}>
-            {stacks.state === 'offline' ? (
-              <Text style={text.small}>Can’t reach the shared world right now.</Text>
-            ) : stacks.state !== 'ready' ? (
-              <Text style={text.small}>Looking…</Text>
-            ) : stacks.stacks.length === 0 ? (
-              <Text style={text.small}>No stacks near here yet. Drop a spare card to start one.</Text>
+      {offline ? (
+        <Text style={text.small}>Can’t reach the shared world right now.</Text>
+      ) : loading ? (
+        <Text style={text.small}>Looking…</Text>
+      ) : !feed.length ? (
+        <Text style={text.small}>Nothing within {formatDistance(DISCOVER_RADIUS_M)} of here yet. Pan the map to look somewhere else, or start something:</Text>
+      ) : (
+        <View style={styles.list}>
+          {shown.map((e) =>
+            e.kind === 'raid' ? (
+              <RaidCard key={e.item.id} raid={e.item} distance={e.distance} away={!!you} now={now} />
+            ) : e.kind === 'stack' ? (
+              <StackCard key={e.item.id} stack={e.item} distance={e.distance} away={!!you} newCards={newIn(e.item.cards)} />
             ) : (
-              stacks.stacks.map((j) => (
-                <Pressable
-                  key={j.id}
-                  style={({ pressed }) => [styles.cacheRow, pressed && { opacity: 0.7 }]}
-                  onPress={() => router.push({ pathname: '/stack/[id]', params: { id: j.id } })}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Card stack with ${j.cards.length} cards`}
-                >
-                  <View style={styles.stackFan}>
-                    {j.cards.slice(0, 3).map((c, i) => (
-                      <View key={c.unique} style={{ position: i ? 'absolute' : 'relative', left: i * 8, top: i * -3 }}>
-                        <PlayingCardView card={cardOf(c.card)} width={34} />
-                      </View>
-                    ))}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.cacheName}>
-                      {j.cards.length} card{j.cards.length === 1 ? '' : 's'} to win
-                    </Text>
-                    <Text style={text.small}>
-                      ~{formatDistance(j.distance)}
-                      {area?.fromDevice ? ' away' : ''}
-                      {j.playing ? ` · ${j.playing} playing now` : ''}
-                    </Text>
-                    {newIn(j) ? <Text style={styles.newCount}>{newIn(j)} new to you</Text> : null}
-                  </View>
-                  <Text style={styles.chevron}>›</Text>
-                </Pressable>
-              ))
-            )}
-          </Panel>
-          <Tile title="Drop a card" detail="Leave a spare in a stack near you for someone else to win" onPress={() => router.push('/drop')} />
+              <CacheCard key={e.item.id} cache={e.item} distance={e.distance} away={!!you} />
+            ),
+          )}
+        </View>
+      )}
 
-          <SectionLabel right={caches.length ? `${caches.length} within ${formatDistance(DISCOVER_RADIUS_M)}` : undefined}>CACHES NEAR YOU</SectionLabel>
-          <Panel style={styles.gap}>
-            {state === 'offline' ? (
-              <Text style={text.small}>Can’t reach the shared world right now.</Text>
-            ) : state !== 'ready' ? (
-              <Text style={text.small}>Looking…</Text>
-            ) : caches.length === 0 ? (
-              <Text style={text.small}>
-                {area?.fromDevice
-                  ? `No caches within ${formatDistance(DISCOVER_RADIUS_M)} of you yet. More are being placed.`
-                  : 'Tap “Show what’s near me” to find the caches around you.'}
-              </Text>
-            ) : (
-              caches.map((c) => (
-                <Pressable
-                  key={c.id}
-                  style={({ pressed }) => [styles.cacheRow, pressed && { opacity: 0.7 }]}
-                  onPress={() => router.push({ pathname: '/cache/[id]', params: { id: c.id } })}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${c.name} card cache`}
-                >
-                  {c.card ? <PlayingCardView card={cardOf(c.card)} width={40} dimmed={!c.mine && c.left === 0} /> : null}
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.cacheName}>{c.name}</Text>
-                    <Text style={c.mine ? styles.mine : text.small}>
-                      ~{formatDistance(distanceMeters(area!, c.location))}
-                      {area?.fromDevice ? ' away' : ` from ${featured.home.name.split(',')[0]}`} ·{' '}
-                      {c.mine ? '★ yours' : c.left === 0 ? 'empty' : `${c.left} of ${c.supply} left`}
-                    </Text>
-                  </View>
-                  <Text style={styles.chevron}>›</Text>
-                </Pressable>
-              ))
-            )}
-          </Panel>
+      <View style={styles.actions}>
+        <Button label="Drop a card" variant="secondary" style={styles.action} onPress={() => router.push('/drop')} />
+        <Button label="Start a raid" variant="secondary" style={styles.action} onPress={() => router.push('/raid/start')} />
+      </View>
 
-          <SectionLabel>COMMUNITY CHALLENGES</SectionLabel>
-          <View style={styles.gap}>
-            {CHALLENGES.map((c) => {
-              const phase = challengePhase(c, null);
-              const status =
-                phase.kind === 'upcoming' ? `opens in ${formatDuration(phase.startsInMs)}` : phase.kind === 'ended' ? 'ended' : `${formatDuration(phase.endsInMs)} left`;
-              return (
-                <Tile
-                  key={c.id}
-                  title={c.title}
-                  detail={`${c.tagline} Join from anywhere.`}
-                  badge={<Badge label={status.toUpperCase()} tone={phase.kind === 'open' ? 'gold' : 'mute'} />}
-                  onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: c.id } })}
-                />
-              );
-            })}
-          </View>
+      <SectionLabel right="join from anywhere">COMMUNITY CHALLENGES</SectionLabel>
+      <View style={styles.list}>
+        {CHALLENGES.map((c) => {
+          const kind = challengePhase(c, null).kind;
+          // Only an open challenge follows its room live; the rest are as defined.
+          return <ChallengeCard key={c.id} def={c} live={kind === 'open' || kind === 'goal-reached'} />;
+        })}
+      </View>
     </Screen>
   );
 }
 
+function DiscoverHelp() {
+  return (
+    <HelpButton title="Discover">
+      <HelpPart title="RAIDS">A raid is open for 20 minutes. Players near it play short runs together to break the House; beat it and everyone who played gets the same card.</HelpPart>
+      <HelpPart title="CARD STACKS">Spare cards players dropped. Clear a short run near the stack to win one: first come, first served.</HelpPart>
+      <HelpPart title="CARD CACHES">A card left at a place: claim yours when you’re there, or with the code posted at the spot.</HelpPart>
+      <HelpPart title="LOOKING AROUND">Pan the map and Discover looks around where you stop, so you can find things a drive away. Tap ◎ to come back to where you are.</HelpPart>
+      <HelpPart title="YOUR LOCATION">It stays on this phone, and is only asked for when you tap ◎. Beacon only sees which map area you look at.</HelpPart>
+    </HelpButton>
+  );
+}
+
 const styles = StyleSheet.create({
-  gap: { gap: 10 },
-  cacheRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2 },
-  cacheName: { color: colors.text, fontSize: 15, fontWeight: '800' },
-  mine: { color: colors.win, fontSize: 12, fontWeight: '700' },
-  chevron: { color: colors.gold, fontSize: 24, fontWeight: '300' },
-  newCount: { color: colors.gold, fontSize: 12, fontWeight: '800' },
-  stackFan: { width: 56, height: 52, justifyContent: 'center' },
+  map: { height: 240 },
+  locate: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.bgDeep,
+    borderWidth: 1,
+    borderColor: colors.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  locateIcon: { color: colors.gold, fontSize: 20, fontWeight: '900', lineHeight: 24 },
+  list: { gap: 10 },
+  actions: { flexDirection: 'row', gap: 8 },
+  action: { flex: 1 },
 });

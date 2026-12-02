@@ -1,4 +1,5 @@
-import { discoverStacks, type NearbyStack } from '@/beacon/stacks';
+import { discoverRaids, type NearbyRaid } from '@/beacon/raids';
+import { discoverStacks } from '@/beacon/stacks';
 import { discoverCaches, readCache, subscribeCache, type NearbyCache } from '@/beacon/caches';
 import { distanceMeters } from '@/world';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -69,9 +70,13 @@ export function useNearbyCaches(center: { lat: number; lng: number } | null, myD
   return { caches, state, refresh };
 }
 
-/** Card stacks around a point, read on open and when the point changes (refresh after a drop or a pickup). */
-export function useNearbyStacks(center: { lat: number; lng: number } | null, myDid: string | null) {
-  const [stacks, setStacks] = useState<NearbyStack[]>([]);
+/**
+ * One kind of thing found around a point: read when the point (or `key`,
+ * what else the search depends on) changes, and on refresh. Newer reads win
+ * over slower older ones.
+ */
+function useNearby<T>(center: { lat: number; lng: number } | null, discover: (center: { lat: number; lng: number }) => Promise<T[]>, key: string) {
+  const [items, setItems] = useState<T[]>([]);
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'offline'>('idle');
   const latest = useRef(0);
   const refresh = useCallback(async () => {
@@ -79,15 +84,28 @@ export function useNearbyStacks(center: { lat: number; lng: number } | null, myD
     const call = ++latest.current;
     setState('loading');
     try {
-      const found = await discoverStacks(center, myDid);
+      const found = await discover(center);
       if (call === latest.current) {
-        setStacks(found);
+        setItems(found);
         setState('ready');
       }
     } catch {
       if (call === latest.current) setState('offline');
     }
+    // center is compared by value so a re-created object doesn't refetch; `discover` changes only with `key`
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center?.lat, center?.lng, myDid]);
-  return { stacks, state, refresh };
+  }, [center?.lat, center?.lng, key]);
+  return { items, state, refresh };
+}
+
+/** Card stacks around a point, read when the point changes (refresh after a drop or a pickup). */
+export function useNearbyStacks(center: { lat: number; lng: number } | null, myDid: string | null) {
+  const { items, state, refresh } = useNearby(center, (c) => discoverStacks(c, myDid), myDid ?? '');
+  return { stacks: items, state, refresh };
+}
+
+/** Raids still taking scores around a point. */
+export function useNearbyRaids(center: { lat: number; lng: number } | null) {
+  const { items, state, refresh } = useNearby<NearbyRaid>(center, (c) => discoverRaids(c), '');
+  return { raids: items, state, refresh };
 }

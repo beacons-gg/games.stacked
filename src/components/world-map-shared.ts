@@ -18,6 +18,8 @@ export interface WorldMapProps {
   zoom?: number;
   pins?: MapPin[];
   onPinPress?: (id: string) => void;
+  /** The map settled after the player panned or zoomed it (not when it moved by itself): its centre. */
+  onMoved?: (center: { lat: number; lng: number }) => void;
   style?: ViewStyle;
 }
 

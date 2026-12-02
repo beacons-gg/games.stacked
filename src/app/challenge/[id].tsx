@@ -1,4 +1,6 @@
-import { collectReward, sendContribution, SessionExpiredError, syncCollection } from '@/beacon/challenges';
+import { collectReward, sendContribution, SessionExpiredError } from '@/beacon/challenges';
+import { PlayerTag } from '@/components/avatar';
+import { HelpButton, HelpPart } from '@/components/help';
 import { ChallengeProgress } from '@/components/challenge-progress';
 import { IdentityPanel } from '@/components/identity-panel';
 import { PlayingCardView } from '@/components/playing-card';
@@ -13,9 +15,9 @@ import { useBlockedPlayers } from '@/storage/blocked';
 import { loadRun } from '@/storage/saves';
 import { colors, formatScore, textGlyphs } from '@/theme';
 import { haptic } from '@/utils/haptics';
-import { challengePhase, formatDuration, getChallenge, impactShare, recentActivity } from '@/world';
+import { challengePhase, formatDuration, getChallenge, impactShare, topContributors, type ChallengeDefinition } from '@/world';
+import { plural } from '@/utils/names';
 import { playSound } from '@/audio/sfx';
-import { ActivityFeed } from '@/components/activity-feed';
 import { PhaseBanner, tierCardName } from '@/components/phase-banner';
 import { openCard } from '@/utils/navigation';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -130,159 +132,168 @@ export default function ChallengeScreen() {
 
   const reward = def.rewards[0].card;
   const phase = challengePhase(def, progress);
-  const feed = recentActivity(live.roomState, myDid, 6, blocked);
+  const top = topContributors(live.roomState, myDid, 5, blocked);
   const share = impactShare(progress);
   const example = rewardExample(reward.rank, reward.suit, reward.variant);
-  const rankWord = `${rankLabel(reward.rank)}s`;
+  const claimable = !!progress?.me?.canCollect;
 
   return (
-    <Screen kicker="COMMUNITY CHALLENGE" title={def.title} intro={textGlyphs(def.description)}>
-          {send ? (
-            <SendWhenReady
-              run={unsent.find((c) => c.runId === send)}
-              ready={beacon.status === 'ready' && !!progress?.open && !busy}
-              onSend={contribute}
-            />
-          ) : null}
+    <Screen
+      kicker="COMMUNITY CHALLENGE"
+      title={def.title}
+      intro={def.tagline}
+      right={<ChallengeHelp def={def} host={live.hostLabel ?? def.room.host} example={example} />}
+    >
+      {send ? <SendWhenReady run={unsent.find((c) => c.runId === send)} ready={beacon.status === 'ready' && !!progress?.open && !busy} onSend={contribute} /> : null}
 
-          {live.state === 'live' ? <PhaseBanner phase={phase} progress={progress} tiers={def.rewards} /> : null}
+      {live.state === 'live' ? <PhaseBanner phase={phase} progress={progress} tiers={def.rewards} /> : null}
 
-          <Panel style={styles.gap}>
-            <Text style={text.kicker}>COMMUNITY TOTAL</Text>
-            <ChallengeProgress live={live} />
-            {progress?.me && progress.me.runs > 0 ? (
-              <Text style={styles.impact}>
-                Your share: <Text style={styles.impactNum}>{formatScore(progress.me.contributed)}</Text> from {progress.me.runs} run
-                {progress.me.runs === 1 ? '' : 's'}, {Math.max(1, Math.round(share * 100))}% of the total.
-              </Text>
-            ) : live.state === 'live' ? (
-              <Text style={styles.small}>Finish a challenge run, win or lose, to add your score.</Text>
-            ) : null}
-          </Panel>
-
-          {/* The main action sits right under the total, above the fold on a phone. */}
-          <Button
-            label={hasSavedRun ? 'CONTINUE' : 'PLAY CHALLENGE'}
-            sublabel={phase.kind === 'upcoming' ? `opens in ${formatDuration(phase.startsInMs)}` : hasSavedRun ? 'your challenge run' : 'same deck for everyone'}
-            size="lg"
-            disabled={phase.kind === 'upcoming' || (!progress?.open && live.state === 'live')}
-            onPress={() => router.push({ pathname: '/run', params: { mode: hasSavedRun ? 'continue' : 'new', challenge: def.id } })}
-          />
-
-          {live.state === 'live' ? (
-            <Panel style={styles.gap}>
-              <Text style={text.kicker}>LIVE ACTIVITY · {progress?.contributors ?? 0} PLAYERS</Text>
-              <ActivityFeed entries={feed} />
-            </Panel>
-          ) : null}
-
-          <Panel style={styles.gap}>
-            <Text style={text.kicker}>EVERYONE PLAYS THE SAME DECK</Text>
-            <View style={styles.conditions}>
-              {def.game.startingUpgrades.map((u) => (
-                <UpgradeChip key={u} upgrade={getUpgrade(data, u)} size={48} />
-              ))}
-              {Object.entries(def.game.variants).map(([cid, v]) => {
-                const card = cardFromId(cid, v);
-                return card ? <PlayingCardView key={cid} card={card} width={44} onPress={() => openCard(cid, v)} /> : null;
-              })}
-            </View>
-            <Text style={styles.small}>
-              Seed {def.game.seed}. Your own collected variants are {def.game.allowPersonalVariants ? 'allowed' : 'not used'} here, so it’s fair.
-            </Text>
-          </Panel>
-
-
-          {needsIdentity ? (
-            <IdentityPanel reason="Contributing and claiming rewards are signed by your Beacon identity, so they count for you on every device." />
-          ) : beacon.wallet ? (
-            <IdentityPanel reason="" />
-          ) : null}
-
-          {contributions.length ? (
-            <Panel style={styles.gap}>
-              <Text style={text.kicker}>YOUR RUNS</Text>
-              {contributions
-                .slice()
-                .reverse()
-                .map((c) => (
-                  <View key={c.runId} style={styles.contrib}>
-                    <Text style={styles.contribScore}>{formatScore(c.score)}</Text>
-                    {c.status === 'confirmed' ? (
-                      <Text style={styles.ok}>✓ Contributed</Text>
-                    ) : (
-                      <Button
-                        label={busy === c.runId ? 'Sending…' : c.status === 'sending' ? 'Retry' : 'Contribute'}
-                        variant="secondary"
-                        disabled={!!busy || !progress?.open || beacon.status !== 'ready'}
-                        onPress={() => contribute(c)}
-                      />
-                    )}
-                  </View>
-                ))}
-            </Panel>
-          ) : null}
-
-          <Panel style={styles.gap}>
-            <Text style={text.kicker}>{def.rewards.length > 1 ? 'REWARDS · ONE OF EACH PER CONTRIBUTOR' : 'REWARD · ONE PER CONTRIBUTOR'}</Text>
-            {def.rewards.map((tier, i) => {
-              const t = progress?.tiers[i];
-              const card = { id: cardId(tier.card.rank, tier.card.suit), rank: tier.card.rank, suit: tier.card.suit, variant: tier.card.variant };
-              const owned = !!t?.mine || !!wonNow?.some((c) => c.variant === tier.card.variant && c.rank === tier.card.rank && c.suit === tier.card.suit);
-              return (
-                <View key={tier.pool} style={styles.rewardRow}>
-                  <PlayingCardView card={card} width={56} dimmed={!owned && !t?.reached} onPress={() => openCard(card.id, tier.card.variant, tier.card.back)} />
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <Text style={styles.rewardName}>
-                      {tierCardName(tier)} <Text style={styles.small}>{i === 0 ? 'at' : 'stretch goal'} {formatScore(tier.goal)}</Text>
-                    </Text>
-                    <Text style={styles.p}>
-                      {getVariant(data, tier.card.variant).description} It replaces your plain {textGlyphs(cardLabel(card))} in every Arcade run.
-                    </Text>
-                    <Text style={owned ? styles.owned : styles.small}>
-                      {owned
-                        ? '★ You own this card. It’s in your Arcade deck.'
-                        : t?.reached
-                          ? `Unlocked · ${t.left} of ${tier.supply} left`
-                          : `Locked · ${tier.supply} cards when the community reaches ${formatScore(tier.goal)}`}
-                    </Text>
-                  </View>
-                </View>
-              );
-            })}
-            <Text style={styles.small}>
-              Example: a pair of {rankWord} scores {formatScore(example.plain)} normally, {formatScore(example.withReward)} with the {tierCardName(def.rewards[0])}.
-            </Text>
-            {progress?.me?.canCollect ? (
-              <Button label={busy === 'claim' ? 'Claiming…' : 'CLAIM REWARD'} disabled={!!busy || beacon.status !== 'ready'} onPress={claim} />
-            ) : progress?.goalReached && !sent.length && !progress.me?.collected.length ? (
-              <Text style={styles.small}>Contribute a run to become eligible.</Text>
-            ) : null}
-          </Panel>
-
-          {message ? <Text style={styles.message}>{message}</Text> : null}
-
-          <Text style={styles.small}>
-            Home: {def.home.name}{def.requiresPresence ? '' : ' · join from anywhere'}. The shared total lives on a Beacon server ({live.hostLabel ?? def.room.host}), not on this phone. Scores are reported by players and are not verified.
+      <Panel style={styles.gap}>
+        <Text style={text.kicker}>COMMUNITY TOTAL</Text>
+        <ChallengeProgress live={live} phase={phase} />
+        {progress?.me && progress.me.runs > 0 ? (
+          <Text style={styles.impact}>
+            Your share: <Text style={styles.impactNum}>{formatScore(progress.me.contributed)}</Text> from {plural(progress.me.runs, 'run', 'runs')},{' '}
+            {Math.max(1, Math.round(share * 100))}% of the total.
           </Text>
-          {beacon.wallet ? (
-            <Button
-              label="Restore my cards from Beacon"
-              variant="ghost"
-              onPress={async () => {
-                const cards = await syncCollection(beacon.wallet!);
-                setMessage(`Your collection has ${cards.length} card${cards.length === 1 ? '' : 's'}.`);
-              }}
-            />
-          ) : null}
+        ) : null}
+      </Panel>
+
+      {/* The things to do sit right under the total, above the fold on a phone: claim first, then play. */}
+      {claimable ? <Button label={busy === 'claim' ? 'Claiming…' : 'CLAIM REWARD'} size="lg" disabled={!!busy || beacon.status !== 'ready'} onPress={claim} /> : null}
+      <Button
+        label={hasSavedRun ? 'CONTINUE' : 'PLAY CHALLENGE'}
+        sublabel={
+          phase.kind === 'upcoming'
+            ? `opens in ${formatDuration(phase.startsInMs)}`
+            : hasSavedRun
+              ? 'your challenge run'
+              : 'finish a run, win or lose, to add your score'
+        }
+        size="lg"
+        variant={claimable ? 'secondary' : 'primary'}
+        disabled={phase.kind === 'upcoming' || (!progress?.open && live.state === 'live')}
+        onPress={() => router.push({ pathname: '/run', params: { mode: hasSavedRun ? 'continue' : 'new', challenge: def.id } })}
+      />
+      {message ? <Text style={styles.message}>{message}</Text> : null}
+
+      {needsIdentity ? <IdentityPanel reason="Contributing and claiming rewards are signed by your Beacon identity, so they count for you on every device." /> : null}
+
+      {contributions.length ? (
+        <Panel style={styles.gap}>
+          <Text style={text.kicker}>YOUR RUNS</Text>
+          {contributions
+            .slice()
+            .reverse()
+            .map((c) => (
+              <View key={c.runId} style={styles.contrib}>
+                <Text style={styles.contribScore}>{formatScore(c.score)}</Text>
+                {c.status === 'confirmed' ? (
+                  <Text style={styles.ok}>✓ Contributed</Text>
+                ) : (
+                  <Button
+                    label={busy === c.runId ? 'Sending…' : c.status === 'sending' ? 'Retry' : 'Contribute'}
+                    variant="secondary"
+                    disabled={!!busy || !progress?.open || beacon.status !== 'ready'}
+                    onPress={() => contribute(c)}
+                  />
+                )}
+              </View>
+            ))}
+        </Panel>
+      ) : null}
+
+      {live.state === 'live' && phase.kind !== 'upcoming' ? (
+        <Panel style={styles.gap}>
+          <Text style={text.kicker}>TOP PLAYERS · {plural(progress?.contributors ?? 0, 'PLAYER', 'PLAYERS')}</Text>
+          {top.length ? (
+            top.map((p, i) => (
+              <View key={p.did} style={styles.player}>
+                <Text style={styles.rank}>{i + 1}</Text>
+                <View style={{ flex: 1 }}>
+                  <PlayerTag did={p.did} you={p.mine} link style={[styles.playerName, p.mine && { color: colors.gold }]} />
+                </View>
+                <Text style={styles.playerScore}>
+                  {formatScore(p.total)} <Text style={text.small}>· {plural(p.runs, 'run', 'runs')}</Text>
+                </Text>
+              </View>
+            ))
+          ) : (
+            <Text style={text.small}>No contributions yet. Be the first.</Text>
+          )}
+        </Panel>
+      ) : null}
+
+      <Panel style={styles.gap}>
+        <Text style={text.kicker}>{def.rewards.length > 1 ? 'REWARDS · ONE OF EACH PER CONTRIBUTOR' : 'REWARD · ONE PER CONTRIBUTOR'}</Text>
+        {def.rewards.map((tier, i) => {
+          const t = progress?.tiers[i];
+          const card = { id: cardId(tier.card.rank, tier.card.suit), rank: tier.card.rank, suit: tier.card.suit, variant: tier.card.variant };
+          const owned = !!t?.mine || !!wonNow?.some((c) => c.variant === tier.card.variant && c.rank === tier.card.rank && c.suit === tier.card.suit);
+          return (
+            <View key={tier.pool} style={styles.rewardRow}>
+              <PlayingCardView card={card} width={56} dimmed={!owned && !t?.reached} onPress={() => openCard(card.id, tier.card.variant, tier.card.back)} />
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={styles.rewardName}>
+                  {tierCardName(tier)} <Text style={text.small}>{i === 0 ? 'at' : 'stretch goal'} {formatScore(tier.goal)}</Text>
+                </Text>
+                <Text style={text.body}>{getVariant(data, tier.card.variant).description}</Text>
+                <Text style={owned ? styles.owned : text.small}>
+                  {owned
+                    ? '★ Yours, in your Arcade deck.'
+                    : t?.reached
+                      ? `Unlocked · ${t.left} of ${tier.supply} left`
+                      : `Locked until the community reaches ${formatScore(tier.goal)}`}
+                </Text>
+              </View>
+            </View>
+          );
+        })}
+        {progress?.goalReached && !sent.length && !progress.me?.collected.length ? <Text style={text.small}>Add a run to become eligible.</Text> : null}
+      </Panel>
+
+      <Panel style={styles.gap}>
+        <Text style={text.kicker}>EVERYONE PLAYS THE SAME DECK</Text>
+        <View style={styles.conditions}>
+          {def.game.startingUpgrades.map((u) => (
+            <UpgradeChip key={u} upgrade={getUpgrade(data, u)} size={58} />
+          ))}
+          {Object.entries(def.game.variants).map(([cid, v]) => {
+            const card = cardFromId(cid, v);
+            return card ? <PlayingCardView key={cid} card={card} width={48} onPress={() => openCard(cid, v)} /> : null;
+          })}
+        </View>
+      </Panel>
     </Screen>
+  );
+}
+
+/** How the challenge works, why it's fair, and where it lives: for the few who ask. */
+function ChallengeHelp({ def, host, example }: { def: ChallengeDefinition; host: string; example: { plain: number; withReward: number } }) {
+  const reward = def.rewards[0];
+  return (
+    <HelpButton title={def.title}>
+      <HelpPart title="HOW IT WORKS">{textGlyphs(def.description)}</HelpPart>
+      <HelpPart title="WHAT THE CARD DOES">
+        {`A pair of ${rankLabel(reward.card.rank)}s scores ${formatScore(example.plain)} normally, ${formatScore(example.withReward)} with the ${tierCardName(reward)}. It replaces your plain ${textGlyphs(cardLabel(reward.card))} in every Arcade run.`}
+      </HelpPart>
+      <HelpPart title="FAIR FOR EVERYONE">
+        {`Every run deals the same seeded deck (${def.game.seed}) with the same special cards. Your own collected variants are ${def.game.allowPersonalVariants ? 'allowed' : 'not used'}.`}
+      </HelpPart>
+      <HelpPart title="WHERE IT LIVES">
+        {`Home: ${def.home.name}${def.requiresPresence ? '' : ', but you can join from anywhere'}. The shared total lives on a Beacon server (${host}), not on this phone. Scores are reported by players and are not verified.`}
+      </HelpPart>
+    </HelpButton>
   );
 }
 
 const styles = StyleSheet.create({
   p: { color: colors.textDim, fontSize: 14, lineHeight: 20 },
-  small: { color: colors.textMute, fontSize: 12, lineHeight: 17 },
   gap: { gap: 8 },
+  player: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rank: { color: colors.textMute, fontSize: 13, fontWeight: '900', width: 14, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  playerName: { color: colors.text, fontSize: 14, fontWeight: '800' },
+  playerScore: { color: colors.chips, fontSize: 14, fontWeight: '900', fontVariant: ['tabular-nums'] },
   conditions: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
   contrib: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   contribScore: { color: colors.text, fontSize: 18, fontWeight: '900', fontVariant: ['tabular-nums'] },

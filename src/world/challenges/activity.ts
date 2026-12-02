@@ -91,6 +91,31 @@ export function recentActivity(state: ChallengeRoomState | null | undefined, myD
     .slice(0, limit);
 }
 
+export interface TopPlayer {
+  did: string;
+  mine: boolean;
+  /** Everything they added. */
+  total: number;
+  runs: number;
+}
+
+/**
+ * The challenge's leaderboard: everyone who contributed, biggest total
+ * first, one line each (a feed of the latest runs repeats the keenest
+ * player). Players blocked on this device are left out, never the player.
+ */
+export function topContributors(state: ChallengeRoomState | null | undefined, myDid: string | null, limit = 5, hidden: readonly string[] = []): TopPlayer[] {
+  const by = new Map<string, TopPlayer>();
+  for (const i of uniqueContents(state)) {
+    if (!i.owner || (i.owner !== myDid && hidden.includes(i.owner))) continue;
+    const p = by.get(i.owner) ?? { did: i.owner, mine: i.owner === myDid, total: 0, runs: 0 };
+    p.total += Number(i.match?.levels?.score ?? 0) || 0;
+    p.runs += 1;
+    by.set(i.owner, p);
+  }
+  return [...by.values()].sort((a, b) => b.total - a.total).slice(0, limit);
+}
+
 /** The player's share of the community total, 0..1. */
 export function impactShare(progress: ChallengeProgress | null): number {
   if (!progress?.me || progress.total <= 0) return 0;

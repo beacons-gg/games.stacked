@@ -9,14 +9,16 @@ import { ME_DOT, pinAnchor, pinColor, sortPins, type MapPin, type WorldMapProps 
 export type { MapPin, WorldMapProps };
 
 /** The World map (web): maplibre-gl with the same open style as the native MapLibre map. */
-export function WorldMap({ center, zoom = 13, pins = [], onPinPress, style }: WorldMapProps) {
+export function WorldMap({ center, zoom = 13, pins = [], onPinPress, onMoved, style }: WorldMapProps) {
   const container = useRef<View>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const markers = useRef<maplibregl.Marker[]>([]);
   const onPress = useRef(onPinPress);
+  const moved = useRef(onMoved);
   useEffect(() => {
     onPress.current = onPinPress;
-  }, [onPinPress]);
+    moved.current = onMoved;
+  }, [onPinPress, onMoved]);
 
   // Create the map once; the initial view is where it opens, like the native Camera's initialViewState.
   useEffect(() => {
@@ -26,6 +28,12 @@ export function WorldMap({ center, zoom = 13, pins = [], onPinPress, style }: Wo
     map.current = m;
     // Start with the attribution folded to its (i) button; it opens on tap.
     m.on('load', () => el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
+    // Only moves the player made carry the browser event that caused them.
+    m.on('moveend', (e) => {
+      if (!e.originalEvent) return;
+      const c = m.getCenter();
+      moved.current?.({ lat: c.lat, lng: c.lng });
+    });
     return () => {
       m.remove();
       map.current = null;

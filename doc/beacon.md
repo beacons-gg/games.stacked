@@ -93,7 +93,7 @@ on reconnect, without polling.
 
 ### Restoring cards
 
-Beacon has no list of what a player owns, so "Restore my cards" reads the rooms the game knows
+Beacon has no list of what a player owns, so "Restore my World cards" (on the Identity screen) reads the rooms the game knows
 about: the challenges, and the caches this device claimed from. Cards from packs, objectives and
 stacks are kept on the device.
 

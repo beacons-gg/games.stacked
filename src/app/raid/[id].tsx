@@ -6,7 +6,9 @@
  * card.
  */
 import { readRaid, sendPendingRaidScores, subscribeRaid } from '@/beacon/raids';
+import { HelpButton, HelpPart } from '@/components/help';
 import { IdentityPanel } from '@/components/identity-panel';
+import { WorldMap } from '@/components/world-map';
 import { Badge, Screen, SectionLabel, text } from '@/components/layout';
 import { RevealCard } from '@/components/pack';
 import { PlayerTag } from '@/components/avatar';
@@ -14,7 +16,7 @@ import { UpgradeChip } from '@/components/upgrade-card';
 import { Button, Panel } from '@/components/ui';
 import { DEFAULT_GAME_DATA as data, getUpgrade } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
-import { saveArea } from '@/location/area';
+import { loadArea, saveArea } from '@/location/area';
 import { getPosition } from '@/location/position';
 import { useBlockedPlayers } from '@/storage/blocked';
 import type { OwnedCard } from '@/storage/collection';
@@ -55,6 +57,11 @@ export default function RaidScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [reward, setReward] = useState<OwnedCard | null>(null);
+  /** Where the player last was (if they've shared it), to say how far the raid is. */
+  const [you, setYou] = useState<{ lat: number; lng: number } | null>(null);
+  useEffect(() => {
+    loadArea().then((a) => a?.fromDevice && setYou({ lat: a.lat, lng: a.lng }));
+  }, []);
 
   const wallet = beacon.wallet;
   /** Read the raid; a beaten raid's reward joins the collection (once) and shows once it's there. */
@@ -153,6 +160,7 @@ export default function RaidScreen() {
       setBusy(false);
       if (!r.ok) return setMessage(r.reason === 'denied' ? 'Location is off for STACKED, so it can’t tell you’re near the raid.' : r.message);
       await saveArea(r.position.lat, r.position.lng);
+      setYou({ lat: r.position.lat, lng: r.position.lng });
       if (!withinReach(r.position, raid.location)) {
         haptic.fail();
         return setMessage(`You’re ${formatDistance(distanceMeters(r.position, raid.location))} away. Get within ${formatDistance(PICKUP_RADIUS_M)} to join.`);
@@ -163,10 +171,17 @@ export default function RaidScreen() {
   };
 
   const title = raid.beaten ? 'The House is broken' : open ? 'Break the House' : 'The House won';
+  const away = you ? distanceMeters(you, raid.location) : null;
   return (
-    <Screen kicker={open ? `RAID · ${formatClock(raid.endsAt - now)} LEFT` : 'RAID · OVER'} title={title}>
-      {/* The House */}
+    <Screen kicker="RAID" title={title} right={<RaidHelp />}>
+      {/* The House: time, the totals, and where it is. */}
       <Panel style={styles.gap}>
+        <View style={styles.houseRow}>
+          <Text style={[styles.clock, !open && { color: colors.textMute }]}>{open ? formatClock(raid.endsAt - now) : 'Over'}</Text>
+          {open ? <Text style={styles.clockLabel}>left to play</Text> : null}
+          <View style={{ flex: 1 }} />
+          {away !== null ? <Badge label={`${formatDistance(away).toUpperCase()} AWAY`} tone={withinReach(you!, raid.location) ? 'win' : 'mute'} /> : null}
+        </View>
         <View style={styles.houseRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>PARTY TOTAL</Text>
@@ -182,12 +197,28 @@ export default function RaidScreen() {
         </View>
         <Text style={text.small}>
           {raid.beaten
-            ? `Beaten by a party of ${raid.beaten.party}. ${open ? 'Keep playing: anyone who scores before time is up gets the card too.' : ''}`
+            ? `Beaten by a party of ${raid.beaten.party}.${open ? ' Score before time is up and you get the card too.' : ''}`
             : open
-              ? `${formatScore(left)} to go. The House grows a little with each new player, but less than a player adds.`
+              ? `${formatScore(left)} to go.`
               : 'Time ran out before the House fell.'}
         </Text>
       </Panel>
+
+      {open ? (
+        <>
+          <Button
+            label={busy ? 'Checking where you are…' : inParty ? 'PLAY AGAIN' : 'JOIN THE RAID'}
+            sublabel={!joinable ? 'the party is full' : `within ${formatDistance(PICKUP_RADIUS_M)} · one round · every hand counts`}
+            size="lg"
+            disabled={busy || beacon.status !== 'ready' || !joinable}
+            onPress={play}
+          />
+          {message ? <Text style={styles.message}>{message}</Text> : null}
+          <IdentityPanel hideReady reason="Raid scores are signed by your Beacon identity, so the party knows who hit the House." />
+        </>
+      ) : message ? (
+        <Text style={styles.message}>{message}</Text>
+      ) : null}
 
       {reward ? (
         <Panel style={styles.gap}>
@@ -196,31 +227,7 @@ export default function RaidScreen() {
         </Panel>
       ) : null}
 
-      {/* House rule */}
-      <SectionLabel>HOUSE RULE</SectionLabel>
-      <Panel style={styles.houseRule}>
-        <UpgradeChip upgrade={house} size={52} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.ruleName}>{house.name}</Text>
-          <Text style={text.small}>{textGlyphs(house.description)} Every raider starts with it.</Text>
-        </View>
-      </Panel>
-
-      {open ? (
-        <>
-          <IdentityPanel hideReady reason="Raid scores are signed by your Beacon identity, so the party knows who hit the House." />
-          <Button
-            label={busy ? 'Checking where you are…' : inParty ? 'PLAY AGAIN' : 'JOIN THE RAID'}
-            sublabel={!joinable ? 'the party is full' : inParty ? 'another raid run · every hand counts' : 'one round · every hand counts'}
-            size="lg"
-            disabled={busy || beacon.status !== 'ready' || !joinable}
-            onPress={play}
-          />
-        </>
-      ) : null}
-      {message ? <Text style={styles.message}>{message}</Text> : null}
-
-      {/* Party */}
+      {/* Party: who's in, and the latest hits. */}
       <SectionLabel right={`${raid.party.length} of ${RAID_PARTY_MAX}`}>PARTY</SectionLabel>
       <Panel style={styles.gap}>
         {raid.party.length === 0 ? (
@@ -238,14 +245,11 @@ export default function RaidScreen() {
             </View>
           ))
         )}
-      </Panel>
-
-      {hits.length ? (
-        <>
-          <SectionLabel>HITS</SectionLabel>
-          <Panel style={styles.gap}>
+        {hits.length ? (
+          <View style={styles.hits}>
+            <Text style={styles.label}>LATEST HITS</Text>
             {hits
-              .slice(-8)
+              .slice(-5)
               .reverse()
               .map((h) => (
                 <View key={h.unique} style={styles.member}>
@@ -255,16 +259,49 @@ export default function RaidScreen() {
                   <Text style={styles.hit}>−{formatScore(h.score)}</Text>
                 </View>
               ))}
-          </Panel>
-        </>
-      ) : null}
+          </View>
+        ) : null}
+      </Panel>
+
+      {/* House rule */}
+      <SectionLabel>HOUSE RULE</SectionLabel>
+      <Panel style={styles.houseRule}>
+        <UpgradeChip upgrade={house} size={52} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.ruleName}>{house.name}</Text>
+          <Text style={text.small}>{textGlyphs(house.description)} Every raider starts with it.</Text>
+        </View>
+      </Panel>
+
+      <WorldMap
+        center={raid.location}
+        zoom={15}
+        pins={[{ id: 'raid', lat: raid.location.lat, lng: raid.location.lng, label: 'Raid', kind: 'raid' }, ...(you ? [{ id: 'me', lat: you.lat, lng: you.lng, label: 'You', kind: 'me' as const }] : [])]}
+        style={{ height: 180 }}
+      />
     </Screen>
+  );
+}
+
+function RaidHelp() {
+  return (
+    <HelpButton title="Raids">
+      <HelpPart title="BREAK THE HOUSE">
+        A raid is open for 20 minutes. Up to 6 players near it play short raid runs, as many as they like, and every hand knocks the House down. The House grows a little with
+        each new player, but less than a player adds.
+      </HelpPart>
+      <HelpPart title="THE REWARD">Beat the House in time and everyone who played gets the same card, with the San Juan Islands back that only raids give.</HelpPart>
+      <HelpPart title="WHERE IT IS">{`Play within ${formatDistance(PICKUP_RADIUS_M)} of the raid. It sits in the middle of a block-sized map square, never where someone stood.`}</HelpPart>
+    </HelpButton>
   );
 }
 
 const styles = StyleSheet.create({
   gap: { gap: 10 },
-  houseRow: { flexDirection: 'row', alignItems: 'flex-end' },
+  houseRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  clock: { color: colors.text, fontSize: 28, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  clockLabel: { color: colors.textMute, fontSize: 12, fontWeight: '700', marginBottom: 5 },
+  hits: { gap: 6, marginTop: 4 },
   label: { color: colors.textMute, fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
   total: { color: colors.text, fontSize: 34, fontWeight: '900', fontVariant: ['tabular-nums'] },
   target: { color: colors.gold, fontSize: 24, fontWeight: '900', fontVariant: ['tabular-nums'] },
