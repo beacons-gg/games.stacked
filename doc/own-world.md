@@ -65,6 +65,7 @@ both, not the server ([beacon.md](beacon.md#what-beacon-cant-check)).
 ## Blocking an account
 
 When an account cheats in a way that reaches other players, such as dropping one card into two
-stacks, or players report its name or avatar (the player screen's Report emails support with the
-account's ID), block it on the server (in the operator console: Moderation → Blocked accounts). Add it to
+stacks, or players report its name or avatar (the player screen's Report lands in the operator
+console's Moderation → Reports, or as an email to support on a server before Beacon 1.5), block it
+on the server (in the operator console: Moderation → Blocked accounts). Add it to
 `EXPO_PUBLIC_STACKED_BLOCKED_DIDS` too, which hides the cards it already dropped.

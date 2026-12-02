@@ -6,7 +6,7 @@ import { ulid } from 'ulid';
 import { DISCOVER_RADIUS_M, distanceMeters, itemTime, RAID_OPEN_SEC, RAID_ROOM_TYPE, raidPolicy, raidScoreItem, stackCell, stackLocation, summarizeRaid, type RaidView } from '@/world';
 import { clearRaidScore, pendingRaidScores } from '@/storage/raids';
 import { getBeacon, originForRoom, subscribeRoomById } from './client';
-import { SessionExpiredError } from './trust';
+import { sessionExpired } from './trust';
 
 /**
  * Raids on Beacon (doc/raids.md): start one at the player's map square, find
@@ -25,7 +25,7 @@ const isRaid = (room: Room | null): room is Room => !!room && room.type === RAID
 export class RaidClosedError extends Error {}
 
 function refused(error: string | undefined, what: string): Error {
-  if (error === 'badsig') return new SessionExpiredError('Your session expired. Unlock your identity again to continue.');
+  if (error === 'badsig') return sessionExpired();
   if (error === 'phase' || error === 'expired' || error === 'unknownRoom') return new RaidClosedError('This raid is over: scores are closed.');
   if (error === 'full') return new Error('This raid’s party is full (6 players).');
   return new Error(`The server refused ${what} (${error ?? 'unknown'}).`);

@@ -4,8 +4,8 @@
  * report them to the people who run STACKED.
  */
 import { Avatar } from '@/components/avatar';
-import { EmailSupportButton } from '@/components/contact';
 import { Screen, text } from '@/components/layout';
+import { ReportPlayer } from '@/components/report-player';
 import { Button, Panel } from '@/components/ui';
 import { useBeacon } from '@/hooks/use-beacon';
 import { useShownPlayer } from '@/hooks/use-profile';
@@ -13,12 +13,18 @@ import { blockPlayer, unblockPlayer } from '@/storage/blocked';
 import { colors, monoFont, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 export default function PlayerScreen() {
   const { did } = useLocalSearchParams<{ did: string }>();
   const beacon = useBeacon();
   const { profile, name, blocked } = useShownPlayer(did);
+  // Opened from a link or a reload, nothing has looked up the identity yet (Home does, normally).
+  const { probe } = beacon;
+  useEffect(() => {
+    probe();
+  }, [probe]);
 
   if (beacon.status === 'unknown') return <Screen kicker="PLAYER">{null}</Screen>;
   if (did === beacon.wallet?.account.did) {
@@ -67,15 +73,10 @@ export default function PlayerScreen() {
       <Panel style={styles.gap}>
         <Text style={text.kicker}>REPORT</Text>
         <Text style={text.body}>
-          Offensive name or avatar, or cheating? Report it to the people who run STACKED. They can block a player from our
-          servers.
+          Offensive name or avatar, or cheating? Report it to the people who run our servers. They can block a player from
+          them, and {name} isn’t told about the report.
         </Text>
-        <EmailSupportButton
-          label="Report this player"
-          subject="Report a player"
-          body={`Player ID: ${did}\nName shown in STACKED: ${name}\n\nWhat happened (their name, their avatar, or something else):\n`}
-          sentNote="Thanks. Send the email to finish the report."
-        />
+        <ReportPlayer did={did} name={name} />
       </Panel>
     </Screen>
   );

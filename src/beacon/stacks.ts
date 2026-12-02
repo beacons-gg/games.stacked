@@ -20,7 +20,7 @@ import {
   type RawStackItem,
 } from '@/world';
 import { getBeacon, originForRoom, subscribeRoomById } from './client';
-import { SessionExpiredError } from './trust';
+import { sessionExpired } from './trust';
 
 /**
  * Card stacks on Beacon (doc/card-stacks.md): find them by position, drop a card
@@ -38,7 +38,7 @@ export interface NearbyStack extends StackView {
 const isStack = (room: Room | null): room is Room => !!room && room.type === STACK_ROOM_TYPE && (room.game === undefined || room.game === 'stacked');
 
 function refused(error: string | undefined, what: string): Error {
-  if (error === 'badsig') return new SessionExpiredError('Your session expired. Unlock your identity again to continue.');
+  if (error === 'badsig') return sessionExpired();
   return new Error(`The server refused ${what} (${error ?? 'unknown'}).`);
 }
 
