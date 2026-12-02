@@ -17,9 +17,8 @@
  * fingerprint runtime version keeps an update off builds it doesn't fit).
  */
 import { execFileSync } from 'node:child_process';
+import { EAS_CLI, easEnv } from './eas-env.mjs';
 import servers from './shipping-servers.js';
-
-const EAS_CLI = process.env.EAS_CLI || 'eas-cli@latest';
 
 const CHANNEL_ENV = { testflight: 'preview', preview: 'preview', production: 'production' };
 const [channel, ...rest] = process.argv.slice(2);
@@ -36,14 +35,7 @@ if (channel === 'testflight' && process.env.STACKED_TESTFLIGHT_CHANNEL !== '1') 
   process.exit(1);
 }
 
-const eas = (...args) => execFileSync('npx', ['-y', EAS_CLI, ...args], { encoding: 'utf8' });
-const vars = Object.fromEntries(
-  eas('env:list', environment, '--format', 'short')
-    .split('\n')
-    .map((l) => l.match(/^([A-Z0-9_]+)=(.*)$/))
-    .filter(Boolean)
-    .map((m) => [m[1], m[2]]),
-);
+const vars = easEnv(environment);
 const beaconServers = vars.EXPO_PUBLIC_BEACON_SERVERS ?? '';
 const problem = servers.shippingServersProblem(beaconServers);
 if (problem) {

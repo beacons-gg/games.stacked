@@ -108,11 +108,27 @@ last good update.
 
 The App Store's privacy policy and support URLs are pages of the app itself, so they're the same
 in the app and on the web: `src/app/privacy.tsx` and `src/app/support.tsx`, served by the web build
-at `https://stacked.beacons.gg/privacy` and `/support`. The web build is one page
-(`"output": "single"`), so the host must answer every path with `index.html`.
+at `https://stacked.beacons.gg/privacy` and `/support`.
+
+Every release tag also builds the web as a Docker image (the release workflow's `web` job, from
+the `Dockerfile`): nginx serving the export on port 8080, pushed to GHCR as
+`ghcr.io/beacons-gg/games.stacked/web:<version>` (`1.0.3` for `v1.0.3`) and `:latest`. Its
+settings are the same EAS environment's as the update's, read by `scripts/release/web-env.mjs`,
+which refuses the same bad servers. It runs beside the update, not after it: the web has no native
+side, so a release the fingerprint check stops still gets its web image. The image is one page
+(`"output": "single"`), and nginx answers every path that isn't a file with `index.html`.
+
+To host it, point the host at the image and port 8080 (for Dokploy: an application from a Docker
+image, with `:latest` to follow releases or a version to pin one). The package is created private
+the first time; make it public under the organisation's packages, or give the host a token that
+can read it.
+
+To build it by hand:
 
 ```bash
-npm run build:web          # dist/, with EXPO_PUBLIC_BEACON_SERVERS set as for a release
+node scripts/release/web-env.mjs production > /tmp/stacked-web.env   # needs EXPO_TOKEN or a signed-in eas-cli
+docker build --secret id=web_env,src=/tmp/stacked-web.env -t stacked-web .
+docker run -p 8080:8080 stacked-web
 ```
 
 When what leaves the device changes (a new server, a new kind of data, a new permission), change
