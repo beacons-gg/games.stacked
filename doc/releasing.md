@@ -113,9 +113,9 @@ at `https://stacked.beacons.gg/privacy` and `/support`.
 Every release tag also builds the web as a Docker image: the release workflow's `web` job builds
 `deploy/web/Dockerfile` (Caddy serving the export, every path that isn't a file answered with
 `index.html`) and pushes it to GHCR as `ghcr.io/beacons-gg/games.stacked/web:<version>` (`1.0.3`
-for `v1.0.3`) and `:latest`. Its build args are the production EAS environment's values, read by
-`scripts/release/web-build-args.mjs`, which refuses the same bad servers as the update and stops on
-an `EXPO_PUBLIC_*` variable the Dockerfile doesn't take yet. It runs beside the update, not after
+for `v1.0.3`) and `:latest`. Its build args are the production EAS environment's `EXPO_PUBLIC_*` values, read by
+`scripts/release/web-build-args.mjs` (which stops on one the Dockerfile doesn't take yet), plus the
+tag; the image refuses the same bad servers as the update, and an empty trusted-minter list. It runs beside the update, not after
 it: the web has no native side, so a release the fingerprint check stops still gets its web image.
 The GitHub Release waits for both.
 

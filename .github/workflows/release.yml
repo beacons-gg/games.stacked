@@ -23,8 +23,8 @@
 #   web          beside update, after the gate: the web build as a Docker image (deploy/web), pushed
 #                to ghcr.io/<repo>/web as :<version> (1.0.3) and :latest. It doesn't wait for the
 #                update: the web has no native side, so a fingerprint stop doesn't hold it back. Its
-#                build args come from the same EAS environment (scripts/release/web-build-args.mjs,
-#                which refuses the same bad servers); only that step sees EXPO_TOKEN.
+#                build args come from the same EAS environment (scripts/release/web-build-args.mjs),
+#                and the image refuses the same bad servers; only that step sees EXPO_TOKEN.
 #   release      waits for both, so a failed web job can still be re-run: the tag check refuses a
 #                tag that already has a GitHub Release.
 #
@@ -132,7 +132,8 @@ jobs:
         run: |
           {
             echo 'build-args<<EOF'
-            node scripts/release/web-build-args.mjs production "$GITHUB_REF_NAME"
+            node scripts/release/web-build-args.mjs production
+            echo "EXPO_PUBLIC_RELEASE_TAG=$GITHUB_REF_NAME"
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
 
@@ -146,10 +147,8 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}/web
-          # The check above makes this tag the newest release, so it's also :latest.
-          tags: |
-            type=semver,pattern={{version}}
-            type=raw,value=latest
+          # 1.0.3 for v1.0.3, and :latest with it (the check above makes it the newest release).
+          tags: type=semver,pattern={{version}}
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -158,15 +157,6 @@ jobs:
           build-args: ${{ steps.settings.outputs.build-args }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          # The npm ci layer is reused while package-lock.json doesn't change.
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Summary
-        env:
-          TAGS: ${{ steps.meta.outputs.tags }}
-        run: |
-          echo "## Web image" >> "$GITHUB_STEP_SUMMARY"
-          while IFS= read -r tag; do echo "- \`$tag\`"; done <<< "$TAGS" >> "$GITHUB_STEP_SUMMARY"
 
   release:
     needs: [update, web]

@@ -1,7 +1,7 @@
 /**
  * An EAS environment's variables, as `{ NAME: value }`, read with eas-cli (the version in EAS_CLI,
  * or the latest). Needs EXPO_TOKEN, or a signed-in eas-cli. Shared by the update publisher
- * (scripts/publish-update.mjs) and the web image (scripts/release/web-env.mjs), so both bake in
+ * (scripts/publish-update.mjs) and the web image (scripts/release/web-build-args.mjs), so both bake in
  * the same values.
  */
 import { execFileSync } from 'node:child_process';
