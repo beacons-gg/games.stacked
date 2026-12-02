@@ -72,7 +72,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "STACKED uses the camera to scan QR codes at card caches and on community invites.",
+          "cameraPermission": "STACKED uses the camera to scan the QR code at a card cache, to check you're there.",
           "microphonePermission": false,
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
