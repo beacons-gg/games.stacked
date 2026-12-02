@@ -31,7 +31,7 @@ export default function PrivacyScreen() {
 
       <InfoSection title="WHO WE ARE">
         <P>
-          STACKED is made by beacons.gg, which also runs the Beacon servers the game uses. Questions about this policy or your data:{' '}
+          STACKED is made by NorthCtrl LLC (beacons.gg), which also runs the Beacon servers the game uses. Questions about this policy or your data:{' '}
           <SupportEmail />.
         </P>
       </InfoSection>
