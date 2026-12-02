@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# May this tag be released now? The release workflow asks it twice: before the gate, and again right
-# before publishing, since re-running a release's failed jobs skips the jobs that passed.
+# May this tag be released now? The release workflow asks it before the gate, and again in each job
+# that publishes (the update, the web image), since re-running a release's failed jobs skips the
+# jobs that passed.
 #
 #   scripts/release/check-tag.sh <tag> <commit>
 #

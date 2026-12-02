@@ -6,16 +6,20 @@
 #   SITE_ADDRESS=play.example.com HTTP_PORT=80 HTTPS_PORT=443 \
 #     docker compose -f deploy/web/compose.yaml up -d --build
 #
-# Build-time settings (rebuild after changing): BEACON_SERVERS, TRUSTED_MINTERS, CHALLENGE_HOST.
+# Build-time settings (rebuild after changing): BEACON_SERVERS, TRUSTED_MINTERS, CHALLENGE_HOST,
+# BLOCKED_DIDS, MAP_STYLE, and LOCAL_SERVER_OK=1 to try it against a local Beacon server.
 services:
   web:
     build:
       context: ../..
       dockerfile: deploy/web/Dockerfile
       args:
-        BEACON_SERVERS: ${BEACON_SERVERS:-https://vnbm.beacons.gg}
-        TRUSTED_MINTERS: ${TRUSTED_MINTERS:-did:key:z6MkhQcnap5nvYkmbhmgN23HBHS4krxMaDNduuk25sgR75VD}
-        CHALLENGE_HOST: ${CHALLENGE_HOST:-}
+        EXPO_PUBLIC_BEACON_SERVERS: ${BEACON_SERVERS:-https://vnbm.beacons.gg}
+        EXPO_PUBLIC_STACKED_TRUSTED_MINTERS: ${TRUSTED_MINTERS:-did:key:z6MkhQcnap5nvYkmbhmgN23HBHS4krxMaDNduuk25sgR75VD}
+        EXPO_PUBLIC_STACKED_CHALLENGE_HOST: ${CHALLENGE_HOST:-}
+        EXPO_PUBLIC_STACKED_BLOCKED_DIDS: ${BLOCKED_DIDS:-}
+        EXPO_PUBLIC_STACKED_MAP_STYLE: ${MAP_STYLE:-}
+        LOCAL_SERVER_OK: ${LOCAL_SERVER_OK:-}
     image: stacked-web
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}

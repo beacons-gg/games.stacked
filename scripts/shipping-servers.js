@@ -1,6 +1,7 @@
 /**
  * The one check that a shipping build or update points at real Beacon servers, shared by the EAS
- * build hook (scripts/check-build-env.js) and the update publisher (scripts/publish-update.mjs).
+ * build hook (scripts/check-build-env.js), the update publisher (scripts/publish-update.mjs) and
+ * the web image (deploy/web/Dockerfile).
  * Returns what's wrong with EXPO_PUBLIC_BEACON_SERVERS, or null when it's fine: not empty, no
  * localhost, no placeholder, and HTTPS only (iOS blocks plain http:// in release builds).
  */
