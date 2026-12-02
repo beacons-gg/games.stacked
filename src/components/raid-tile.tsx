@@ -77,20 +77,7 @@ export function RaidTile({ myDid }: { myDid: string | null }) {
 
   return (
     <Tile title="Raids" detail={detail} badge={badge} onPress={onPress}>
-      <View style={styles.progress} accessibilityLabel={`${wins} of ${WINS_PER_PASS} wins toward your next raid pass`}>
-        <View style={styles.pips}>
-          {Array.from({ length: WINS_PER_PASS }, (_, i) => (
-            <View key={i} style={[styles.pip, i < wins && styles.pipOn]} />
-          ))}
-        </View>
-        <Text style={styles.progressText}>
-          {count >= RAID_PASS_MAX
-            ? wins >= WINS_PER_PASS
-              ? 'Next pass waiting: use one to make room'
-              : `${RAID_PASS_MAX} passes: the most you can hold`
-            : `${wins} of ${WINS_PER_PASS} wins to your next pass`}
-        </Text>
-      </View>
+      <PassProgress passes={count} wins={wins} />
       {count && (won || mine || nearby) ? (
         // The tile is showing a raid; a pass can still start one here.
         <Pressable onPress={start} accessibilityRole="button" hitSlop={8}>
@@ -98,6 +85,26 @@ export function RaidTile({ myDid }: { myDid: string | null }) {
         </Pressable>
       ) : null}
     </Tile>
+  );
+}
+
+/** Wins toward the next raid pass, as pips: Home's raid tile and Start a raid. */
+export function PassProgress({ passes, wins }: { passes: number; wins: number }) {
+  return (
+    <View style={styles.progress} accessibilityLabel={`${wins} of ${WINS_PER_PASS} wins toward your next raid pass`}>
+      <View style={styles.pips}>
+        {Array.from({ length: WINS_PER_PASS }, (_, i) => (
+          <View key={i} style={[styles.pip, i < wins && styles.pipOn]} />
+        ))}
+      </View>
+      <Text style={styles.progressText}>
+        {passes >= RAID_PASS_MAX
+          ? wins >= WINS_PER_PASS
+            ? 'Next pass waiting: use one to make room'
+            : `${RAID_PASS_MAX} passes: the most you can hold`
+          : `${wins} of ${WINS_PER_PASS} wins to your next pass`}
+      </Text>
+    </View>
   );
 }
 

@@ -1,41 +1,66 @@
-import { discoverStacks, type NearbyStack } from '@/beacon/stacks';
 import { discoverCaches, readCache, subscribeCache, type NearbyCache } from '@/beacon/caches';
+import { discoverRaids, type NearbyRaid } from '@/beacon/raids';
+import { discoverStacks, type NearbyStack } from '@/beacon/stacks';
 import { distanceMeters } from '@/world';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** At most this many nearby caches get live updates at once. */
 const LIVE_LIMIT = 12;
 
+type Point = { lat: number; lng: number };
+
 /**
- * Caches around a point: read on open (and when the point or player changes),
- * then kept current live, so a card someone else claims shows up as gone.
+ * One kind of thing found around a point: read when the point (or `key`,
+ * what else the search depends on) changes, and each time the screen comes
+ * back into view (after a claim, a drop, a pickup or a raid). Newer reads
+ * win over slower older ones.
  */
-export function useNearbyCaches(center: { lat: number; lng: number } | null, myDid: string | null) {
-  const [caches, setCaches] = useState<NearbyCache[]>([]);
+function useNearby<T>(center: Point | null, discover: (center: Point) => Promise<T[]>, key: string) {
+  const [items, setItems] = useState<T[]>([]);
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'offline'>('idle');
   const latest = useRef(0);
-
   const refresh = useCallback(async () => {
     if (!center) return;
     const call = ++latest.current;
     setState('loading');
     try {
-      const found = await discoverCaches(center, myDid);
+      const found = await discover(center);
       if (call === latest.current) {
-        setCaches(found);
+        setItems(found);
         setState('ready');
       }
     } catch {
       if (call === latest.current) setState('offline');
     }
-    // center is compared by value so a re-created object doesn't refetch
+    // center is compared by value so a re-created object doesn't refetch; `discover` changes only with `key`
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center?.lat, center?.lng, myDid]);
+  }, [center?.lat, center?.lng, key]);
 
-  useEffect(() => {
-    const t = setTimeout(refresh, 0);
-    return () => clearTimeout(t);
-  }, [refresh]);
+  useFocusEffect(
+    useCallback(() => {
+      const t = setTimeout(refresh, 0);
+      return () => clearTimeout(t);
+    }, [refresh]),
+  );
+  return { items, setItems, state };
+}
+
+/** Card stacks around a point. */
+export function useNearbyStacks(center: Point | null, myDid: string | null) {
+  const { items, state } = useNearby<NearbyStack>(center, (c) => discoverStacks(c, myDid), myDid ?? '');
+  return { stacks: items, state };
+}
+
+/** Raids still taking scores around a point. */
+export function useNearbyRaids(center: Point | null) {
+  const { items, state } = useNearby<NearbyRaid>(center, (c) => discoverRaids(c), '');
+  return { raids: items, state };
+}
+
+/** Caches around a point, kept current live, so a card someone else claims shows up as gone. */
+export function useNearbyCaches(center: Point | null, myDid: string | null) {
+  const { items: caches, setItems: setCaches, state } = useNearby<NearbyCache>(center, (c) => discoverCaches(c, myDid), myDid ?? '');
 
   // Live stock: re-read just the cache that changed.
   const ids = caches.slice(0, LIVE_LIMIT).map((c) => c.id).join(',');
@@ -66,28 +91,5 @@ export function useNearbyCaches(center: { lat: number; lng: number } | null, myD
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the cache ids, not the list object
   }, [ids, myDid]);
 
-  return { caches, state, refresh };
-}
-
-/** Card stacks around a point, read on open and when the point changes (refresh after a drop or a pickup). */
-export function useNearbyStacks(center: { lat: number; lng: number } | null, myDid: string | null) {
-  const [stacks, setStacks] = useState<NearbyStack[]>([]);
-  const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'offline'>('idle');
-  const latest = useRef(0);
-  const refresh = useCallback(async () => {
-    if (!center) return;
-    const call = ++latest.current;
-    setState('loading');
-    try {
-      const found = await discoverStacks(center, myDid);
-      if (call === latest.current) {
-        setStacks(found);
-        setState('ready');
-      }
-    } catch {
-      if (call === latest.current) setState('offline');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center?.lat, center?.lng, myDid]);
-  return { stacks, state, refresh };
+  return { caches, state };
 }

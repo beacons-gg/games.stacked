@@ -4,6 +4,8 @@
  * and switching to another identity with a recovery phrase (from another
  * device, or from another Beacon game: the phrase is the identity, not the app).
  */
+import { syncCollection } from '@/beacon/challenges';
+import { SessionExpiredError } from '@/beacon/trust';
 import { phraseAccountDid } from '@/beacon/phrase';
 import { cleanName, MAX_NAME_LENGTH, nameProblem, publishProfile } from '@/beacon/profiles';
 import { Avatar, PlayerTag } from '@/components/avatar';
@@ -17,6 +19,7 @@ import { unblockPlayer, useBlockedPlayers } from '@/storage/blocked';
 import { haptic } from '@/utils/haptics';
 import { colors, titleStyle, radius, monoFont } from '@/theme';
 import { playerNickname } from '@/world';
+import { plural } from '@/utils/names';
 import { SupportEmail } from '@/components/contact';
 import { LinkRow } from '@/components/info-section';
 import * as Clipboard from 'expo-clipboard';
@@ -36,6 +39,38 @@ function PhraseWords({ phrase }: { phrase: string }) {
         </Text>
       ))}
     </View>
+  );
+}
+
+/** World cards live with the identity on Beacon: fetch them again if this device is missing any. */
+function WorldCardsPanel() {
+  const beacon = useBeacon();
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Panel style={styles.gap}>
+      <Text style={text.kicker}>YOUR WORLD CARDS</Text>
+      <Text style={styles.p}>Cards from challenges, caches and raids are kept with your identity, so they follow you to every device.</Text>
+      <Button
+        label={busy ? 'Restoring…' : 'Restore my World cards'}
+        variant="secondary"
+        disabled={busy || !beacon.wallet}
+        onPress={async () => {
+          setBusy(true);
+          setNote(null);
+          try {
+            const cards = await syncCollection(beacon.wallet!);
+            setNote({ ok: true, text: `Your collection has ${plural(cards.length, 'card', 'cards')}.` });
+          } catch (err) {
+            if (err instanceof SessionExpiredError) beacon.sessionExpired();
+            setNote({ ok: false, text: err instanceof Error ? err.message : String(err) });
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+      {note ? <Text style={note.ok ? styles.ok : styles.err}>{note.text}</Text> : null}
+    </Panel>
   );
 }
 
@@ -449,6 +484,7 @@ export default function IdentityScreen() {
             <>
               <ProfilePanel did={did} />
               <BackupPanel />
+              <WorldCardsPanel />
               <SwitchPanel />
             </>
           ) : null}

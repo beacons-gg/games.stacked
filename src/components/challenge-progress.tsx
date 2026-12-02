@@ -1,12 +1,18 @@
 import type { LiveChallenge } from '@/hooks/use-challenge';
 import { colors, formatScore } from '@/theme';
+import type { ChallengePhase } from '@/world';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { pop } from './motion';
 
-/** The shared total, live. Pulses whenever someone, anywhere, contributes. */
-export function ChallengeProgress({ live, compact }: { live: LiveChallenge; compact?: boolean }) {
+/**
+ * The shared total, live. Pulses whenever someone, anywhere, contributes.
+ * The status (open, goal reached, upcoming, ended) is the caller's badge or
+ * banner; LIVE here means scores are coming in, so only while it's open.
+ */
+export function ChallengeProgress({ live, phase, compact }: { live: LiveChallenge; phase: ChallengePhase; compact?: boolean }) {
+  const taking = phase.kind === 'open' || phase.kind === 'goal-reached';
   const { progress, state, pulse } = live;
   const fraction = progress?.fraction ?? 0;
   const bump = useSharedValue(1);
@@ -31,9 +37,7 @@ export function ChallengeProgress({ live, compact }: { live: LiveChallenge; comp
           {progress ? formatScore(progress.total) : '…'}
         </Animated.Text>
         <Text style={styles.goal}> / {progress ? formatScore(progress.goal) : '…'}</Text>
-        <Text style={[styles.live, { color: state === 'live' ? colors.win : colors.textMute }]}>
-          {state === 'live' ? '● LIVE' : '○'}
-        </Text>
+        {taking ? <Text style={[styles.live, { color: state === 'live' ? colors.win : colors.textMute }]}>{state === 'live' ? '● LIVE' : '○'}</Text> : null}
       </View>
       <View style={styles.track}>
         {/* A plain width: bursts of live updates must never leave the bar mid-animation. The number pulses instead. */}
@@ -44,7 +48,6 @@ export function ChallengeProgress({ live, compact }: { live: LiveChallenge; comp
       {progress ? (
         <Text style={styles.meta}>
           {progress.contributors} player{progress.contributors === 1 ? '' : 's'} · {progress.rewardsLeft} rewards left
-          {progress.goalReached ? ' · GOAL REACHED' : progress.open ? '' : ' · ended'}
         </Text>
       ) : null}
     </View>

@@ -18,6 +18,8 @@ export interface WorldMapProps {
   zoom?: number;
   pins?: MapPin[];
   onPinPress?: (id: string) => void;
+  /** The map settled after the player panned or zoomed it (not when it moved by itself): its centre. */
+  onMoved?: (center: { lat: number; lng: number }) => void;
   style?: ViewStyle;
 }
 
@@ -33,4 +35,7 @@ export const pinAnchor = (pin: MapPin) =>
 
 /** "You" is a small dot, not a label, so it never hides a pin you can tap. Draw it first (underneath). */
 export const ME_DOT = 14;
+
+/** The player's own pin, when their position is known. */
+export const mePin = (you: { lat: number; lng: number } | null): MapPin[] => (you ? [{ id: 'me', lat: you.lat, lng: you.lng, label: 'You', kind: 'me' }] : []);
 export const sortPins = (pins: MapPin[]) => [...pins].sort((a, b) => Number(b.kind === 'me') - Number(a.kind === 'me'));

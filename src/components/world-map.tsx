@@ -4,13 +4,19 @@ import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius } from '@/theme';
 import { ME_DOT, pinAnchor, pinColor, sortPins, type MapPin, type WorldMapProps } from './world-map-shared';
 
+export { mePin } from './world-map-shared';
 export type { MapPin, WorldMapProps };
 
 /** The World map (native): MapLibre with an open dark style. Web uses world-map.web.tsx. */
-export function WorldMap({ center, zoom = 13, pins = [], onPinPress, style }: WorldMapProps) {
+export function WorldMap({ center, zoom = 13, pins = [], onPinPress, onMoved, style }: WorldMapProps) {
   return (
     <View style={[styles.wrap, style]}>
-      <Map mapStyle={WORLD_CONFIG.mapStyle} logo={false} attribution>
+      <Map
+        mapStyle={WORLD_CONFIG.mapStyle}
+        logo={false}
+        attribution
+        onRegionDidChange={onMoved ? (e) => e.nativeEvent.userInteraction && onMoved({ lat: e.nativeEvent.center[1], lng: e.nativeEvent.center[0] }) : undefined}
+      >
         <Camera initialViewState={{ center: [center.lng, center.lat], zoom }} />
         {sortPins(pins).map((p) => (
           <Marker

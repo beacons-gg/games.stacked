@@ -6,6 +6,7 @@
 import { startRaid } from '@/beacon/raids';
 import { SessionExpiredError } from '@/beacon/trust';
 import { IdentityPanel } from '@/components/identity-panel';
+import { PassProgress } from '@/components/raid-tile';
 import { Screen, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
 import { WorldMap } from '@/components/world-map';
@@ -13,12 +14,13 @@ import { useBeacon } from '@/hooks/use-beacon';
 import { saveArea } from '@/location/area';
 import { getPosition, getPositionIfAllowed } from '@/location/position';
 import { spendPass, useRaidPasses } from '@/storage/raids';
-import { colors } from '@/theme';
+import { loadRun } from '@/storage/saves';
+import { colors, formatScore } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { playSound } from '@/audio/sfx';
 import { RAID_OPEN_SEC, RAID_PARTY_MAX, raidTarget, stackCell, stackLocation } from '@/world';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
 export default function StartRaidScreen() {
@@ -27,6 +29,13 @@ export default function StartRaidScreen() {
   const [spot, setSpot] = useState<{ lat: number; lng: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  /** An Arcade run in progress: the way to a pass is to finish it, not start another. */
+  const [saved, setSaved] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      loadRun().then((r) => setSaved(!!r));
+    }, []),
+  );
 
   useEffect(() => {
     beacon.probe();
@@ -81,9 +90,10 @@ export default function StartRaidScreen() {
         <Text style={styles.passes}>
           {count} raid pass{count === 1 ? '' : 'es'}
         </Text>
-        <Text style={text.small}>Starting a raid uses one pass, whether or not the House falls. Win 3 runs to earn another.</Text>
+        <PassProgress passes={count} wins={passes?.wins ?? 0} />
         <Text style={text.small}>
-          The House starts at {raidTarget(1).toLocaleString('en-US')} for one player and grows a little with each player who joins.
+          Starting a raid uses one pass, whether or not the House falls. The House starts at {formatScore(raidTarget(1))} for one player and grows a little with each
+          player who joins.
         </Text>
       </Panel>
 
@@ -107,7 +117,15 @@ export default function StartRaidScreen() {
           )}
         </>
       ) : (
-        <Text style={text.body}>No raid pass yet. Every 3 runs you win earns one.</Text>
+        <>
+          <Text style={text.body}>No raid pass yet: every 3 runs you win earns one. Or join a raid someone near you started.</Text>
+          <Button
+            label={saved ? 'CONTINUE YOUR RUN' : 'PLAY A RUN'}
+            size="lg"
+            onPress={() => router.push({ pathname: '/run', params: { mode: saved ? 'continue' : 'new' } })}
+          />
+          <Button label="Raids near you" variant="secondary" onPress={() => router.push('/discover')} />
+        </>
       )}
       {message ? <Text style={styles.message}>{message}</Text> : null}
     </Screen>

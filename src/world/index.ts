@@ -9,3 +9,4 @@ export * from './geo';
 export * from './caches';
 export * from './stacks';
 export * from './raids';
+export * from './discover';
