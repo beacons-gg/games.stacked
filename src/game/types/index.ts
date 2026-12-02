@@ -36,6 +36,9 @@ export interface HandDefinition {
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 
+/** Rarities from most common to rarest. */
+export const RARITY_ORDER: readonly Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+
 /** Matches individual scored cards. Every given field must match. */
 export interface CardFilter {
   suits?: Suit[];

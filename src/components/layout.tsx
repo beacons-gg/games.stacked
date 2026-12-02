@@ -11,6 +11,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Panel } from './ui';
 
 export const COLUMN = 560;
+/** The screen's padding each side. */
+export const SCREEN_PAD = 16;
 
 /** A screen: back link, kicker, title, intro, then the content in one centred column. */
 export function Screen({
@@ -20,6 +22,8 @@ export function Screen({
   intro,
   back = true,
   right,
+  sticky,
+  pinned,
   children,
 }: {
   kicker?: string;
@@ -29,11 +33,14 @@ export function Screen({
   back?: boolean;
   /** Top-right of the header row (a status, a small action). */
   right?: ReactNode;
+  /** Under the header: stays at the top while the content scrolls, when `pinned`. */
+  sticky?: ReactNode;
+  pinned?: boolean;
   children: ReactNode;
 }) {
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" stickyHeaderIndices={sticky && pinned ? [1] : undefined}>
         <View style={styles.col}>
           {back || right ? (
             <View style={styles.topRow}>
@@ -52,8 +59,19 @@ export function Screen({
               {intro ? <Text style={text.body}>{intro}</Text> : null}
             </View>
           ) : null}
-          {children}
+          {sticky ? null : children}
         </View>
+        {/* An array, not a fragment: stickyHeaderIndices counts the ScrollView's children, and a fragment is one. */}
+        {sticky
+          ? [
+              <View key="sticky" style={styles.sticky}>
+                <View style={styles.col}>{sticky}</View>
+              </View>,
+              <View key="content" style={styles.col}>
+                {children}
+              </View>,
+            ]
+          : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -72,7 +90,7 @@ export function SectionLabel({ children, right, style }: { children: ReactNode; 
   return (
     <View style={[styles.section, style]}>
       <Text style={[text.kicker, { flexShrink: 1 }]}>{children}</Text>
-      {right ? <Text style={styles.sectionRight}>{right}</Text> : null}
+      {right ? <Text style={text.count}>{right}</Text> : null}
     </View>
   );
 }
@@ -150,6 +168,8 @@ export const text = StyleSheet.create({
   heading: { color: colors.text, fontSize: 18, ...titleStyle() },
   body: { color: colors.textDim, fontSize: 14, lineHeight: 21 },
   small: { color: colors.textMute, fontSize: 12, lineHeight: 17 },
+  /** A count beside a heading or a filter ("3 of 5", "64 found"). */
+  count: { color: colors.textMute, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
   good: { color: colors.win, fontSize: 13, fontWeight: '800' },
   bad: { color: colors.lose, fontSize: 13, lineHeight: 19 },
   note: { color: colors.gold, fontSize: 13, fontWeight: '700', lineHeight: 19 },
@@ -158,14 +178,15 @@ export const text = StyleSheet.create({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: 16, paddingBottom: 48 },
+  scroll: { padding: SCREEN_PAD, paddingBottom: 48 },
   col: { width: '100%', maxWidth: COLUMN, alignSelf: 'center', gap: 12 },
+  /** Opaque, so cards scroll under it; the padding keeps the gaps the column would have. */
+  sticky: { backgroundColor: colors.bg, paddingVertical: 12, marginHorizontal: -SCREEN_PAD, paddingHorizontal: SCREEN_PAD },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   back: { paddingVertical: 4, paddingRight: 12 },
   backText: { color: colors.textDim, fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
   header: { gap: 4, marginBottom: 2 },
   section: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 8 },
-  sectionRight: { color: colors.textMute, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
   badge: { borderRadius: radius, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 2 },
   badgeText: { fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   tile: { gap: 8 },

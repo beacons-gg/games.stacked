@@ -4,7 +4,7 @@
  * what's new without opening anything. The footer holds who you're playing as,
  * sound, how to play and the build.
  */
-import { activeBacks, activeDeck, collectibleCount, groupCollection } from '@/collection/deck';
+import { activeBacks, activeDeck, collectibleCount, countSpares, groupCollection } from '@/collection/deck';
 import { nextDailyReset } from '@/collection/packs';
 import { Badge, SectionLabel, text, Tile } from '@/components/layout';
 import { CardSlot } from '@/components/playing-card';
@@ -155,14 +155,11 @@ export default function Home() {
       giftLegacyDeco()
         .catch(() => null)
         .then(() => Promise.all([loadDeck(), loadAllCards(), loadDeckBacks()]))
-        .then(([savedDeck, owned, savedBacks]) =>
-        setDeck({
-          cards: activeDeck(data, savedDeck, owned),
-          backs: activeBacks(data, activeDeck(data, savedDeck, owned), savedBacks, owned),
-          found: groupCollection(data, owned).length,
-          spares: groupCollection(data, owned).reduce((n, e) => n + Math.min(e.droppable.length, e.copies - 1), 0),
-        }),
-      );
+        .then(([savedDeck, owned, savedBacks]) => {
+          const cards = activeDeck(data, savedDeck, owned);
+          const entries = groupCollection(data, owned);
+          setDeck({ cards, backs: activeBacks(data, cards, savedBacks, owned), found: entries.length, spares: countSpares(entries) });
+        });
       Promise.all([todaysPack(), loadBoard()]).then(([pack, board]) => {
         const all = [...board.daily, ...board.achievements];
         setToday({

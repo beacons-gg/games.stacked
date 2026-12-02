@@ -23,11 +23,16 @@ export interface CollectionEntry {
   /** Where the copies came from (challenge or cache names), oldest first. */
   sources: string[];
   firstAt: number;
+  /** When the newest copy arrived. */
+  lastAt: number;
   /** At least one copy is a signed World card (follows the identity); otherwise device-only. */
   world: boolean;
   /** Copies that can be dropped in a stack: device cards and cards won from stacks (oldest first). */
   droppable: OwnedCard[];
 }
+
+/** One card copy as the deck sees it: card, variant and back. */
+export type DeckCopy = Pick<CollectionEntry, 'card' | 'variant' | 'back'>;
 
 /** A World card: a reward that stays in its Beacon room, owned by the player's identity. */
 export const isWorldCard = (o: Pick<OwnedCard, 'origin'>) => o.origin === undefined || o.origin === 'world';
@@ -54,15 +59,22 @@ export function groupCollection(data: GameData, owned: readonly OwnedCard[]): Co
     const droppable = isWorldCard(o) || isKeepsake(o) ? [] : [o];
     if (entry) {
       entry.copies += 1;
+      entry.lastAt = o.acquiredAt;
       if (!entry.sources.includes(o.source)) entry.sources.push(o.source);
       if (isWorldCard(o)) entry.world = true;
       entry.droppable.push(...droppable);
     } else {
-      byKey.set(key, { card, variant: o.variant, back, playing: cardFromId(card, o.variant)!, copies: 1, sources: [o.source], firstAt: o.acquiredAt, world: isWorldCard(o), droppable });
+      byKey.set(key, { card, variant: o.variant, back, playing: cardFromId(card, o.variant)!, copies: 1, sources: [o.source], firstAt: o.acquiredAt, lastAt: o.acquiredAt, world: isWorldCard(o), droppable });
     }
   }
   return [...byKey.values()];
 }
+
+/** Extra copies of an entry that can be dropped in a stack: the player always keeps one. */
+export const spareCopies = (e: Pick<CollectionEntry, 'droppable' | 'copies'>) => Math.min(e.droppable.length, e.copies - 1);
+
+/** Extra copies across the collection. */
+export const countSpares = (entries: readonly CollectionEntry[]) => entries.reduce((n, e) => n + spareCopies(e), 0);
 
 /** What the player owns, as entryKey()s: to mark cards that would be new to them. */
 export function ownedKeys(data: GameData, owned: readonly OwnedCard[]): Set<string> {
@@ -75,10 +87,20 @@ export function cardsForVariant(data: GameData, variantId: string): PlayingCard[
   return SUITS.flatMap((suit) => RANKS.filter((r) => !v.ranks || v.ranks.includes(r)).map((rank) => cardFromId(cardId(rank, suit), variantId)!));
 }
 
-/** How many distinct (card, variant, back) cards exist to collect. */
-export function collectibleCount(data: GameData): number {
-  return data.variants.reduce((n, v) => n + cardsForVariant(data, v.id).length, 0) * BACKS.length;
+const sizes = new WeakMap<GameData, Map<string, number>>();
+
+/** How many cards a variant can be on: 52 (Royal: 12). Cached, since game data never changes. */
+export function variantSize(data: GameData, variantId: string): number {
+  let bySize = sizes.get(data);
+  if (!bySize) sizes.set(data, (bySize = new Map(data.variants.map((v) => [v.id, cardsForVariant(data, v.id).length]))));
+  return bySize.get(variantId) ?? 0;
 }
+
+/** How many cards one back's sets hold, across every variant. */
+export const cardsPerBack = (data: GameData) => data.variants.reduce((n, v) => n + variantSize(data, v.id), 0);
+
+/** How many distinct (card, variant, back) cards exist to collect. */
+export const collectibleCount = (data: GameData) => cardsPerBack(data) * BACKS.length;
 
 const valid = (data: GameData, card: string, variant: string) => {
   const c = cardFromId(card);
@@ -124,7 +146,7 @@ export function activeBacks(data: GameData, deck: DeckVariants, saved: Record<st
 }
 
 /** This copy (card, variant and back) is the one in the deck. */
-export const inDeck = (deck: DeckVariants, backs: Record<string, string>, e: Pick<CollectionEntry, 'card' | 'variant' | 'back'>) =>
+export const inDeck = (deck: DeckVariants, backs: Record<string, string>, e: DeckCopy) =>
   deck[e.card] === e.variant && (backs[e.card] ?? DEFAULT_BACK) === e.back;
 
 export type SlotChange = 'added' | 'removed' | 'replaced' | 'full';
@@ -137,12 +159,31 @@ export function toggleCopy(
   data: GameData,
   deck: DeckVariants,
   backs: Record<string, string>,
-  e: Pick<CollectionEntry, 'card' | 'variant' | 'back'>,
+  e: DeckCopy,
 ): { deck: DeckVariants; backs: Record<string, string>; change: SlotChange } {
   if (deck[e.card] === e.variant && (backs[e.card] ?? DEFAULT_BACK) !== e.back) return { deck, backs: { ...backs, [e.card]: e.back }, change: 'replaced' };
   const r = toggleSlot(data, deck, e.card, e.variant);
   const { [e.card]: _old, ...rest } = backs;
   return { ...r, backs: r.change === 'removed' || r.change === 'full' ? (r.change === 'full' ? backs : rest) : { ...rest, [e.card]: e.back } };
+}
+
+/**
+ * A full deck: put this copy in the place of the card `out`, keeping the
+ * slot's position (the deck reads in the order the player built it).
+ */
+export function swapCopy(
+  deck: DeckVariants,
+  backs: Record<string, string>,
+  out: string,
+  e: DeckCopy,
+): { deck: DeckVariants; backs: Record<string, string> } {
+  const next: DeckVariants = {};
+  for (const [card, variant] of Object.entries(deck)) {
+    if (card === out) next[e.card] = e.variant;
+    else if (card !== e.card) next[card] = variant;
+  }
+  const { [out]: _out, [e.card]: _in, ...rest } = backs;
+  return { deck: next, backs: { ...rest, [e.card]: e.back } };
 }
 
 /**

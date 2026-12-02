@@ -6,8 +6,7 @@ import { DeckGrid } from '@/components/deck-grid';
 import { RunInfoButton, RunInfoSheet } from '@/components/run-info';
 import { HandCard } from '@/components/hand-card';
 import { CardBack } from '@/components/pack';
-import { frameFor } from '@/cosmetics/catalog';
-import { copiesEverOf, loadCopiesEver } from '@/storage/collection';
+import { frameOfCard, loadCopiesEver } from '@/storage/collection';
 import { RunResults, UpgradeOffer } from '@/components/overlays';
 import { PlayingCardView } from '@/components/playing-card';
 import { ObjectiveToast } from '@/components/objective-toast';
@@ -252,7 +251,7 @@ export default function RunScreen() {
                 order={order >= 0 && selected.length > 1 ? order + 1 : undefined}
                 disabled={!canAct}
                 onPress={() => game.toggle(card.id)}
-                frame={card.variant ? frameFor(copiesEverOf(copiesEver, { rank: card.rank, suit: card.suit, variant: card.variant })) : null}
+                frame={frameOfCard(copiesEver, card)}
               />
             </HandCard>
           );

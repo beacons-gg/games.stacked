@@ -4,21 +4,22 @@
  * Works for cards you don't own yet too (what it would do, where to find it).
  */
 import { cardInsights, variantOdds } from '@/collection/insights';
-import { activeBacks, activeDeck, groupCollection, inDeck, toggleCopy } from '@/collection/deck';
+import { groupCollection, inDeck } from '@/collection/deck';
 import { DAILY_PACK, REWARD_PACK, REWARD_RARE_PACK } from '@/collection/packs';
 import { Badge, Screen, SectionLabel, text } from '@/components/layout';
 import { CardViewer } from '@/components/card-viewer';
+import { DeckSwapSheet } from '@/components/deck-swap';
 import { backName, DEALER_BACK, DEFAULT_BACK, frameFor, nextFrame, normalizeBack } from '@/cosmetics/catalog';
 import { Button, Panel } from '@/components/ui';
 import { UpgradeChip } from '@/components/upgrade-card';
-import { cardFromId, cardLabel, DEFAULT_GAME_DATA as data, getVariant, type DeckVariants } from '@/game';
+import { cardFromId, cardLabel, DEFAULT_GAME_DATA as data, getVariant } from '@/game';
+import { useArcadeDeck } from '@/hooks/use-arcade-deck';
 import { ACHIEVEMENTS, DAILY_OBJECTIVES } from '@/progress/data';
-import { copiesEverOf, loadAllCards, loadCopiesEver, type OwnedCard } from '@/storage/collection';
-import { loadDeck, loadDeckBacks, saveDeck, saveDeckBacks } from '@/storage/deck';
+import { copiesEverOf } from '@/storage/collection';
 import { loadBoard } from '@/storage/progress';
 import { colors, formatScore, rarityColors, textGlyphs, titleStyle } from '@/theme';
+import { variantCardName } from '@/utils/names';
 import { openCard } from '@/utils/navigation';
-import { haptic } from '@/utils/haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -33,22 +34,14 @@ export default function CardDetails() {
   const variant = data.variants.find((v) => v.id === params.variant);
   const playing = variant ? cardFromId(params.card, variant.id) : null;
 
-  const [owned, setOwned] = useState<OwnedCard[] | null>(null);
-  const [deck, setDeck] = useState<DeckVariants>({});
-  const [deckBacks, setDeckBacks] = useState<Record<string, string>>({});
   const [today, setToday] = useState<Set<string>>(new Set());
   const [note, setNote] = useState<string | null>(null);
-  const [copiesEver, setCopiesEver] = useState<Record<string, number>>({});
+  const inDeckNote = (c: { card: string; variant: string; back: string }) =>
+    `${variantCardName(c.variant, cardFromId(c.card)!)} with the ${backName(c.back)} back is in your deck for every Arcade run.`;
+  const { owned, deck, backs: deckBacks, copiesEver, toggle: toggleCopy, sheet } = useArcadeDeck({ onSwapped: (c) => setNote(inDeckNote(c)) });
 
   useFocusEffect(
     useCallback(() => {
-      Promise.all([loadDeck(), loadAllCards(), loadDeckBacks()]).then(([saved, cards, backs]) => {
-        const d = activeDeck(data, saved, cards);
-        setOwned(cards);
-        setDeck(d);
-        setDeckBacks(activeBacks(data, d, backs, cards));
-        loadCopiesEver().then(setCopiesEver);
-      });
       loadBoard().then((b) => setToday(new Set(b.daily.map((e) => e.def.id))));
     }, []),
   );
@@ -83,17 +76,8 @@ export default function CardDetails() {
   const full = !isInDeck && !sameCardOtherBack && !occupying && Object.keys(deck).length >= SLOTS;
 
   const toggle = () => {
-    const { deck: next, backs: nextBacks, change } = toggleCopy(data, deck, deckBacks, copy);
-    if (change === 'full') {
-      haptic.fail();
-      return setNote(`Your deck is full (${SLOTS} of ${SLOTS}). Take a card out in your collection first.`);
-    }
-    haptic.select();
-    setDeck(next);
-    setDeckBacks(nextBacks);
-    saveDeck(next);
-    saveDeckBacks(nextBacks);
-    setNote(change === 'removed' ? `${name} is out of your deck.` : `${name} with the ${backName(back)} back is in your deck for every Arcade run.`);
+    const change = toggleCopy(copy);
+    if (change !== 'full') setNote(change === 'removed' ? `${name} is out of your deck.` : inDeckNote(copy));
   };
 
   const odds = [
@@ -146,14 +130,14 @@ export default function CardDetails() {
                   ? `Use this ${backName(back)} back in my deck`
                   : occupying
                     ? `Swap it for ${occupying.name} ${label}`
-                    : 'Put it in my deck'
+                    : full
+                      ? 'Swap it into my deck'
+                      : 'Put it in my deck'
             }
-            sublabel={isInDeck || sameCardOtherBack ? undefined : `${Object.keys(deck).length} of ${SLOTS} deck slots used`}
+            sublabel={isInDeck || sameCardOtherBack ? undefined : full ? 'your deck is full: pick a card to swap out' : `${Object.keys(deck).length} of ${SLOTS} deck slots used`}
             variant={isInDeck ? 'secondary' : 'primary'}
-            disabled={full}
             onPress={toggle}
           />
-          {full ? <Text style={text.small}>Your deck is full. Take a card out in your collection to make room.</Text> : null}
           {entry.droppable.length ? (
             <Button
               label="Drop a copy on the map"
@@ -192,6 +176,8 @@ export default function CardDetails() {
           ))}
         </Panel>
       )}
+
+      <DeckSwapSheet {...sheet} />
 
       {/* The numbers. */}
       <SectionLabel right={`plain → ${variant.name}${insights.examples[0]?.average ? ' (average)' : ''}`}>WHAT IT ADDS</SectionLabel>

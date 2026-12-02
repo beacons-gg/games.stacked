@@ -32,6 +32,12 @@ export interface Cosmetic {
   name: string;
   description: string;
   rarity: Rarity;
+  /**
+   * Where it sits among its kind in pickers and lists, lowest first (backs:
+   * the order a player meets them). Set it on every new cosmetic, so lists
+   * don't depend on where an entry sits in this file.
+   */
+  order: number;
   sources: CosmeticSource[];
   /**
    * Art kept on a Beacon server's media storage (`<hash>@host`), for
@@ -47,6 +53,7 @@ export const COSMETICS: readonly Cosmetic[] = [
     name: 'Silver frame',
     description: 'A silver border on a card you’ve collected 5 copies of.',
     rarity: 'rare',
+    order: 1,
     sources: [{ type: 'milestone', copies: 5 }],
   },
   {
@@ -55,6 +62,7 @@ export const COSMETICS: readonly Cosmetic[] = [
     name: 'Gold frame',
     description: 'A gold border on a card you’ve collected 10 copies of.',
     rarity: 'legendary',
+    order: 2,
     sources: [{ type: 'milestone', copies: 10 }],
   },
   {
@@ -63,6 +71,7 @@ export const COSMETICS: readonly Cosmetic[] = [
     name: 'Classic',
     description: 'Brass diamonds on deep green. Most cards come with it.',
     rarity: 'common',
+    order: 1,
     sources: [{ type: 'default' }],
   },
   {
@@ -71,6 +80,7 @@ export const COSMETICS: readonly Cosmetic[] = [
     name: 'Art Deco',
     description: 'A brass sunburst and stepped arch. About 1 in 6 daily-pack and objective cards, and your first drop in a stack earns an Art Deco copy of that card.',
     rarity: 'epic',
+    order: 2,
     sources: [
       { type: 'pack', pack: 'daily' },
       { type: 'pack', pack: 'reward' },
@@ -83,6 +93,7 @@ export const COSMETICS: readonly Cosmetic[] = [
     name: 'Dealer',
     description: 'A fan of cards and a chip on garnet. Only for sharing: when another player wins a card you dropped, you get a Dealer copy of it.',
     rarity: 'legendary',
+    order: 3,
     sources: [{ type: 'shared' }],
   },
   {
@@ -91,11 +102,16 @@ export const COSMETICS: readonly Cosmetic[] = [
     name: 'San Juan Islands',
     description: 'A brass sea chart of the San Juan Islands. Only on the card a raid’s party wins when it breaks the House.',
     rarity: 'legendary',
+    order: 4,
     sources: [{ type: 'raid' }],
   },
 ];
 
 export const getCosmetic = (id: string) => COSMETICS.find((c) => c.id === id);
+/** One kind of cosmetic, in its `order`. */
+export function cosmeticsOfKind(kind: CosmeticKind): Cosmetic[] {
+  return COSMETICS.filter((c) => c.kind === kind).sort((a, b) => a.order - b.order);
+}
 
 /**
  * Every card copy has a back (doc/card-stacks.md): part of what you collect,
@@ -107,10 +123,9 @@ export const DEFAULT_BACK = 'back-classic';
 export const DEALER_BACK = 'back-dealer';
 /** Only on raid rewards (doc/raids.md). */
 export const RAID_BACK = 'back-sanjuan';
-export const BACKS = COSMETICS.filter((c) => c.kind === 'back');
+export const BACKS = cosmeticsOfKind('back');
 export const normalizeBack = (id: unknown): string => (typeof id === 'string' && BACKS.some((b) => b.id === id) ? id : DEFAULT_BACK);
 export const backName = (id: string | undefined) => getCosmetic(normalizeBack(id))?.name ?? 'Classic';
-export const cosmeticsOfKind = (kind: CosmeticKind) => COSMETICS.filter((c) => c.kind === kind);
 export type FrameTier = 'silver' | 'gold';
 
 /** The frame a card has earned from how many copies of it were ever collected. */

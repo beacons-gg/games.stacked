@@ -47,6 +47,9 @@ export function Button({
   );
 }
 
+/** A Panel's padding plus its border, each side: what's left inside for content. */
+export const PANEL_INSET = 15;
+
 export function Panel({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.panel, style]}>
