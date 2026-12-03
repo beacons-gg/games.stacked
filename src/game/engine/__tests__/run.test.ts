@@ -10,8 +10,10 @@ import {
   discardCards,
   playCost,
   playHand,
+  releaseCards,
   RuleError,
 } from '../run';
+import { cards } from './helpers';
 import { drawUpgradeOffer } from '../upgrades';
 
 const NOW = 1_700_000_000_000;
@@ -218,5 +220,23 @@ describe('where the cards are', () => {
     expect(tossed.map((id) => places[id])).toEqual(['used', 'used']);
     expect(Object.values(places).filter((p) => p === 'deck')).toHaveLength(52 - data.rules.handSize - 2);
     expect(cardPlaces({ ...run, shattered: [tossed[0]] })[tossed[0]]).toBe('shattered');
+  });
+});
+
+describe('a run with no deck (Street Deal)', () => {
+  it('starts with the given hand, never draws, and takes its own number of plays', () => {
+    const run = createRun(data, 's', 0, { challenge: { id: 'x', scoreAttack: true, plays: 2 }, hand: cards('Ah Kd') });
+    expect(run).toMatchObject({ drawPile: [], discardsRemaining: 0, playsRemaining: 2 });
+    expect(run.hand.map((c) => c.id)).toEqual(['Ah', 'Kd']);
+    const after = playHand(data, run, ['Ah'], 1).run;
+    expect(after.hand.map((c) => c.id)).toEqual(['Kd']);
+  });
+
+  it('releases cards as a discard, without drawing or spending one', () => {
+    const run = createRun(data, 's', 0, { hand: cards('Ah Kd 2c') });
+    const after = releaseCards(run, ['Kd']);
+    expect(after.hand.map((c) => c.id)).toEqual(['Ah', '2c']);
+    expect(after).toMatchObject({ discardedThisRound: 1, discardedSinceLastHand: true, discardsRemaining: 0 });
+    expect(() => releaseCards(run, ['Qs'])).toThrow(RuleError);
   });
 });

@@ -19,6 +19,11 @@ export interface CreateRunOptions {
   personalVariants?: DeckVariants;
   /** The backs of the player's own cards (cosmetic: shown, never scored). Other cards are Classic. */
   cardBacks?: Record<string, string>;
+  /**
+   * No deck: the run starts with exactly these cards in hand and never draws or
+   * discards (a Street Deal day, whose cards are picked up on the map). One round.
+   */
+  hand?: PlayingCard[];
 }
 
 /** Which variants a run's deck uses: a challenge's fixed set, unless it allows personal ones. */
@@ -73,7 +78,8 @@ export function createRun(data: GameData, seed: string, now: number, options: Cr
       endedAt: null,
     },
   };
-  return startRound(data, base, 1);
+  const started = startRound(data, base, 1);
+  return options.hand ? { ...started, hand: [...options.hand], drawPile: [], discardsRemaining: 0 } : started;
 }
 
 /** Rounds in this run: the game's rounds, or fewer when the run says so (a stack's pickup run plays two). */
@@ -95,7 +101,7 @@ function startRound(data: GameData, run: RunState, round: number): RunState {
     round,
     roundScore: 0,
     targetScore: data.rules.roundTargets[round - 1],
-    playsRemaining: data.rules.playsPerRound,
+    playsRemaining: run.challenge?.plays ?? data.rules.playsPerRound,
     discardsRemaining: data.rules.discardsPerRound,
     drawPile: deck.slice(data.rules.handSize),
     hand,
@@ -209,17 +215,25 @@ export function playHand(
 
 export function discardCards(data: GameData, run: RunState, cardIds: readonly string[]): RunState {
   if (run.discardsRemaining <= 0) throw new RuleError('No discards remaining');
-  const discarded = pickFromHand(run, cardIds, data.rules.maxCardsPerDiscard);
-  const remaining = run.hand.filter((c) => !discarded.includes(c));
-  const { hand, drawPile } = refill(data, remaining, run.drawPile);
+  const released = releaseCards(run, pickFromHand(run, cardIds, data.rules.maxCardsPerDiscard).map((c) => c.id));
+  const { hand, drawPile } = refill(data, released.hand, run.drawPile);
+  return { ...released, hand, drawPile, discardsRemaining: run.discardsRemaining - 1 };
+}
+
+/**
+ * Cards leave the hand as a discard, without drawing others or spending a
+ * discard: what Recycler and Double Down count. A discard is this plus a
+ * refill; a Street Deal card let go is just this.
+ */
+export function releaseCards(run: RunState, cardIds: readonly string[]): RunState {
+  const gone = run.hand.filter((c) => cardIds.includes(c.id));
+  if (gone.length !== new Set(cardIds).size) throw new RuleError('Those cards are not all in your hand');
   return {
     ...run,
-    hand,
-    drawPile,
-    discardsRemaining: run.discardsRemaining - 1,
-    discardedThisRound: run.discardedThisRound + discarded.length,
+    hand: run.hand.filter((c) => !gone.includes(c)),
+    discardedThisRound: run.discardedThisRound + gone.length,
     discardedSinceLastHand: true,
-    stats: { ...run.stats, cardsDiscarded: run.stats.cardsDiscarded + discarded.length },
+    stats: { ...run.stats, cardsDiscarded: run.stats.cardsDiscarded + gone.length },
   };
 }
 

@@ -1,3 +1,4 @@
+import { BACKS } from '@/cosmetics/catalog';
 import { activeDeck, cardsForVariant, collectibleCount, groupCollection, toggleSlot } from '@/collection/deck';
 import { createRun, DEFAULT_GAME_DATA as data, RuleError } from '@/game';
 import type { OwnedCard } from '@/storage/collection';
@@ -33,8 +34,9 @@ describe('collection', () => {
   it('counts what there is to collect (Royal only on face cards)', () => {
     expect(cardsForVariant(data, 'royal')).toHaveLength(12);
     expect(cardsForVariant(data, 'foil')).toHaveLength(52);
-    // Every card comes with each back (Classic, Art Deco): two cards to collect.
-    expect(collectibleCount(data)).toBe(((data.variants.length - 1) * 52 + 12) * 4);
+    // Every card comes with each back (Classic, Art Deco, Dealer, San Juan, Street): each one a card to collect.
+    expect(BACKS).toHaveLength(5);
+    expect(collectibleCount(data)).toBe(((data.variants.length - 1) * 52 + 12) * BACKS.length);
   });
 });
 

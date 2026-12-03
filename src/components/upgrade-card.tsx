@@ -1,10 +1,12 @@
-import type { UpgradeDefinition } from '@/game';
+import { getUpgrade, type GameData, type UpgradeDefinition } from '@/game';
+import { scoringView, type ScoringAnimation } from '@/hooks/use-scoring';
 import { colors, rarityColors, textGlyphs, radius } from '@/theme';
 import { FloatingPopup, Ring } from './effects';
-import { useEffect } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { pop } from './motion';
+import { stepColor, stepShort } from './score-table';
 
 /** Small chip shown in the active-upgrades row. */
 export function UpgradeChip({
@@ -52,8 +54,85 @@ export function UpgradeChip({
   );
 }
 
-export function EmptyUpgradeSlot({ size }: { size: number }) {
-  return <View style={[styles.chip, styles.empty, { width: size, height: size * 1.25 }]} />;
+/** An empty special-card slot. `star`: one that's found on the map (a ★ block in Street Deal). */
+export function EmptyUpgradeSlot({ size, star }: { size: number; star?: boolean }) {
+  return (
+    <View style={[styles.chip, styles.empty, star && styles.emptyStar, { width: size, height: size * 1.25 }]}>
+      {star ? <Text style={styles.star}>★</Text> : null}
+    </View>
+  );
+}
+
+/**
+ * The special cards in play, in their slots: each one pops and floats what it
+ * did as a hand scores, and a tap shows its rule for a few seconds. Under the
+ * row, the rule, or `idle` when none is shown. Runs and Street Deal share it.
+ */
+export function SpecialCardRow({
+  data,
+  upgrades,
+  scoring,
+  size,
+  idle,
+  star,
+  infoHeight = 36,
+}: {
+  data: GameData;
+  upgrades: string[];
+  scoring: ScoringAnimation | null;
+  size: number;
+  idle?: ReactNode;
+  /** Empty slots marked ★ (found on the map). */
+  star?: boolean;
+  infoHeight?: number;
+}) {
+  const [focus, setFocus] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focus) return;
+    const t = setTimeout(() => setFocus(null), 4000);
+    return () => clearTimeout(t);
+  }, [focus]);
+  const { step, done } = scoringView(scoring);
+  // A special card that just triggered floats what it did above itself.
+  const popup = (id: string) => {
+    if (!scoring || !step || step.source !== id || done) return null;
+    const text = stepShort(step);
+    return text ? { text, color: stepColor(step), key: scoring.step } : null;
+  };
+  const pulse = (id: string) => (scoring ? scoring.result.steps.slice(0, scoring.step + 1).filter((s) => s.source === id).length : 0);
+  const focused = focus ? getUpgrade(data, focus) : null;
+  return (
+    <>
+      <View style={styles.row}>
+        {Array.from({ length: data.rules.maxUpgrades }, (_, i) => {
+          const id = upgrades[i];
+          return id ? (
+            <UpgradeChip
+              key={id}
+              upgrade={getUpgrade(data, id)}
+              size={size}
+              popup={popup(id)}
+              pulse={pulse(id)}
+              active={step?.source === id || focus === id}
+              onPress={() => setFocus(focus === id ? null : id)}
+            />
+          ) : (
+            <EmptyUpgradeSlot key={`empty-${i}`} size={size} star={star} />
+          );
+        })}
+      </View>
+      <View style={[styles.info, { minHeight: infoHeight }]}>
+        {focused ? (
+          <Animated.Text entering={FadeIn} exiting={FadeOut} style={styles.infoText}>
+            <Text style={{ color: rarityColors[focused.rarity].edge, fontWeight: '900' }}>{focused.name}: </Text>
+            {textGlyphs(focused.description)}
+          </Animated.Text>
+        ) : (
+          idle
+        )}
+      </View>
+    </>
+  );
 }
 
 /** Large card used when choosing an upgrade and in the collection. */
@@ -105,6 +184,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
   },
   empty: { borderStyle: 'dashed', borderColor: colors.line, backgroundColor: 'transparent' },
+  emptyStar: { borderColor: colors.gold, opacity: 0.45 },
+  star: { color: colors.gold, fontSize: 16 },
+  row: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
+  info: { justifyContent: 'center', paddingTop: 4 },
+  infoText: { color: colors.textDim, fontSize: 13, textAlign: 'center', lineHeight: 18 },
   chipIcon: { color: colors.text, fontWeight: '900' },
   chipName: { color: colors.text, fontSize: 9, fontWeight: '800', marginTop: 2, maxWidth: '100%' },
   big: {

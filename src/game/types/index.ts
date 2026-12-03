@@ -190,6 +190,8 @@ export interface RunChallenge {
   allowPersonalVariants?: boolean;
   /** Play only the first N rounds (a short run, such as winning a card from a stack). Default: all. */
   rounds?: number;
+  /** Plays per round, when not the game's usual number (a Street Deal day has its own). */
+  plays?: number;
   /**
    * Score attack (a raid run): no round target. Every hand is played, and the
    * run finishes (phase `won`) when the hands run out; the round's score is

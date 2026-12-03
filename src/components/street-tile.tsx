@@ -1,0 +1,76 @@
+import { STREET_BACK } from '@/cosmetics/catalog';
+import { DEFAULT_GAME_DATA as data, sortCards } from '@/game';
+import { peekStreet } from '@/storage/street';
+import { formatScore } from '@/theme';
+import { plural } from '@/utils/names';
+import { dayOver, formatDuration, nextDeal, POCKET_CARDS, streetRewards, type StreetSession } from '@/world';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Badge, Tile } from './layout';
+import { CardBack } from './pack';
+import { CardWithBack } from './card-with-back';
+import { CardSlot, PlayingCardView } from './playing-card';
+
+const MINI = 30;
+
+/**
+ * Home's way into Street Deal, saying where the day stands: a new deal waiting,
+ * the hand so far and the plays left, a card to keep, or done until midnight.
+ * Underneath, the day at a glance: two face-down pocket cards on a new day,
+ * the hand as it fills its seven places, the cards on offer, then the one kept.
+ */
+export function StreetTile() {
+  // Undefined until read; null when a new deal is waiting.
+  const [session, setSession] = useState<StreetSession | null | undefined>(undefined);
+  const [now, setNow] = useState(() => Date.now());
+  useFocusEffect(
+    useCallback(() => {
+      const at = Date.now();
+      setNow(at);
+      peekStreet(at).then(setSession);
+    }, []),
+  );
+
+  const slots = (filled: number) => Array.from({ length: Math.max(0, data.rules.handSize - filled) }, (_, i) => <CardSlot key={`slot-${i}`} width={MINI} label="" />);
+  let detail = ' ';
+  let badge: ReactNode = undefined;
+  let cards: ReactNode = null;
+  if (session === null) {
+    detail = 'Today’s cards are lying on your streets. Walk to pick them up.';
+    badge = <Badge label="NEW DEAL" />;
+    cards = [...Array.from({ length: POCKET_CARDS }, (_, i) => <CardBack key={`pocket-${i}`} width={MINI} design={STREET_BACK} />), ...slots(POCKET_CARDS)];
+  } else if (session) {
+    const run = session.run;
+    if (!dayOver(session, now)) {
+      const left = run.playsRemaining;
+      detail = run.stats.handsPlayed
+        ? `${formatScore(run.totalScore)} so far · ${plural(left, 'play', 'plays')} left today`
+        : `${plural(run.hand.length, 'card', 'cards')} in hand · ${plural(left, 'play', 'plays')} today`;
+      badge = <Badge label={`${plural(left, 'PLAY', 'PLAYS')} LEFT`} tone={run.stats.handsPlayed ? 'mute' : 'gold'} />;
+      const hand = sortCards(run.hand, 'rank');
+      cards = [...hand.map((c) => <PlayingCardView key={c.id} card={c} width={MINI} />), ...slots(hand.length)];
+    } else {
+      const offer = streetRewards(data, run, session.day, session.who);
+      if (session.kept === null) {
+        detail = `Your day ended at ${formatScore(run.totalScore)}. Keep a card from your best hand.`;
+        badge = <Badge label="1 TO KEEP" />;
+      } else {
+        detail = `${formatScore(run.totalScore)} today · a new deal in ${formatDuration(nextDeal(now) - now)}`;
+        badge = <Badge label="DONE" tone="mute" />;
+      }
+      cards = offer
+        .filter((r) => session.kept === null || r.card.id === session.kept)
+        .map((r) => <CardWithBack key={r.card.id} card={r.card} width={MINI} back={STREET_BACK} />);
+    }
+  }
+  return (
+    <Tile kicker="WALK · PICK UP · PLAY" title="Street Deal" detail={detail} badge={badge} onPress={() => router.push('/street')}>
+      <View style={styles.row}>{cards}</View>
+    </Tile>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', gap: 5, flexWrap: 'wrap' },
+});

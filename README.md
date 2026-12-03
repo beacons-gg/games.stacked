@@ -6,9 +6,10 @@ STACKED is a quick poker roguelike. Play poker hands against a rising score targ
 special cards that bend the rules, and build an engine that breaks the score. A run takes two to
 five minutes, and every run plays differently.
 
-Then take it outside. In the World, everyone plays the same deck in community challenges, players
-leave cards in stacks on the map for others to win, real places hold caches of cards, and up to six
-players nearby team up in raids. The cards you collect are yours, and they make your next run
+Then take it outside. In Street Deal, every block of your town holds a card each day: walk to pick
+them up and play the hand you built. In the World, everyone plays the same deck in community
+challenges, players leave cards in stacks on the map for others to win, real places hold caches of
+cards, and up to six players nearby team up in raids. The cards you collect are yours, and they make your next run
 stronger.
 
 <p>
@@ -43,6 +44,10 @@ hand's value, and the cards you've selected scored step by step.
 
 - **The Arcade** is the whole game. It needs no account, no location and no network, and a run
   picks up where you left off.
+- **Street Deal.** Every block on the map holds a card today, the same for everyone. Walk to pick
+  cards up, find special cards on ★ blocks, and play three hands a day. Then keep a card of your best
+  hand, rarer the higher you scored, with a Street back found nowhere else. It's worked out on your
+  phone, so it works on any street, and your location never leaves it.
 - **Community challenges.** Everyone plays the same seeded deck, so scores are comparable.
   Finished runs add to a live shared total, and when it reaches the goal everyone who took part
   claims a card.
@@ -100,6 +105,7 @@ welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security issue priv
 | [doc/beacon.md](doc/beacon.md) | How STACKED uses Beacon: identity, signed cards, each feature's room, and what Beacon can't check |
 | [doc/card-stacks.md](doc/card-stacks.md) | Stacks, copies, card backs and the rewards for sharing |
 | [doc/raids.md](doc/raids.md) | Raids: passes, the House, and how every phone agrees on the result |
+| [doc/street-deal.md](doc/street-deal.md) | Street Deal: the daily deal on every block, pickups, the hand, and the kept card |
 | [doc/own-world.md](doc/own-world.md) | Running the World on a Beacon server of your own |
 | [doc/releasing.md](doc/releasing.md) | Store builds, over-the-air updates and the fingerprint |
 

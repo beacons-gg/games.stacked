@@ -53,6 +53,8 @@ export const colors = {
   dealerBack: '#3A1513',
   /** The San Juan Islands card back's sea. */
   chartSea: '#132A3A',
+  /** The Street card back's asphalt. */
+  asphalt: '#1D1E23',
   dangerEdge: P.garnet,
   /** Behind full-screen overlays, and (lighter) behind the hand-guide sheet. */
   scrim: 'rgba(12,11,13,0.92)',

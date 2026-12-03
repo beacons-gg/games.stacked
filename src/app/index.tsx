@@ -16,6 +16,7 @@ import { SoundToggle } from '@/components/sound-toggle';
 import { Button, Panel } from '@/components/ui';
 import { DiscoverTile } from '@/components/discover-tile';
 import { RaidTile } from '@/components/raid-tile';
+import { StreetTile } from '@/components/street-tile';
 import { WorldCard } from '@/components/world-card';
 import { cardFromId, DEFAULT_GAME_DATA as data, type DeckVariants } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
@@ -246,6 +247,7 @@ export default function Home() {
               onPress={() => router.push('/objectives')}
             />
           </View>
+          <StreetTile />
 
           {/* Your deck. */}
           <SectionLabel right={deck ? `${deck.found} of ${collectibleCount(data)} found` : undefined}>YOUR DECK</SectionLabel>
