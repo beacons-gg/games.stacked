@@ -12,6 +12,8 @@ import { readJson, serialQueue, writeJson, writeJsonStrict } from './kv';
  */
 const KEY = 'street-day';
 const BEST_KEY = 'street-best';
+/** The day the player said they're not driving: the speed check is off for the rest of it. */
+const NOT_DRIVING_KEY = 'street-not-driving';
 const writes = serialQueue();
 
 /** The day to show (see currentSession), starting today's when there's none: the first look of the day. */
@@ -28,6 +30,15 @@ export function loadStreet(now = Date.now()): Promise<StreetSession> {
 /** The day to show without starting one, for Home: null when a new deal is waiting. */
 export async function peekStreet(now = Date.now()): Promise<StreetSession | null> {
   return currentSession(await readJson<StreetSession | null>(KEY, null), now);
+}
+
+/** Whether the player said today that they're not driving (a passenger, on a bike). */
+export async function notDrivingToday(now = Date.now()): Promise<boolean> {
+  return (await readJson<string | null>(NOT_DRIVING_KEY, null)) === streetDay(now);
+}
+
+export function setNotDrivingToday(now = Date.now()): Promise<void> {
+  return writeJson(NOT_DRIVING_KEY, streetDay(now));
 }
 
 export function saveStreet(session: StreetSession): Promise<void> {
