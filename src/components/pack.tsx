@@ -177,7 +177,7 @@ function DecoBack({ width }: { width: number }) {
           />
         ))}
       </Svg>
-      <Text style={[styles.monogram, { fontSize: width * 0.3, position: 'absolute', top: height * 0.12 }]}>S</Text>
+      <Text allowFontScaling={false} style={[styles.monogram, { fontSize: width * 0.3, position: 'absolute', top: height * 0.12 }]}>S</Text>
     </View>
   );
 }
@@ -217,7 +217,7 @@ function DealerBack({ width }: { width: number }) {
         <Circle cx={cx} cy={chipY} r={chipR} fill={palette.brass} />
         <Circle cx={cx} cy={chipY} r={chipR * 0.68} fill="none" stroke={colors.dealerBack} strokeWidth={chipR * 0.18} strokeDasharray={`${chipR * 0.5} ${chipR * 0.35}`} />
       </Svg>
-      <Text style={[styles.monogram, { fontSize: width * 0.2, lineHeight: width * 0.24, top: 5 + pivotY - ch / 2 - width * 0.12 }]}>S</Text>
+      <Text allowFontScaling={false} style={[styles.monogram, { fontSize: width * 0.2, lineHeight: width * 0.24, top: 5 + pivotY - ch / 2 - width * 0.12 }]}>S</Text>
     </View>
   );
 }
@@ -263,7 +263,7 @@ const SanJuanBack = memo(function SanJuanBack({ width }: { width: number }) {
           <Rect x={0} y={0} width={SAN_JUAN_MAP.width} height={SAN_JUAN_MAP.height} stroke={palette.brass} strokeWidth={line} fill="none" />
         </G>
       </Svg>
-      <Text numberOfLines={1} style={[styles.chartLabel, { fontSize: Math.max(5, width * 0.085), bottom: 5 + m * 0.6, letterSpacing: width * 0.02 }]}>
+      <Text allowFontScaling={false} numberOfLines={1} style={[styles.chartLabel, { fontSize: Math.max(5, width * 0.085), bottom: 5 + m * 0.6, letterSpacing: width * 0.02 }]}>
         SAN JUAN
       </Text>
     </View>
@@ -286,7 +286,7 @@ function ClassicBack({ width }: { width: number }) {
           }),
         )}
       </Svg>
-      <Text style={[styles.monogram, { fontSize: width * 0.36 }]}>S</Text>
+      <Text allowFontScaling={false} style={[styles.monogram, { fontSize: width * 0.36 }]}>S</Text>
     </View>
   );
 }

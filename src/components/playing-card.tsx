@@ -22,6 +22,14 @@ interface Props {
   frame?: FrameTier | null;
 }
 
+/** The variant tag's font size: 14% of the card's width, capped so it fits on one line. Null below 6: the tag is then a plain bar. */
+function tagFontSize(width: number, tag: string): number | null {
+  // The face inside the 3px variant border and the tag's padding; a heavy capital is ~0.7em wide with its spacing.
+  const fits = Math.floor((width - 14) / (tag.length * 0.7));
+  const size = Math.min(Math.round(width * 0.14), fits);
+  return size >= 6 ? size : null;
+}
+
 const FRAME_COLORS: Record<FrameTier, { ring: string; glow: string }> = {
   silver: { ring: '#D6DAE0', glow: 'rgba(214,218,224,0.7)' },
   gold: { ring: '#E9C46A', glow: 'rgba(233,196,106,0.9)' },
@@ -69,15 +77,11 @@ export function PlayingCardView({ card, width, selected, order, dimmed, pulse = 
         {variant?.sheen ? (
           <Shimmer width={width} height={height} colors={variant.sheen} radius={Math.max(6, width * 0.12)} />
         ) : null}
-        {variant ? (
-          <View style={[styles.tag, { backgroundColor: variant.edge }]}>
-            <Text style={[styles.tagText, { fontSize: Math.max(7, Math.round(width * 0.14)) }]}>{variant.tag}</Text>
-          </View>
-        ) : null}
-        <Text style={[styles.rank, { color, fontSize: rankSize, lineHeight: rankSize * 1.05 }]}>
+        {variant ? <VariantTag tag={variant.tag} color={variant.edge} width={width} /> : null}
+        <Text allowFontScaling={false} style={[styles.rank, { color, fontSize: rankSize, lineHeight: rankSize * 1.05 }]}>
           {rankLabel(card.rank)}
         </Text>
-        <Text style={[styles.pip, { color, fontSize: pipSize, lineHeight: pipSize * 1.1 }]}>
+        <Text allowFontScaling={false} style={[styles.pip, { color, fontSize: pipSize, lineHeight: pipSize * 1.1 }]}>
           {textGlyphs(suitSymbol(card.suit))}
         </Text>
         {frame ? (
@@ -96,11 +100,26 @@ export function PlayingCardView({ card, width, selected, order, dimmed, pulse = 
         ) : null}
         {order ? (
           <View style={styles.order}>
-            <Text style={styles.orderText}>{order}</Text>
+            <Text allowFontScaling={false} style={styles.orderText}>{order}</Text>
           </View>
         ) : null}
       </Animated.View>
     </Pressable>
+  );
+}
+
+function VariantTag({ tag, color, width }: { tag: string; color: string; width: number }) {
+  const size = tagFontSize(width, tag);
+  return (
+    <View pointerEvents="none" style={styles.tagRow}>
+      <View style={[size ? styles.tag : styles.tagBar, { backgroundColor: color }]}>
+        {size ? (
+          <Text allowFontScaling={false} numberOfLines={1} style={[styles.tagText, { fontSize: size }]}>
+            {tag}
+          </Text>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -140,7 +159,10 @@ const styles = StyleSheet.create({
   },
   orderText: { color: colors.bgDeep, fontSize: 11, fontWeight: '900' },
   frame: { position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, shadowOpacity: 1, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
-  tag: { position: 'absolute', bottom: 2, alignSelf: 'center', borderRadius: 4, paddingHorizontal: 3 },
+  // Spans the card so the tag is measured against its full width, then centres.
+  tagRow: { position: 'absolute', bottom: 2, left: 0, right: 0, alignItems: 'center' },
+  tag: { borderRadius: 4, paddingHorizontal: 3 },
+  tagBar: { width: '45%', height: 3, borderRadius: 2, marginBottom: 1 },
   tagText: { color: colors.bgDeep, fontWeight: '900', letterSpacing: 0.5 },
 });
 

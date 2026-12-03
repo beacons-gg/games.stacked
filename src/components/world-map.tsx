@@ -15,6 +15,9 @@ export function WorldMap({ center, zoom = 13, pins = [], onPinPress, onMoved, st
         mapStyle={WORLD_CONFIG.mapStyle}
         logo={false}
         attribution
+        // Set even though it's the default: only an explicit dragPan makes the Android map keep a drag from
+        // the screen's ScrollView (MLRNMapView.onTouchEvent), so without it vertical drags scroll the page.
+        dragPan
         onRegionDidChange={onMoved ? (e) => e.nativeEvent.userInteraction && onMoved({ lat: e.nativeEvent.center[1], lng: e.nativeEvent.center[0] }) : undefined}
       >
         <Camera initialViewState={{ center: [center.lng, center.lat], zoom }} />
