@@ -9,7 +9,8 @@ import { Burst } from './effects';
 import { Button, Panel } from './ui';
 import { UpgradeCard, UpgradeChip } from './upgrade-card';
 
-function Overlay({ children }: { children: ReactNode }) {
+/** A full-screen overlay over a run or a Street Deal day: its content in a centred, scrolling column. */
+export function Overlay({ children }: { children: ReactNode }) {
   return (
     <Animated.View entering={FadeIn.duration(180)} style={styles.backdrop} accessibilityViewIsModal>
       <ScrollView contentContainerStyle={styles.scroll} style={styles.scrollView}>
@@ -52,7 +53,7 @@ export function UpgradeOffer({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+export function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Panel style={styles.stat}>
       <Text style={styles.statLabel}>{label}</Text>

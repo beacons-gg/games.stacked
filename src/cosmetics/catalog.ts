@@ -19,6 +19,8 @@ export type CosmeticSource =
   | { type: 'shared' }
   /** The reward for a raid that broke the House. */
   | { type: 'raid' }
+  /** The card kept at the end of a Street Deal day. */
+  | { type: 'street' }
   /** Found on the map: in a stack or a cache. */
   | { type: 'map' }
   /** In a pack (a cosmetic pack is a pack definition like the daily pack). */
@@ -105,6 +107,15 @@ export const COSMETICS: readonly Cosmetic[] = [
     order: 4,
     sources: [{ type: 'raid' }],
   },
+  {
+    id: 'back-street',
+    kind: 'back',
+    name: 'Street',
+    description: 'A brass street map with cards lying on its blocks. Only on the card you keep from a Street Deal day.',
+    rarity: 'legendary',
+    order: 5,
+    sources: [{ type: 'street' }],
+  },
 ];
 
 export const getCosmetic = (id: string) => COSMETICS.find((c) => c.id === id);
@@ -123,6 +134,8 @@ export const DEFAULT_BACK = 'back-classic';
 export const DEALER_BACK = 'back-dealer';
 /** Only on raid rewards (doc/raids.md). */
 export const RAID_BACK = 'back-sanjuan';
+/** Only on Street Deal rewards (doc/street-deal.md). */
+export const STREET_BACK = 'back-street';
 export const BACKS = cosmeticsOfKind('back');
 export const normalizeBack = (id: unknown): string => (typeof id === 'string' && BACKS.some((b) => b.id === id) ? id : DEFAULT_BACK);
 export const backName = (id: string | undefined) => getCosmetic(normalizeBack(id))?.name ?? 'Classic';

@@ -73,12 +73,12 @@ The World's settings are baked into the bundle when it is built (`src/world/conf
 
 ```text
 src/
-├── app/            Expo Router screens: home, run, collection, identity, discover, challenge, cache, stack, raid, dev (development builds only)
+├── app/            Expo Router screens: home, run, collection, identity, discover, street, challenge, cache, stack, raid, dev (development builds only)
 ├── game/           The card game, in pure TypeScript: no React, Expo or Beacon imports
 │   ├── types/      Cards, hands, the special-card effect model, RunState
 │   ├── engine/     random, cards, hands, modifiers, scoring, upgrades, run
 │   └── data/       rules, hands, special cards and variants: all the balance lives here
-├── world/          The World as data: challenges, caches, stacks, raids, their policies and summaries (pure)
+├── world/          The World as data: challenges, caches, stacks, raids, their policies and summaries, and Street Deal's daily deal (pure)
 ├── beacon/         All Beacon I/O: the client, identity, profiles, and each feature's room ops
 ├── collection/     Packs, the deck and what each card is worth
 ├── progress/       Daily objectives and achievements
@@ -87,7 +87,7 @@ src/
 ├── storage/        Saves, the profile, settings and cards on the device (AsyncStorage, which works on the web too)
 ├── components/     Cards, special cards, the score table, sheets and overlays
 └── theme/
-scripts/            The balance simulator, operator tools (world/), asset generators
+scripts/            The balance simulators (simulate.ts, street-sim.ts), operator tools (world/), asset generators
 tools/beacon-local/ The local Beacon server
 deploy/web/         The web build in Docker
 ```

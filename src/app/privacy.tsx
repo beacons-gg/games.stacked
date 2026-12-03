@@ -9,7 +9,7 @@ import { InfoSection, LinkRow, P } from '@/components/info-section';
 import { Screen, text } from '@/components/layout';
 import { Link } from 'expo-router';
 
-const PRIVACY_UPDATED = '1 December 2026';
+const PRIVACY_UPDATED = '3 December 2026';
 
 export default function PrivacyScreen() {
   return (
@@ -60,6 +60,7 @@ export default function PrivacyScreen() {
           Location, only when you use the World: to find things nearby, the app sends the map squares within about 25 miles of you,
           not your position. When you drop a card in a new stack or start a raid, it’s placed, publicly, at the centre of your map
           square (about 150 m across). Checking that you’re close enough to a cache, stack or raid happens on your device.
+          Street Deal sends nothing: the day’s cards and which blocks you can reach are worked out on your device.
         </P>
         <P>
           Like any internet service, our servers see your IP address when you connect. We use it to run the service and stop abuse,
@@ -89,7 +90,8 @@ export default function PrivacyScreen() {
 
       <InfoSection title="PERMISSIONS">
         <P>
-          Location: only while you use STACKED, and only when you tap something that needs it. Never in the background.
+          Location: only while you use STACKED, when you tap something that needs it, and while the Street Deal screen is open, to
+          show the blocks you can reach as you walk. Never in the background.
         </P>
         <P>Camera: only to scan the QR code at a card cache. The picture stays on your device and isn’t saved.</P>
         <P>

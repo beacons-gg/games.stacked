@@ -10,20 +10,21 @@ import { frameOfCard, loadCopiesEver } from '@/storage/collection';
 import { RunResults, UpgradeOffer } from '@/components/overlays';
 import { PlayingCardView } from '@/components/playing-card';
 import { ObjectiveToast } from '@/components/objective-toast';
-import { ScoreTable, stepColor, stepShort } from '@/components/score-table';
+import { ScoreTable } from '@/components/score-table';
 import { Button, Panel, Pips } from '@/components/ui';
-import { EmptyUpgradeSlot, UpgradeChip } from '@/components/upgrade-card';
-import { getUpgrade, sortCards, totalRounds } from '@/game';
+import { SpecialCardRow } from '@/components/upgrade-card';
+import { sortCards, totalRounds } from '@/game';
 import { useGame } from '@/hooks/use-game';
+import { scoringView } from '@/hooks/use-scoring';
 import { getChallenge } from '@/world';
-import { colors, formatScore, rarityColors, textGlyphs } from '@/theme';
+import { colors, formatScore } from '@/theme';
 import { CountUp } from '@/components/effects';
 import { SoundToggle } from '@/components/sound-toggle';
 import { goBack } from '@/utils/navigation';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const MAX_COL = 560;
@@ -59,7 +60,6 @@ export default function RunScreen() {
   );
   const { width } = useWindowDimensions();
   const [sortBy, setSortBy] = useState<'rank' | 'suit'>('rank');
-  const [focusUpgrade, setFocusUpgrade] = useState<string | null>(null);
   // The Details sheet: deck left, hand values, the selection's score breakdown.
   const [showDetails, setShowDetails] = useState(false);
   // Milestone frames on the variants the player has collected (cosmetic only).
@@ -83,13 +83,6 @@ export default function RunScreen() {
   }, []);
   const { run, data, scoring, selected } = game;
 
-  // Tapping a special card shows its rule; hide it again after a while.
-  useEffect(() => {
-    if (!focusUpgrade) return;
-    const t = setTimeout(() => setFocusUpgrade(null), 4000);
-    return () => clearTimeout(t);
-  }, [focusUpgrade]);
-
   if (!run) return <View style={styles.safe} />;
 
   const wide = width >= WIDE;
@@ -101,25 +94,15 @@ export default function RunScreen() {
   const slot = Math.min(60, Math.floor((col - 4 * 8) / data.rules.maxUpgrades));
 
   // While a hand is scoring, the played cards are on the table, not in the hand.
-  const playedIds = new Set(scoring?.result.played.map((c) => c.id) ?? []);
-  const hand = sortCards(run.hand.filter((c) => !playedIds.has(c.id)), sortBy);
-  const shownScore = scoring && scoring.step >= scoring.result.steps.length ? scoring.next.roundScore : run.roundScore;
-  const activeStep = scoring ? scoring.result.steps[Math.min(scoring.step, scoring.result.steps.length - 1)] : null;
-  // A special card that just triggered floats what it did above itself.
-  const upgradePopup = (id: string) => {
-    if (!scoring || !activeStep || activeStep.source !== id || scoring.step >= scoring.result.steps.length) return null;
-    const text = stepShort(activeStep);
-    return text ? { text, color: stepColor(activeStep), key: scoring.step } : null;
-  };
+  const shown = scoringView(scoring);
+  const hand = sortCards(run.hand.filter((c) => !shown.played.has(c.id)), sortBy);
+  const shownScore = scoring && shown.done ? scoring.next.roundScore : run.roundScore;
   // Confetti when this hand clears the round, or is big for the target.
   const celebrate = !!scoring && (scoring.next.roundScore >= run.targetScore || scoring.result.score >= run.targetScore * 0.4);
-  const upgradePulse = (id: string) =>
-    scoring ? scoring.result.steps.slice(0, scoring.step + 1).filter((s) => s.source === id).length : 0;
 
   const canAct = run.phase === 'playing' && !game.busy;
   // A raid run: no target, every hand counts.
   const scoreAttack = !!run.challenge?.scoreAttack;
-  const focused = focusUpgrade ? getUpgrade(data, focusUpgrade) : null;
   const playLabel = game.playCost > 1 ? `PLAY HAND (−${game.playCost})` : 'PLAY HAND';
 
   const board = (
@@ -189,32 +172,13 @@ export default function RunScreen() {
 
       {/* Special cards */}
       <View style={styles.upgrades}>
-        {Array.from({ length: data.rules.maxUpgrades }, (_, i) => {
-          const id = run.upgrades[i];
-          return id ? (
-            <UpgradeChip
-              popup={upgradePopup(id)}
-              key={id}
-              upgrade={getUpgrade(data, id)}
-              size={slot}
-              pulse={upgradePulse(id)}
-              active={activeStep?.source === id || focusUpgrade === id}
-              onPress={() => setFocusUpgrade(focusUpgrade === id ? null : id)}
-            />
-          ) : (
-            <EmptyUpgradeSlot key={`empty-${i}`} size={slot} />
-          );
-        })}
-      </View>
-      <View style={styles.upgradeInfo}>
-        {focused ? (
-          <Animated.Text entering={FadeIn} exiting={FadeOut} style={styles.upgradeInfoText}>
-            <Text style={{ color: rarityColors[focused.rarity].edge, fontWeight: '900' }}>{focused.name}: </Text>
-            {textGlyphs(focused.description)}
-          </Animated.Text>
-        ) : run.upgrades.length === 0 ? (
-          <Text style={styles.upgradeHint}>Clear a round to earn a special card</Text>
-        ) : null}
+        <SpecialCardRow
+          data={data}
+          upgrades={run.upgrades}
+          scoring={scoring}
+          size={slot}
+          idle={run.upgrades.length === 0 ? <Text style={styles.upgradeHint}>Clear a round to earn a special card</Text> : null}
+        />
       </View>
 
       {/* Table */}
@@ -370,9 +334,7 @@ const styles = StyleSheet.create({
   pileWrap: { marginLeft: 'auto' },
   pile: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   deck: { color: colors.textMute, fontSize: 11, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  upgrades: { flexDirection: 'row', gap: 8, justifyContent: 'center', marginTop: 12 },
-  upgradeInfo: { minHeight: 36, justifyContent: 'center', paddingTop: 4 },
-  upgradeInfoText: { color: colors.textDim, fontSize: 13, textAlign: 'center', lineHeight: 18 },
+  upgrades: { marginTop: 12 },
   upgradeHint: { color: colors.textMute, fontSize: 12, textAlign: 'center' },
   hand: { flexDirection: 'row', justifyContent: 'center', marginBottom: 12 },
   actions: { flexDirection: 'row', gap: 10 },

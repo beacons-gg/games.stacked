@@ -138,6 +138,7 @@ function BackArt({ width, design }: { width: number; design: string }) {
   if (design === 'back-deco') return <DecoBack width={width} />;
   if (design === 'back-dealer') return <DealerBack width={width} />;
   if (design === 'back-sanjuan') return <SanJuanBack width={width} />;
+  if (design === 'back-street') return <StreetBack width={width} />;
   return <ClassicBack width={width} />;
 }
 
@@ -265,6 +266,78 @@ const SanJuanBack = memo(function SanJuanBack({ width }: { width: number }) {
       </Svg>
       <Text allowFontScaling={false} numberOfLines={1} style={[styles.chartLabel, { fontSize: Math.max(5, width * 0.085), bottom: 5 + m * 0.6, letterSpacing: width * 0.02 }]}>
         SAN JUAN
+      </Text>
+    </View>
+  );
+});
+
+/** Street plan: where each avenue and street runs, as fractions of the map, and the blocks that hold a card. */
+const STREET_AVENUES = [0.16, 0.42, 0.7, 0.9];
+const STREET_STREETS = [0.12, 0.3, 0.47, 0.64, 0.82];
+const STREET_CARDS: [number, number, number][] = [
+  // [avenue gap, street gap, tilt]
+  [0, 1, -12],
+  [1, 0, 8],
+  [2, 2, -6],
+  [1, 3, 14],
+  [0, 3, 4],
+  [2, 4, -10],
+];
+
+/**
+ * Street (only on Street Deal rewards): a brass street plan seen from above, an
+ * avenue cutting across it, cards lying face-down on a few of its blocks, and
+ * a pin where you stood.
+ */
+const StreetBack = memo(function StreetBack({ width }: { width: number }) {
+  const height = Math.round(width * 1.4);
+  const w = width - 10;
+  const h = height - 10;
+  const m = Math.max(3, w * 0.07);
+  const label = h * 0.13;
+  const mw = w - 2 * m;
+  const mh = h - 2 * m - label;
+  const x = (f: number) => m + f * mw;
+  const y = (f: number) => m + f * mh;
+  const road = Math.max(0.8, w * 0.018);
+  const cw = mw * 0.11;
+  const pin = { x: x(STREET_AVENUES[1]), y: y(STREET_STREETS[2]) };
+  return (
+    <View style={[styles.back, { width, height, borderRadius: Math.max(6, width * 0.12), backgroundColor: colors.asphalt }]}>
+      <Svg width={w} height={h}>
+        <Rect x={1} y={1} width={w - 2} height={h - 2} stroke={palette.brass} strokeWidth={1.2} fill="none" rx={4} />
+        <Rect x={m} y={m} width={mw} height={mh} stroke={palette.brass} strokeWidth={0.6} fill="none" opacity={0.6} />
+        {STREET_AVENUES.map((f) => (
+          <Line key={`a${f}`} x1={x(f)} y1={m} x2={x(f)} y2={m + mh} stroke={palette.brass} strokeWidth={road} opacity={0.55} />
+        ))}
+        {STREET_STREETS.map((f) => (
+          <Line key={`s${f}`} x1={m} y1={y(f)} x2={m + mw} y2={y(f)} stroke={palette.brass} strokeWidth={road * 0.7} opacity={0.4} />
+        ))}
+        {/* The avenue that cuts across the grid. */}
+        <Line x1={m} y1={y(0.95)} x2={m + mw} y2={y(0.04)} stroke={palette.brass} strokeWidth={road * 1.6} opacity={0.7} />
+        {STREET_CARDS.map(([a, s, tilt]) => {
+          const cx = (x(STREET_AVENUES[a]) + x(STREET_AVENUES[a + 1] ?? 1)) / 2;
+          const cy = (y(STREET_STREETS[s]) + y(STREET_STREETS[s + 1] ?? 1)) / 2;
+          return (
+            <Rect
+              key={`c${a}-${s}`}
+              x={cx - cw / 2}
+              y={cy - (cw * 1.4) / 2}
+              width={cw}
+              height={cw * 1.4}
+              rx={cw * 0.15}
+              fill={palette.garnet}
+              stroke={palette.paleGold}
+              strokeWidth={0.7}
+              transform={`rotate(${tilt} ${cx} ${cy})`}
+            />
+          );
+        })}
+        <Circle cx={pin.x} cy={pin.y} r={mw * 0.07} fill="none" stroke={palette.paleGold} strokeWidth={0.8} opacity={0.6} />
+        <Circle cx={pin.x} cy={pin.y} r={mw * 0.035} fill={palette.paleGold} />
+      </Svg>
+      <Text allowFontScaling={false} numberOfLines={1} style={[styles.chartLabel, { fontSize: Math.max(5, width * 0.085), bottom: 5 + m * 0.6, letterSpacing: width * 0.02 }]}>
+        STREET
       </Text>
     </View>
   );

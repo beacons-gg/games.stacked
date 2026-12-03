@@ -5,7 +5,7 @@
  * a store pack later) are new definitions here, or later a signed catalogue
  * pushed from a server, with no engine change.
  */
-import { cardFromId, Rng, seedToState, type GameData, type PlayingCard, type Rarity } from '@/game';
+import { cardFromId, Rng, seedToState, type GameData, type PlayingCard, type Rarity, type VariantDefinition } from '@/game';
 import { DEFAULT_BACK } from '@/cosmetics/catalog';
 import { cardsForVariant } from './deck';
 
@@ -86,18 +86,28 @@ export interface PackCard {
 }
 
 /**
+ * A variant from `pool`: a rarity by weight (among those the pool has), then
+ * one of its variants. Packs draw with it, and so does a Street Deal card kept
+ * as a variant. Two draws from `rng`, always in this order: seeded packs rely on it.
+ */
+export function drawVariant(pool: readonly VariantDefinition[], weights: Record<Rarity, number>, rng: Rng): VariantDefinition {
+  const rarities = (Object.keys(weights) as Rarity[]).filter((r) => weights[r] > 0 && pool.some((v) => v.rarity === r));
+  const rarity = rarities[rng.weightedIndex(rarities.map((r) => weights[r]))];
+  const options = pool.filter((v) => v.rarity === rarity);
+  return options[rng.int(0, options.length - 1)];
+}
+
+/**
  * Draw a pack. Same seed, same cards. Never the same card twice in one pack
  * (a mix of ranks and suits), and a variant only lands on a card it can be on.
  */
 export function drawPack(data: GameData, pack: PackDefinition, seed: string): PackCard[] {
   const rng = new Rng(seedToState(`${seed}:${pack.id}:v${pack.version}`));
   const pool = data.variants.filter((v) => !pack.variants || pack.variants.includes(v.id));
-  const rarities = (Object.keys(pack.rarityWeights) as Rarity[]).filter((r) => pack.rarityWeights[r] > 0 && pool.some((v) => v.rarity === r));
   const out: PackCard[] = [];
   for (let i = 0; i < pack.cards; i++) {
-    const rarity = rarities[rng.weightedIndex(rarities.map((r) => pack.rarityWeights[r]))];
-    const options = pool.filter((v) => v.rarity === rarity);
-    const variant = options[rng.int(0, options.length - 1)];
+    const variant = drawVariant(pool, pack.rarityWeights, rng);
+    const rarity = variant.rarity;
     const cards = cardsForVariant(data, variant.id).filter((c) => !out.some((o) => o.card === c.id));
     const pick = cards[rng.int(0, cards.length - 1)];
     out.push({ card: pick.id, variant: variant.id, rarity, playing: cardFromId(pick.id, variant.id)!, back: DEFAULT_BACK });

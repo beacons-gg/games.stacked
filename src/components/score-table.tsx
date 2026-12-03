@@ -1,5 +1,5 @@
 import type { GameData, PlayingCard, ScoreResult, ScoreStep } from '@/game';
-import type { ScoringAnimation } from '@/hooks/use-game';
+import type { ScoringAnimation } from '@/hooks/use-scoring';
 import { colors, formatMult, formatScore, textGlyphs, radius, titleStyle } from '@/theme';
 import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';

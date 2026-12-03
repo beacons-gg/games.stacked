@@ -7,7 +7,6 @@ import {
   playHand,
   previewHand,
   type RunState,
-  type ScoreResult,
 } from '@/game';
 import { TOSS_MS } from '@/utils/timing';
 import { activeBacks, activeDeck } from '@/collection/deck';
@@ -20,7 +19,9 @@ import type { ObjectiveDefinition } from '@/progress/objectives';
 import { challengeRunOptions, getChallenge, stackIdOfRun, pickupRun, raidIdOfRun, raidRun } from '@/world';
 import { nextAttempt, queueRaidScore, recordWinForPass } from '@/storage/raids';
 import { recordStackWin } from '@/storage/stack-wins';
-import { playChip, playSound, preloadSounds } from '@/audio/sfx';
+import { playSound, preloadSounds } from '@/audio/sfx';
+import { useScoringSequence } from './use-scoring';
+import { useObjectiveQueue, useSelection } from './use-selection';
 import { haptic } from '@/utils/haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -34,15 +35,6 @@ function randomSeed(): string {
     .padStart(8, '0');
 }
 
-/** Animation timings (ms). Kept short: runs are meant to be fast. */
-const TIMING = { intro: 380, step: 210, total: 650 };
-
-export interface ScoringAnimation {
-  result: ScoreResult;
-  next: RunState;
-  /** Index into result.steps currently shown; steps.length means "total". */
-  step: number;
-}
 
 export interface RunEnd {
   newBest: boolean;
@@ -109,17 +101,10 @@ function recordEnd(run: RunState, onCompleted: (done: ObjectiveDefinition[]) => 
 export function useGame(mode: 'new' | 'continue', challengeId?: string) {
   const slot: RunSlot = challengeId ? `challenge:${challengeId}` : 'arcade';
   const [run, setRun] = useState<RunState | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
-  const [scoring, setScoring] = useState<ScoringAnimation | null>(null);
+  const { selected, setSelected, toggle: toggleCard, clear: clearSelection } = useSelection(data.rules.maxCardsPerPlay);
   const [runEnd, setRunEnd] = useState<RunEnd | null>(null);
-  const [objectiveDone, setObjectiveDone] = useState<ObjectiveDefinition[]>([]);
-  const announce = useCallback((done: ObjectiveDefinition[]) => {
-    if (done.length) setObjectiveDone((q) => [...q, ...done]);
-  }, []);
-  const dismissObjective = useCallback(() => setObjectiveDone((q) => q.slice(1)), []);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** The last state committed, so a Skip tap racing the timer can't commit (and record) twice. */
-  const committed = useRef<RunState | null>(null);
+  const objectives = useObjectiveQueue();
+  const announce = objectives.announce;
   /** A finished run's record, started when the hand was played. */
   const ending = useRef<Promise<RunEnd> | null>(null);
 
@@ -148,16 +133,7 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
     preloadSounds();
   }, []);
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
-
   const commit = useCallback((next: RunState) => {
-    if (committed.current === next) return;
-    committed.current = next;
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    setScoring(null);
     setSelected([]);
     setRun(next);
     saveRun(next, slot);
@@ -176,45 +152,10 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
       (ending.current ?? recordEnd(next, announce)).then(setRunEnd);
       ending.current = null;
     }
-  }, [slot, announce]);
+  }, [slot, announce, setSelected]);
 
-  // Drive the scoring animation.
-  useEffect(() => {
-    if (!scoring) return;
-    const { step, result, next } = scoring;
-    const last = result.steps.length;
-    const delay = step === 0 ? TIMING.intro : step >= last ? TIMING.total : TIMING.step;
-    timer.current = setTimeout(() => {
-      if (step >= last) commit(next);
-      else {
-        const s = result.steps[step + 1];
-        if (!s) {
-          haptic.big();
-          playSound('total');
-        } else if (s.event === 'shatter') {
-          haptic.fail();
-          playSound('shatter');
-        } else if (s.event === 'lucky') {
-          haptic.play();
-          playSound('lucky');
-        } else if (s.xmult) {
-          haptic.big();
-          playSound('xmult');
-        } else if (s.mult) {
-          haptic.play();
-          playSound('mult');
-        } else {
-          haptic.tick();
-          // Each chip in this hand plays one step higher on the ladder.
-          playChip(result.steps.slice(1, step + 2).filter((x) => x.chips && !x.mult && !x.xmult).length - 1);
-        }
-        setScoring({ ...scoring, step: step + 1 });
-      }
-    }, delay);
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
-  }, [scoring, commit]);
+  // A played hand scores on the table, then the run moves on.
+  const { scoring, start: startScoring, skip: skipAnimation } = useScoringSequence(commit);
 
   // Discarded cards fly off before the hand refills (src/components/hand-card.tsx).
   const [tossing, setTossing] = useState<string[]>([]);
@@ -227,17 +168,9 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
 
   const toggle = useCallback(
     (id: string) => {
-      if (busy || run?.phase !== 'playing') return;
-      const deselecting = selected.includes(id);
-      if (!deselecting && selected.length >= data.rules.maxCardsPerPlay) return;
-      // The limit is enforced again on the latest state: two taps in one frame can't exceed it.
-      setSelected((sel) =>
-        sel.includes(id) ? sel.filter((s) => s !== id) : sel.length < data.rules.maxCardsPerPlay ? [...sel, id] : sel,
-      );
-      haptic.select();
-      playSound(deselecting ? 'deselect' : 'select', 0.7);
+      if (!busy && run?.phase === 'playing') toggleCard(id);
     },
-    [busy, run?.phase, selected],
+    [busy, run?.phase, toggleCard],
   );
 
   const play = useCallback(() => {
@@ -254,8 +187,8 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
     if (isOver(next)) ending.current = recordEnd(next, announce);
     haptic.play();
     playSound('play');
-    setScoring({ result, next, step: 0 });
-  }, [run, busy, selected, slot, announce]);
+    startScoring(result, next);
+  }, [run, busy, selected, setSelected, slot, announce, startScoring]);
 
   const discard = useCallback(() => {
     if (!run || busy || selected.length === 0 || run.discardsRemaining <= 0) return;
@@ -275,11 +208,7 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
       setTossing([]);
       commit(next);
     }, TOSS_MS);
-  }, [run, busy, selected, commit, slot]);
-
-  const skipAnimation = useCallback(() => {
-    if (scoring) commit(scoring.next);
-  }, [scoring, commit]);
+  }, [run, busy, selected, setSelected, commit, slot]);
 
   const pickUpgrade = useCallback(
     (id: string | null) => {
@@ -304,8 +233,8 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
   return {
     data,
     /** Objectives just completed, newest last, for a short toast. */
-    objectiveDone,
-    dismissObjective,
+    objectiveDone: objectives.queue,
+    dismissObjective: objectives.dismiss,
     run,
     selected,
     preview,
@@ -316,7 +245,7 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
     tossing,
     playCost: run ? playCost(data, run) : 1,
     toggle,
-    clearSelection: () => setSelected([]),
+    clearSelection,
     play,
     discard,
     skipAnimation,
