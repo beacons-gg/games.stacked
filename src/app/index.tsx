@@ -247,7 +247,6 @@ export default function Home() {
               onPress={() => router.push('/objectives')}
             />
           </View>
-          <StreetTile />
 
           {/* Your deck. */}
           <SectionLabel right={deck ? `${deck.found} of ${collectibleCount(data)} found` : undefined}>YOUR DECK</SectionLabel>
@@ -275,6 +274,7 @@ export default function Home() {
 
           {/* The World. */}
           <SectionLabel>THE WORLD</SectionLabel>
+          <StreetTile />
           <WorldCard />
           <RaidTile myDid={did ?? null} />
           <DiscoverTile myDid={did ?? null} />

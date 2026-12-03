@@ -30,6 +30,7 @@ import { scoringView } from '@/hooks/use-scoring';
 import { useStreetDeal } from '@/hooks/use-street-deal';
 import { useStreetPosition, type StreetLocationState } from '@/hooks/use-street-position';
 import { loadArea } from '@/location/area';
+import { notDrivingToday, setNotDrivingToday } from '@/storage/street';
 import { colors, formatScore, rarityColors, textGlyphs, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { variantCardName } from '@/utils/names';
@@ -202,18 +203,7 @@ export default function StreetDealScreen() {
           star
           infoHeight={18}
           idle={
-            playing ? (
-              <View style={styles.links}>
-                <Pressable onPress={deal.selectBest} disabled={deal.busy || !best} hitSlop={8} accessibilityRole="button">
-                  <Text style={styles.link}>Select my best hand</Text>
-                </Pressable>
-                {selected.length ? (
-                  <Pressable onPress={deal.clearSelection} hitSlop={8} accessibilityRole="button">
-                    <Text style={styles.link}>Clear</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : run.upgrades.length === 0 && !over ? (
+            !playing && run.upgrades.length === 0 && !over ? (
               <Text style={styles.upgradeHint}>Special cards lie on ★ blocks. Hold up to {data.rules.maxUpgrades}.</Text>
             ) : null
           }
@@ -262,7 +252,6 @@ function StreetField({ deal, playing, compact, flyFrom }: { deal: Deal; playing:
   const { run } = session;
   const { over, now } = deal;
   const pos = useStreetPosition(useIsFocused());
-  const fix = pos.fix;
   const [picked, setPicked] = useState<string | null>(null);
   const [swapFor, setSwapFor] = useState<StreetBlock | null>(null);
   // The map follows the player until they pan it; ◎ brings it back.
@@ -271,13 +260,25 @@ function StreetField({ deal, playing, compact, flyFrom }: { deal: Deal; playing:
   useEffect(() => {
     loadArea().then((a) => setHome(a ? { lat: a.lat, lng: a.lng } : featuredChallenge().home));
   }, []);
-  const center = panned ?? fix ?? home;
 
+  // The player said they're not driving: speed doesn't pause pickups for the rest of the day.
+  const [notDriving, setNotDriving] = useState(false);
+  const [askDriving, setAskDriving] = useState(false);
+  useEffect(() => {
+    notDrivingToday().then(setNotDriving);
+  }, [session.day]);
+  const confirmNotDriving = () => {
+    setNotDrivingToday().catch(() => {});
+    setNotDriving(true);
+    setAskDriving(false);
+  };
+  // What counts as where the player is: a fix from before the screen was last left puts nothing in reach until a new one comes.
+  const fix = useMemo(() => (pos.fix && notDriving ? { ...pos.fix, speed: null } : pos.fix), [pos.fix, notDriving]);
+  const current = fix && !fix.stale ? fix : null;
+  const center = panned ?? fix ?? home;
   // The blocks around where the map looks, worked out again only when that moves to another block.
   const lookCell = center ? streetCell(center) : null;
   const around = useMemo(() => (lookCell ? blocksAround(data, session.day, decode(lookCell)) : []), [session.day, lookCell]);
-  // A fix from before the screen was last left puts nothing in reach until a new one comes.
-  const current = fix && !fix.stale ? fix : null;
   const problem = current ? positionProblem(current) : null;
   // Kept the same while the player stays on the same blocks, so the map isn't redrawn on every fix.
   const reachKey = current && !problem ? reachableCells(current).join(',') : '';
@@ -391,10 +392,18 @@ function StreetField({ deal, playing, compact, flyFrom }: { deal: Deal; playing:
             onSwap={() => focus && setSwapFor(focus)}
             onClear={() => setPicked(null)}
             onWalk={walkTo && focus ? () => walkTo(focus.center) : undefined}
+            onNotDriving={() => setAskDriving(true)}
           />
         </Animated.View>
       )}
 
+      <Sheet visible={askDriving} onClose={() => setAskDriving(false)} closeLabel="Keep it on">
+        <Text style={styles.sheetTitle}>Not driving?</Text>
+        <Text style={text.body}>
+          {`Pickups pause above ${speedLimit} so nobody plays behind the wheel. If you’re walking, on a bike or a passenger, turn the check off for the rest of today.`}
+        </Text>
+        <Button label="I’M NOT DRIVING" onPress={confirmNotDriving} />
+      </Sheet>
       <SwapSheet block={swapFor} hand={sortCards(session.run.hand, 'rank')} upgrades={session.run.upgrades} bestIds={new Set(deal.best?.cards.map((c) => c.id) ?? [])} onSwap={(id) => swapFor && take(swapFor, id)} onClose={() => setSwapFor(null)} />
     </View>
   );
@@ -459,11 +468,14 @@ function LocationCard({ state, onLocate }: { state: StreetLocationState; onLocat
   );
 }
 
+/** The speed that pauses pickups, in the miles the app shows distances in. */
+const speedLimit = `${Math.round(STREET_MAX_SPEED_MPS * 2.23694)} mph`;
+
 /** Why the player's position can't pick anything up. */
 const positionNote = (problem: 'fuzzy' | 'moving', fix: StreetFix | null) =>
   problem === 'fuzzy'
     ? `Your location is fuzzy (±${formatDistance(fix?.accuracy ?? 0)}). Step outside, or wait a moment.`
-    : `Pickups pause above ${Math.round(STREET_MAX_SPEED_MPS * 3.6)} km/h. Street Deal is for walking.`;
+    : `Pickups pause above ${speedLimit}. Street Deal is for walking.`;
 
 /** The line under a block's name in the panel: why it can't be picked up, or what it holds and would make. */
 function blockDetail(focus: StreetMapBlock, pickup: PickupProblem | null, bestType: HandTypeId | null, fix: StreetFix | null): { text: string; gold?: boolean } {
@@ -498,6 +510,7 @@ function BlockPanel({
   onSwap,
   onClear,
   onWalk,
+  onNotDriving,
 }: {
   focus: StreetMapBlock | null;
   pickup: PickupProblem | null;
@@ -517,6 +530,7 @@ function BlockPanel({
   onSwap: () => void;
   onClear: () => void;
   onWalk?: () => void;
+  onNotDriving: () => void;
 }) {
   if (!focus) {
     if (over) {
@@ -527,7 +541,13 @@ function BlockPanel({
       );
     }
     if (!fix) return <Text style={styles.panelNote}>Tap any block to see what it holds.</Text>;
-    if (problem) return <Text style={styles.panelNote}>{positionNote(problem, fix)}</Text>;
+    if (problem)
+      return (
+        <View style={styles.panel}>
+          <Text style={[styles.panelNote, { flex: 1 }]}>{positionNote(problem, fix)}</Text>
+          {problem === 'moving' ? <Button label="NOT DRIVING?" variant="secondary" onPress={onNotDriving} style={styles.panelButton} /> : null}
+        </View>
+      );
     // Point the way to the nearest card that would make a better hand.
     const goal = blocks.filter((b) => b.hint && !b.taken).sort((a, b) => metersToBlock(fix, a.bounds) - metersToBlock(fix, b.bounds))[0];
     return (
@@ -561,6 +581,8 @@ function BlockPanel({
       <Button label="PICK UP" onPress={onTake} style={styles.panelButton} />
     ) : pickup === 'full' ? (
       <Button label="SWAP" onPress={onSwap} style={styles.panelButton} />
+    ) : pickup === 'moving' ? (
+      <Button label="NOT DRIVING?" variant="secondary" onPress={onNotDriving} style={styles.panelButton} />
     ) : pickup === 'out_of_reach' && onWalk ? (
       <Button label="DEV: GO" variant="ghost" onPress={onWalk} style={styles.panelButton} />
     ) : null;
@@ -737,8 +759,6 @@ const styles = StyleSheet.create({
   hand: { flexDirection: 'row' },
   bestMark: { height: 3, borderRadius: 2, backgroundColor: colors.gold, marginTop: 4, marginHorizontal: 6 },
   upgradeHint: { color: colors.textMute, fontSize: 12, textAlign: 'center' },
-  links: { flexDirection: 'row', justifyContent: 'center', columnGap: 20 },
-  link: { color: colors.textDim, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
   actions: { flexDirection: 'row', gap: 8 },
   sheetTitle: { color: colors.text, fontSize: 22, ...titleStyle() },
   swapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },

@@ -56,10 +56,12 @@ each play (about 25 minutes a day) reaches Uncommon or better on about half its 
   shared with runs). Then it's back to the street.
 
 Picked-up cards fly from the panel into the hand. A fuzzy fix (worse than ±75 m) or driving speed
-(over 25 km/h) pauses pickups, and the panel says why. Short phones get a compact layout so the
+(over 25 km/h, about 16 mph) pauses pickups, and the panel says why. At driving speed it also
+offers **NOT DRIVING?**: a player on a bike or a passenger can turn the speed check off for the
+rest of the day. Short phones get a compact layout so the
 screen never scrolls.
 
-Home's **Street Deal** tile shows where the day stands: a new deal, the hand filling its seven
+Home's **Street Deal** tile, first in The World, shows where the day stands: a new deal, the hand filling its seven
 places, a card to keep, or done until midnight.
 
 ## Where it lives
