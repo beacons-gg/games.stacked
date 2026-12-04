@@ -59,6 +59,8 @@ export const colors = {
   /** Behind full-screen overlays, and (lighter) behind the hand-guide sheet. */
   scrim: 'rgba(12,11,13,0.92)',
   scrimLight: 'rgba(12,11,13,0.8)',
+  /** The background, fully see-through: where a gradient from it fades out. */
+  bgClear: 'rgba(21,19,22,0)',
 } as const;
 
 /** Four-colour deck, dark enough to read on the cream card face. */

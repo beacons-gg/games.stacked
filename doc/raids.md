@@ -24,7 +24,7 @@ play quick runs together to break the House before time runs out.
    Islands back (a brass sea chart of the islands), found nowhere else. A failed
    raid gives nothing.
 
-House rules are special cards every raider starts with: any except Momentum and Mirror, which do
+House rules are bonus cards every raider starts with: any except Momentum and Mirror, which do
 nothing in a single round. The casual bot's median raid run is 500–840 depending on the House rule
 (`RAID_RUN_SCORE` is 650), so some raids are easier than others.
 

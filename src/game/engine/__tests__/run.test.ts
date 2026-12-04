@@ -204,6 +204,23 @@ describe('upgrade offers', () => {
     expect(counts.uncommon).toBeGreaterThan(counts.rare);
     expect(counts.rare).toBeGreaterThan(counts.legendary);
   });
+
+  it('a boost raises the lowest rarity offered, filling from below only when too few are left', () => {
+    const rarity = (id: string) => data.upgrades.find((u) => u.id === id)!.rarity;
+    for (let s = 0; s < 200; s++) {
+      expect(drawUpgradeOffer(data, [], s, 1).offer.map(rarity)).not.toContain('common');
+      expect(drawUpgradeOffer(data, [], s, 2).offer.every((id) => ['rare', 'legendary'].includes(rarity(id)))).toBe(true);
+    }
+    // Every rare owned: both legendaries, and one from below to fill the offer, never one twice.
+    const owned = data.upgrades.filter((u) => u.rarity === 'rare').map((u) => u.id);
+    for (let s = 0; s < 500; s++) {
+      const { offer } = drawUpgradeOffer(data, owned, s, 2);
+      expect(offer.map(rarity).filter((r) => r === 'legendary')).toHaveLength(2);
+      expect(new Set(offer).size).toBe(3);
+    }
+    // Unboosted, the draw is unchanged by the boost code.
+    expect(drawUpgradeOffer(data, [], 7, 0)).toEqual(drawUpgradeOffer(data, [], 7));
+  });
 });
 
 describe('where the cards are', () => {

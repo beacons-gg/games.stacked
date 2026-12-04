@@ -26,8 +26,17 @@ export interface StreetMapProps {
   onBlockPress: (cell: string) => void;
   /** The map settled after the player panned or zoomed it: its centre. */
   onMoved?: (center: Point) => void;
+  /**
+   * How much of the map is covered at the top and bottom (the header, the
+   * floating panel): `center` sits in the middle of the rest, and the
+   * attribution stays above the bottom.
+   */
+  padding?: { top: number; bottom: number };
   style?: ViewStyle;
 }
+
+/** The map uncovered. */
+export const NO_PADDING = { top: 0, bottom: 0 };
 
 /** Street level: a block is a few dozen points across, room for its card, and a dozen or so blocks show at once. */
 export const STREET_ZOOM = 15.5;
@@ -66,7 +75,7 @@ export function blockLook(block: StreetMapBlock, selected: boolean) {
     if (block.find.kind === 'special') {
       const u = getUpgrade(data, block.find.upgrade);
       const r = rarityColors[u.rarity];
-      return { top: u.icon, bottom: '★', ink: colors.text, bottomInk: colors.goldEdge, face: r.bg, edge: r.edge, edgeWidth: 1.5, label: `${u.name}, a ${r.label.toLowerCase()} special card` };
+      return { top: u.icon, bottom: '★', ink: colors.text, bottomInk: colors.goldEdge, face: r.bg, edge: r.edge, edgeWidth: 1.5, label: `${u.name}, a ${r.label.toLowerCase()} bonus card` };
     }
     const c = block.find.card;
     const v = c.variant ? variantStyles[c.variant] : undefined;

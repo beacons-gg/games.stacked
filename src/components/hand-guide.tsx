@@ -30,7 +30,7 @@ export function HandGuide({
       <Text style={styles.note}>Cards add their value in chips: 2–10 face value, J Q K 10, A 11.</Text>
       {upgrades.length ? (
         <>
-          <Text style={[styles.heading, { marginTop: 10 }]}>YOUR SPECIAL CARDS</Text>
+          <Text style={[styles.heading, { marginTop: 10 }]}>YOUR BONUS CARDS</Text>
           {upgrades.map((id, i) => {
             const u = getUpgrade(data, id);
             return (

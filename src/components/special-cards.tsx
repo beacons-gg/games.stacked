@@ -35,7 +35,7 @@ export function SpecialCards({ seen, picked }: { seen: Set<string>; picked: Set<
                 seen.has(u.id) ? (
                   <UpgradeChip key={u.id} upgrade={u} size={SIZE} active={open === u.id} onPress={() => setOpen(open === u.id ? null : u.id)} />
                 ) : (
-                  <View key={u.id} style={[styles.hidden, { borderColor: r.edge }]} accessible accessibilityLabel={`Undiscovered ${r.label} special card`}>
+                  <View key={u.id} style={[styles.hidden, { borderColor: r.edge }]} accessible accessibilityLabel={`Undiscovered ${r.label} bonus card`}>
                     <Text style={styles.q}>?</Text>
                   </View>
                 ),

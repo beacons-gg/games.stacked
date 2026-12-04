@@ -17,7 +17,8 @@ export function Button({
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   disabled?: boolean;
   style?: ViewStyle;
-  size?: 'md' | 'lg';
+  /** sm: a button inside a compact panel (Street Deal's block panel). */
+  size?: 'sm' | 'md' | 'lg';
 }) {
   const palette = {
     primary: { bg: colors.gold, fg: colors.bgDeep, border: colors.goldEdge },
@@ -34,12 +35,13 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         size === 'lg' && styles.lg,
+        size === 'sm' && styles.sm,
         { backgroundColor: palette.bg, borderColor: palette.border, opacity: disabled ? 0.4 : 1 },
         pressed && !disabled && { transform: [{ translateY: 2 }], opacity: 0.9 },
         style,
       ]}
     >
-      <Text style={[styles.label, size === 'lg' && styles.lgLabel, { color: palette.fg }]} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={[styles.label, size === 'lg' && styles.lgLabel, size === 'sm' && styles.smLabel, { color: palette.fg }]} numberOfLines={1} adjustsFontSizeToFit>
         {label}
       </Text>
       {sublabel ? <Text style={[styles.sub, { color: palette.fg }]}>{sublabel}</Text> : null}
@@ -90,6 +92,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   lg: { minHeight: 68 },
+  sm: { minHeight: 38, paddingHorizontal: 12 },
+  smLabel: { fontSize: 14 },
   label: { fontSize: 17, fontWeight: '900', letterSpacing: 1 },
   lgLabel: { fontSize: 24, letterSpacing: 3 },
   sub: { fontSize: 11, fontWeight: '700', opacity: 0.75, marginTop: 1 },

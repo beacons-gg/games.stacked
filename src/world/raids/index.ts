@@ -33,6 +33,9 @@ export const WINS_PER_PASS = 3;
 /**
  * Special cards that can be a raid's House rule: every raider starts with it.
  * Momentum and Mirror are left out: they do nothing in a single round.
+ * Frozen: a raid's rule is an index into this list, so changing it would give
+ * raiders on different app versions different rules (newer bonus cards such
+ * as the suit ones aren't here for that reason).
  */
 export const HOUSE_RULES = [
   'lucky_seven',

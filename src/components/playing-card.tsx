@@ -1,9 +1,9 @@
 import type { FrameTier } from '@/cosmetics/catalog';
 import { rankLabel, suitSymbol, type PlayingCard } from '@/game';
 import { colors, suitColors, textGlyphs, variantStyles } from '@/theme';
-import { Shimmer } from './effects';
+import { Shimmer, StillSheen } from './effects';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { pop, settle } from './motion';
 
@@ -52,10 +52,7 @@ export function PlayingCardView({ card, width, selected, order, dimmed, pulse = 
     transform: [{ translateY: lift.value }, { scale: scale.value }],
   }));
 
-  const color = suitColors[card.suit];
   const variant = card.variant ? variantStyles[card.variant] : undefined;
-  const rankSize = Math.round(width * 0.42);
-  const pipSize = Math.round(width * 0.5);
   return (
     <Pressable
       onPress={onPress}
@@ -64,47 +61,82 @@ export function PlayingCardView({ card, width, selected, order, dimmed, pulse = 
       accessibilityLabel={`${variant ? `${variant.tag.toLowerCase()} ` : ''}${rankLabel(card.rank)} of ${card.suit}${selected ? ', selected' : ''}`}
       hitSlop={4}
     >
-      <Animated.View
-        style={[
-          styles.card,
-          { width, height, borderRadius: Math.max(6, width * 0.12), opacity: dimmed ? 0.38 : 1 },
-          variant && { paddingBottom: Math.max(8, Math.round(width * 0.2)) },
-          variant && { borderColor: variant.edge, borderWidth: 3, shadowColor: variant.glow, shadowOpacity: 0.9, shadowRadius: 8 },
-          selected && styles.selected,
-          style,
-        ]}
-      >
-        {variant?.sheen ? (
-          <Shimmer width={width} height={height} colors={variant.sheen} radius={Math.max(6, width * 0.12)} />
-        ) : null}
-        {variant ? <VariantTag tag={variant.tag} color={variant.edge} width={width} /> : null}
-        <Text allowFontScaling={false} style={[styles.rank, { color, fontSize: rankSize, lineHeight: rankSize * 1.05 }]}>
-          {rankLabel(card.rank)}
-        </Text>
-        <Text allowFontScaling={false} style={[styles.pip, { color, fontSize: pipSize, lineHeight: pipSize * 1.1 }]}>
-          {textGlyphs(suitSymbol(card.suit))}
-        </Text>
-        {frame ? (
-          <View
-            pointerEvents="none"
-            style={[
-              styles.frame,
-              {
-                borderRadius: Math.max(8, width * 0.14),
-                borderColor: FRAME_COLORS[frame].ring,
-                shadowColor: FRAME_COLORS[frame].glow,
-                borderWidth: frame === 'gold' ? 3 : 2,
-              },
-            ]}
-          />
-        ) : null}
-        {order ? (
-          <View style={styles.order}>
-            <Text allowFontScaling={false} style={styles.orderText}>{order}</Text>
-          </View>
-        ) : null}
+      <Animated.View style={[faceStyle(card, width, dimmed), selected && styles.selected, style]}>
+        <Face card={card} width={width} frame={frame} order={order} />
       </Animated.View>
     </Pressable>
+  );
+}
+
+/**
+ * A card that never moves or takes a tap: no animation hooks, and its
+ * variant's sheen held still. For grids that draw hundreds of cards (the
+ * collection), where a moving card each would make the screen slow to open.
+ */
+export function StillCard({ card, width, dimmed, frame }: Pick<Props, 'card' | 'width' | 'dimmed' | 'frame'>) {
+  return (
+    <View style={[faceStyle(card, width, dimmed), styles.flat]} pointerEvents="none">
+      <Face card={card} width={width} frame={frame} still />
+    </View>
+  );
+}
+
+function faceStyle(card: PlayingCard, width: number, dimmed?: boolean): StyleProp<ViewStyle> {
+  const variant = card.variant ? variantStyles[card.variant] : undefined;
+  return [
+    styles.card,
+    { width, height: Math.round(width * 1.4), borderRadius: Math.max(6, width * 0.12), opacity: dimmed ? 0.38 : 1 },
+    variant && { paddingBottom: Math.max(8, Math.round(width * 0.2)) },
+    variant && { borderColor: variant.edge, borderWidth: 3, shadowColor: variant.glow, shadowOpacity: 0.9, shadowRadius: 8 },
+  ];
+}
+
+/** What's on a card's face: the sheen and tag of its variant, rank and suit, a frame, and its place in the selection. */
+function Face({ card, width, frame, order, still }: { card: PlayingCard; width: number; frame?: FrameTier | null; order?: number; still?: boolean }) {
+  const height = Math.round(width * 1.4);
+  const color = suitColors[card.suit];
+  const variant = card.variant ? variantStyles[card.variant] : undefined;
+  const rankSize = Math.round(width * 0.42);
+  const pipSize = Math.round(width * 0.5);
+  const radius = Math.max(6, width * 0.12);
+  return (
+    <>
+      {variant?.sheen ? (
+        still ? (
+          <StillSheen width={width} height={height} colors={variant.sheen} radius={radius} />
+        ) : (
+          <Shimmer width={width} height={height} colors={variant.sheen} radius={radius} />
+        )
+      ) : null}
+      {variant ? <VariantTag tag={variant.tag} color={variant.edge} width={width} /> : null}
+      <Text allowFontScaling={false} style={[styles.rank, { color, fontSize: rankSize, lineHeight: rankSize * 1.05 }]}>
+        {rankLabel(card.rank)}
+      </Text>
+      <Text allowFontScaling={false} style={[styles.pip, { color, fontSize: pipSize, lineHeight: pipSize * 1.1 }]}>
+        {textGlyphs(suitSymbol(card.suit))}
+      </Text>
+      {frame ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.frame,
+            {
+              borderRadius: Math.max(8, width * 0.14),
+              borderColor: FRAME_COLORS[frame].ring,
+              shadowColor: FRAME_COLORS[frame].glow,
+              borderWidth: frame === 'gold' ? 3 : 2,
+            },
+          ]}
+        />
+      ) : null}
+      {order ? (
+        <View style={styles.order}>
+          <Text allowFontScaling={false} style={styles.orderText}>
+            {order}
+          </Text>
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -137,6 +169,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 4,
   },
+  // A still card in a grid of hundreds: no shadow, which costs an offscreen pass per card on iOS. The back behind it gives the depth.
+  flat: { shadowOpacity: 0, elevation: 0 },
   selected: {
     borderColor: colors.gold,
     shadowColor: colors.gold,

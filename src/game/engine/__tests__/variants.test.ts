@@ -124,15 +124,28 @@ describe('card variants', () => {
     expect(hit.chips).toBe(miss.chips + data.rules.cardChips[14]);
   });
 
-  it('Glass doubles Mult and may shatter for the rest of the run (never from the collection)', () => {
-    const chance = effectOf('glass', 'shatter_chance').chance;
+  it('Glass adds Mult and may shatter for the rest of the run (never from the collection), making the next offer rarer', () => {
+    const { chance, offerBoost } = effectOf('glass', 'shatter_chance');
     const plain = scoreHand(data, [c('9s'), c('9h')], ctx());
     const breaks = scoreHand(data, [c('9s'), withVariant('9h', 'glass')], ctxRolling((r) => r < chance));
     const holds = scoreHand(data, [c('9s'), withVariant('9h', 'glass')], ctxRolling((r) => r >= chance));
-    expect(holds.mult).toBeCloseTo(plain.mult * effectOf('glass', 'card_xmult').factor);
+    expect(holds.mult).toBe(plain.mult + amount('glass', 'card_mult'));
     expect(breaks.shattered).toEqual(['9h']);
+    expect(breaks.offerBoost).toBe(offerBoost);
     expect(breaks.steps.some((s) => s.event === 'shatter')).toBe(true);
     expect(holds.shattered).toEqual([]);
+    expect(holds.offerBoost).toBe(0);
+  });
+
+  it('Glass never shatters when no offer can come (a raid, a Street Deal day, the last round)', () => {
+    const chance = effectOf('glass', 'shatter_chance').chance;
+    const cx = ctxRolling((r) => r < chance);
+    const raid = { ...cx, noOffersLeft: true };
+    const r = scoreHand(data, [c('9s'), withVariant('9h', 'glass')], raid);
+    expect(r.shattered).toEqual([]);
+    expect(r.offerBoost).toBe(0);
+    // It still rolls, so later chances in the hand land as they did before.
+    expect(r.rngState).toBe(scoreHand(data, [c('9s'), withVariant('9h', 'glass')], cx).rngState);
   });
 
   it('a breakdown counts only what is certain and lists the chances, however the luck would fall', () => {
@@ -163,22 +176,32 @@ describe('card variants', () => {
     const shatter: typeof data = {
       ...data,
       rules: { ...data.rules, roundTargets: [1, 1, 1, 1, 1] },
-      variants: data.variants.map((v) => (v.id === 'glass' ? { ...v, effects: [{ type: 'shatter_chance' as const, chance: 1 }] } : v)),
+      variants: data.variants.map((v) => (v.id === 'glass' ? { ...v, effects: [{ type: 'shatter_chance' as const, chance: 1, offerBoost: 1 }] } : v)),
     };
     const seed = Array.from({ length: 200 }, (_, i) => `glass-${i}`).find((sd) =>
       createRun(shatter, sd, NOW, { personalVariants: { As: 'glass' } }).hand.some((x) => x.id === 'As'),
     )!;
-    const play = () => {
-      const run = createRun(shatter, seed, NOW, { personalVariants: { As: 'glass' } });
-      return chooseUpgrade(shatter, playHand(shatter, run, ['As'], NOW).run, null);
-    };
+    const cleared = () => playHand(shatter, createRun(shatter, seed, NOW, { personalVariants: { As: 'glass' } }), ['As'], NOW).run;
+    const play = () => chooseUpgrade(shatter, cleared(), null);
+    // The offer after the shatter has no commons; the next round starts unboosted.
+    const offered = cleared();
+    expect(offered.offerBoost).toBe(1);
+    expect(offered.offer!.every((id) => data.upgrades.find((u) => u.id === id)!.rarity !== 'common')).toBe(true);
     const round2 = play();
+    expect(round2.offerBoost).toBe(0);
     expect(round2).toEqual(play());
     expect(round2.round).toBe(2);
     expect(round2.shattered).toEqual(['As']);
     expect([...round2.hand, ...round2.drawPile].some((x) => x.id === 'As')).toBe(false);
     expect(round2.hand.length + round2.drawPile.length).toBe(51);
     expect(round2.deckVariants).toEqual({ As: 'glass' }); // the collection's card is untouched
+
+    // A one-round run: no offer comes after its only round, so its Glass stays whole.
+    const short = (sd: string) => createRun(shatter, sd, NOW, { personalVariants: { As: 'glass' }, challenge: { id: 'short', rounds: 1 } });
+    const last = Array.from({ length: 200 }, (_, i) => `glass-${i}`).find((sd) => short(sd).hand.some((x) => x.id === 'As'))!;
+    const won = playHand(shatter, short(last), ['As'], NOW);
+    expect(won.result.shattered).toEqual([]);
+    expect(won.run.phase).toBe('won');
   });
 
   it('older saves without a shattered list still deal the full deck', () => {

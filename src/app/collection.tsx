@@ -8,7 +8,7 @@
  * the catalog grows to. Tap any card for its details; in edit mode a tap puts
  * it in the deck or takes it out. Challenges always bring their own deck.
  */
-import { backSummaries, flatView, startedSets, variantCells, type CollectionView, type SetProgress } from '@/collection/browse';
+import { backSummaries, flatView, startedSets, variantCells, type CollectionView, type GridCell, type SetProgress } from '@/collection/browse';
 import { collectibleCount, countSpares, groupCollection, inDeck, variantSize, type CollectionEntry } from '@/collection/deck';
 import { BackFilter } from '@/components/back-picker';
 import { ChipRow, Tabs, type ChipOption } from '@/components/chips';
@@ -23,6 +23,7 @@ import { Button, Panel, PANEL_INSET } from '@/components/ui';
 import { backName, DEFAULT_BACK } from '@/cosmetics/catalog';
 import { cardFromId, DEFAULT_GAME_DATA as data, getVariant, RARITY_ORDER, type VariantDefinition } from '@/game';
 import { useArcadeDeck } from '@/hooks/use-arcade-deck';
+import { useProgressive } from '@/hooks/use-progressive';
 import { loadProfile, type Profile } from '@/storage/saves';
 import { colors, formatScore, rarityColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
@@ -123,21 +124,19 @@ export default function Collection() {
   ];
   // A view that isn't offered (the last spare dropped, or Sets and All while editing) shows Owned.
   const shown = viewOptions.some((o) => o.id === view) ? view : 'owned';
-  const flat = shown === 'newest' || shown === 'spares' ? flatView(entries, shown, back) : null;
+  const flat = useMemo(() => (shown === 'newest' || shown === 'spares' ? flatView(entries, shown, back) : null), [entries, shown, back]);
   const chosen = back ? backList.find((b) => b.back.id === back) : null;
   const totals = chosen ?? { have: entries.length, total: collectibleCount(data) };
 
   /** A variant's cards (one back, or every back), with outlines for the gaps in All: in a variant's panel and an open set. */
-  const cardGrid = (variant: string, setBack: string | null, all: boolean) => {
-    const cells = variantCells(data, entries, variant, setBack, all);
-    return cells.length ? (
+  const cardGrid: CardGrid = (cells, setBack) =>
+    cells.length ? (
       <View style={styles.grid}>
         {cells.map((c) =>
-          c.kind === 'owned' ? ownedTile(c.entry) : <MissingTile key={c.card.id} card={c.card} width={tile} onPress={() => openCard(c.card.id, variant, setBack ?? undefined)} />,
+          c.kind === 'owned' ? ownedTile(c.entry) : <MissingTile key={c.card.id} card={c.card} width={tile} back={setBack ?? undefined} />,
         )}
       </View>
     ) : null;
-  };
 
   return (
     <Screen
@@ -162,7 +161,7 @@ export default function Collection() {
       <Tabs
         options={[
           { id: 'cards', label: 'CARD VARIANTS', detail: `${formatScore(entries.length)} found` },
-          { id: 'special', label: 'SPECIAL CARDS', detail: specialCount(seen) },
+          { id: 'special', label: 'BONUS CARDS', detail: specialCount(seen) },
         ]}
         value={tab}
         onChange={(t) => {
@@ -190,11 +189,11 @@ export default function Collection() {
           </View>
 
           {shown === 'sets' ? (
-            <SetList sets={back ? sets.filter((s) => s.back === back) : sets} cardGrid={cardGrid} />
+            <SetList sets={back ? sets.filter((s) => s.back === back) : sets} entries={entries} cardGrid={cardGrid} />
           ) : flat ? (
             <Panel style={styles.gap}>
               {shown === 'spares' ? <Button label="Drop a spare on the map" sublabel="a player near you can win it" variant="secondary" onPress={() => router.push('/drop')} /> : null}
-              {flat.length ? <View style={styles.grid}>{flat.map(ownedTile)}</View> : <Text style={text.small}>Nothing here with this back yet.</Text>}
+              {flat.length ? <FlatGrid entries={flat} viewKey={`${shown}:${back}`} tile={ownedTile} /> : <Text style={text.small}>Nothing here with this back yet.</Text>}
             </Panel>
           ) : (
             <VariantSets
@@ -236,24 +235,48 @@ function VariantSets({
   open: string | null;
   onOpen: (v: string | null) => void;
   onBack: (back: string) => void;
-  cardGrid: (variant: string, back: string | null, all: boolean) => ReactNode;
+  cardGrid: CardGrid;
 }) {
-  const shown = variantsByRarity.filter((v) => all || entries.some((e) => e.variant === v.id && (!back || e.back === back)));
-  if (!shown.length) return <Text style={text.small}>{back ? `No ${backName(back)} cards yet.` : 'No cards yet.'}</Text>;
+  // Each panel's cells, and how many cells come before it on the screen.
+  const { panels, total } = useMemo(() => {
+    const list: { v: VariantDefinition; owned: boolean; expanded: boolean; cells: GridCell[]; start: number }[] = [];
+    let start = 0;
+    for (const v of variantsByRarity) {
+      const owned = entries.some((e) => e.variant === v.id);
+      if (!all && !entries.some((e) => e.variant === v.id && (!back || e.back === back))) continue;
+      const expanded = !all || open === v.id;
+      const cells = expanded ? variantCells(data, entries, v.id, back, all) : [];
+      list.push({ v, owned, expanded, cells, start });
+      start += cells.length;
+    }
+    return { panels: list, total: start };
+  }, [entries, back, all, open]);
+  // Every panel's cards in one budget: the top panels draw first, the rest over the next frames.
+  const budget = useProgressive(`${back}:${all}:${open}`, total);
+  if (!panels.length) return <Text style={text.small}>{back ? `No ${backName(back)} cards yet.` : 'No cards yet.'}</Text>;
   return (
     <>
-      {shown.map((v) => {
-        const expanded = !all || open === v.id;
+      {panels.map(({ v, owned, expanded, cells, start }) => {
+        const drawn = cells.slice(0, Math.max(0, budget - start));
         return (
-          <Panel key={v.id} style={[styles.gap, { borderColor: entries.some((e) => e.variant === v.id) ? rarityColors[v.rarity].edge : colors.line }]}>
+          <Panel key={v.id} style={[styles.gap, { borderColor: owned ? rarityColors[v.rarity].edge : colors.line }]}>
             <VariantHead variant={v} expanded={expanded} onToggle={all ? () => onOpen(open === v.id ? null : v.id) : undefined} />
             <VariantProgress variant={v.id} sets={setsByVariant.get(v.id) ?? []} back={back} onBack={onBack} />
-            {expanded ? cardGrid(v.id, back, all) : null}
+            {expanded ? cardGrid(drawn, back) : null}
           </Panel>
         );
       })}
     </>
   );
+}
+
+/** Draws a grid of a variant's cells (with one back, or every back). */
+type CardGrid = (cells: GridCell[], back: string | null) => ReactNode;
+
+/** Newest and Spares: one flat grid, its top drawn first and the rest over the next frames (only this grid redraws as it fills). */
+function FlatGrid({ entries, viewKey, tile }: { entries: CollectionEntry[]; viewKey: string; tile: (e: CollectionEntry) => ReactNode }) {
+  const shown = useProgressive(viewKey, entries.length);
+  return <View style={styles.grid}>{entries.slice(0, shown).map(tile)}</View>;
 }
 
 function VariantHead({ variant, expanded, onToggle }: { variant: VariantDefinition; expanded: boolean; onToggle?: () => void }) {
@@ -349,7 +372,7 @@ function SetBar({ set, label, compact, hint, onPress }: { set: SetProgress; labe
 const setName = (s: SetProgress) => `${backName(s.back)} ${getVariant(data, s.variant).name}`;
 
 /** The Sets view: every set started, closest to complete first. A tap opens a set in place: its cards, gaps and all. */
-function SetList({ sets, cardGrid }: { sets: SetProgress[]; cardGrid: (variant: string, back: string | null, all: boolean) => ReactNode }) {
+function SetList({ sets, entries, cardGrid }: { sets: SetProgress[]; entries: CollectionEntry[]; cardGrid: CardGrid }) {
   const [open, setOpen] = useState<string | null>(null);
   if (!sets.length) return <Text style={text.small}>No sets started yet.</Text>;
   return (
@@ -359,7 +382,7 @@ function SetList({ sets, cardGrid }: { sets: SetProgress[]; cardGrid: (variant: 
         return (
           <View key={key} style={styles.gap}>
             <SetBar set={s} label={setName(s)} hint={open === key ? 'Hide its cards' : 'Show its cards'} onPress={() => setOpen(open === key ? null : key)} />
-            {open === key ? cardGrid(s.variant, s.back, true) : null}
+            {open === key ? cardGrid(variantCells(data, entries, s.variant, s.back, true), s.back) : null}
           </View>
         );
       })}

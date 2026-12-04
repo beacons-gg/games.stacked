@@ -184,7 +184,7 @@ export function ScoreTable({ data, preview, scoring, cardWidth, onSkip, hint, ce
           <Text style={styles.times}>×</Text>
           <Bumper value={String(def.mult)} color={colors.multFill} ink={colors.onMult} label="MULT" align="right" />
         </View>
-        <Text style={styles.hint}>Special cards apply when you play</Text>
+        <Text style={styles.hint}>Bonus cards apply when you play</Text>
       </View>
     );
   }

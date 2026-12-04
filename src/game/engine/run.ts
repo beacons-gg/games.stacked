@@ -2,7 +2,7 @@ import type { DeckVariants, GameData, PlayingCard, RunChallenge, RunState, Score
 import { cardFromId, createDeck } from './cards';
 import { getUpgrade, getVariant, resolveEffects, sumRule } from './modifiers';
 import { Rng, seedToState } from './random';
-import { scoreHand } from './scoring';
+import { scoreHand, type ScoreContext } from './scoring';
 import { drawUpgradeOffer } from './upgrades';
 
 /**
@@ -106,10 +106,17 @@ function startRound(data: GameData, run: RunState, round: number): RunState {
     drawPile: deck.slice(data.rules.handSize),
     hand,
     offer: null,
+    offerBoost: 0,
     discardedThisRound: 0,
     discardedSinceLastHand: false,
     phase: 'playing',
   };
+}
+
+/** What scoring needs from the run: the run itself, and whether any bonus card offer can still come (Glass breaks only for one). */
+function scoreContext(data: GameData, run: RunState): ScoreContext {
+  const noOffersLeft = !!run.challenge?.scoreAttack || run.round >= totalRounds(data, run) || run.upgrades.length >= data.rules.maxUpgrades;
+  return { ...run, noOffersLeft };
 }
 
 function pickFromHand(run: RunState, cardIds: readonly string[], max: number): PlayingCard[] {
@@ -133,7 +140,7 @@ function refill(data: GameData, hand: PlayingCard[], drawPile: PlayingCard[]) {
 /** What a selection would score, without changing the run. Null if it couldn't be played. */
 export function previewHand(data: GameData, run: RunState, cardIds: readonly string[], chances?: ScoreChance[]): ScoreResult | null {
   try {
-    return scoreHand(data, pickFromHand(run, cardIds, data.rules.maxCardsPerPlay), run, chances);
+    return scoreHand(data, pickFromHand(run, cardIds, data.rules.maxCardsPerPlay), scoreContext(data, run), chances);
   } catch (err) {
     if (err instanceof RuleError) return null;
     throw err;
@@ -165,7 +172,7 @@ export function playHand(
 ): { run: RunState; result: ScoreResult } {
   if (run.playsRemaining <= 0) throw new RuleError('No plays remaining');
   const played = pickFromHand(run, cardIds, data.rules.maxCardsPerPlay);
-  const result = scoreHand(data, played, run);
+  const result = scoreHand(data, played, scoreContext(data, run));
 
   const remaining = run.hand.filter((c) => !played.includes(c));
   const { hand, drawPile } = refill(data, remaining, run.drawPile);
@@ -177,6 +184,7 @@ export function playHand(
     hand,
     drawPile,
     ...(result.shattered.length ? { shattered: [...(run.shattered ?? []), ...result.shattered] } : {}),
+    offerBoost: (run.offerBoost ?? 0) + result.offerBoost,
     roundScore: run.roundScore + result.score,
     totalScore: run.totalScore + result.score,
     playsRemaining: run.playsRemaining - playCost(data, run),
@@ -203,7 +211,7 @@ export function playHand(
     if (next.round >= totalRounds(data, next)) {
       next = { ...next, phase: 'won', stats: { ...next.stats, endedAt: now } };
     } else {
-      const { offer } = drawUpgradeOffer(data, next.upgrades, seedToState(`${next.seed}:offer:${next.round}`));
+      const { offer } = drawUpgradeOffer(data, next.upgrades, seedToState(`${next.seed}:offer:${next.round}`), next.offerBoost);
       const full = next.upgrades.length >= data.rules.maxUpgrades || offer.length === 0;
       next = full ? startRound(data, next, next.round + 1) : { ...next, offer, phase: 'choosing_upgrade' };
     }

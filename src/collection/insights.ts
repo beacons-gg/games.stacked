@@ -51,14 +51,14 @@ export interface CardInsights {
 }
 
 const TIPS: Record<string, string> = {
-  brass: 'Chips: worth most in hands that already have a high Mult.',
-  neon: 'Big chips: worth most in hands that already have a high Mult, like Flushes and Full Houses.',
-  copper: 'Mult multiplies all your chips, so it grows with the size of the hand.',
-  foil: 'Mult multiplies all your chips, so it grows with the size of the hand.',
-  holo: 'Chips and Mult: good in any hand.',
-  lucky: 'Half the time it scores twice, along with any special card it triggers.',
-  glass: 'Strong but fragile: a third of the time it breaks for the rest of the run. Save it for big hands.',
-  royal: 'Only on Jacks, Queens and Kings. Pairs well with face-card special cards.',
+  brass: 'Chips: worth most in hands that already have a high multiplier.',
+  neon: 'Big chips: worth most in hands that already have a high multiplier, like Flushes and Full Houses.',
+  copper: 'The multiplier works on all your chips, so it grows with the size of the hand.',
+  foil: 'The multiplier works on all your chips, so it grows with the size of the hand.',
+  holo: 'Chips and multiplier: good in any hand.',
+  lucky: 'Half the time it scores twice, along with any bonus card it triggers.',
+  glass: 'Breaking it pays: when it shatters, the next bonus cards you’re offered skip the commons. Play it early in a run.',
+  royal: 'Only on Jacks, Queens and Kings. Pairs well with face-card bonus cards.',
   inferno: 'Wants company: the more hearts score with it, the bigger it gets. Build toward ♥ Flushes.',
   gilded: 'Multiplies your whole hand: the bigger the hand, the more it adds.',
 };

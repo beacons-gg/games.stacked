@@ -177,7 +177,7 @@ export default function RunScreen() {
           upgrades={run.upgrades}
           scoring={scoring}
           size={slot}
-          idle={run.upgrades.length === 0 ? <Text style={styles.upgradeHint}>Clear a round to earn a special card</Text> : null}
+          idle={run.upgrades.length === 0 ? <Text style={styles.upgradeHint}>Clear a round to earn a bonus card</Text> : null}
         />
       </View>
 

@@ -130,8 +130,12 @@ export type VariantEffect =
   | { type: 'mult_per_other_scoring_suit'; suit: Suit; amount: number }
   /** Chance (0–1) that the card scores one extra time this hand. */
   | { type: 'retrigger_chance'; chance: number }
-  /** Chance (0–1) that the card shatters after scoring: gone for the rest of the run (never from the collection). */
-  | { type: 'shatter_chance'; chance: number };
+  /**
+   * Chance (0–1) that the card shatters after scoring: gone for the rest of the
+   * run (never from the collection), and the run's next bonus card offer is
+   * `offerBoost` rarities better.
+   */
+  | { type: 'shatter_chance'; chance: number; offerBoost: number };
 
 /**
  * A collectible modifier on one standard card. Variants come from the World
@@ -233,6 +237,8 @@ export interface RunState {
   deckVariants: DeckVariants;
   /** Cards shattered this run (Glass); every later round's deck leaves them out. Absent in older saves. */
   shattered?: string[];
+  /** Rarities to raise this round's bonus card offer by (a Glass card shattered): 0 or absent for none. Reset when the next round starts. */
+  offerBoost?: number;
 
   /** Cards discarded this round (Recycler). */
   discardedThisRound: number;
@@ -284,4 +290,6 @@ export interface ScoreResult extends HandEvaluation {
   rngState: number;
   /** Cards that shattered this hand (Glass): out of the deck for the rest of the run. */
   shattered: string[];
+  /** Rarities the shattered cards raise the next bonus card offer by. */
+  offerBoost: number;
 }

@@ -195,7 +195,7 @@ export default function CardDetails() {
           );
         })}
         <Text style={text.small}>
-          The same hand with a plain {label}, then with this card. No special cards: they stack on top.
+          The same hand with a plain {label}, then with this card. No bonus cards: they stack on top.
           {insights.examples[0]?.average ? ' Lucky is a coin flip, so these are averages.' : ''}
         </Text>
       </Panel>
@@ -203,7 +203,7 @@ export default function CardDetails() {
       {/* Special cards. */}
       {insights.upgrades.length ? (
         <>
-          <SectionLabel>WORKS WITH THESE SPECIAL CARDS</SectionLabel>
+          <SectionLabel>WORKS WELL WITH THESE BONUS CARDS</SectionLabel>
           <Panel style={styles.gap}>
             {insights.upgrades.map(({ upgrade, why }) => (
               <View key={upgrade.id} style={styles.synergy}>
@@ -215,7 +215,7 @@ export default function CardDetails() {
                 </View>
               </View>
             ))}
-            <Text style={text.small}>Special cards are offered after each round you clear in a run.</Text>
+            <Text style={text.small}>Bonus cards are offered after each round you clear in a run.</Text>
           </Panel>
         </>
       ) : null}

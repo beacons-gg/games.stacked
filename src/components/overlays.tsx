@@ -37,10 +37,11 @@ export function UpgradeOffer({
         </Animated.Text>
         <Burst count={20} distance={140} />
       </View>
-      <Text style={styles.title}>Pick a special card</Text>
+      <Text style={styles.title}>Pick a bonus card</Text>
       <Text style={styles.body}>
-        It stays active for the rest of this run. Special cards apply left to right.
+        It stays active for the rest of this run. Bonus cards apply left to right.
       </Text>
+      {run.offerBoost ? <Text style={styles.boost}>✦ Your Glass shattered: a rarer offer than usual.</Text> : null}
       <View style={styles.offer}>
         {(run.offer ?? []).map((id, i) => (
           <Animated.View key={id} entering={FadeInDown.delay(100 + i * 70).duration(220)}>
@@ -149,6 +150,7 @@ const styles = StyleSheet.create({
   kicker: { color: colors.gold, fontSize: 15, fontWeight: '900', letterSpacing: 3, textAlign: 'center' },
   title: { color: colors.text, fontSize: 28, textAlign: 'center', ...titleStyle() },
   body: { color: colors.textDim, fontSize: 14, textAlign: 'center', lineHeight: 20 },
+  boost: { color: colors.gold, fontSize: 13, fontWeight: '800', textAlign: 'center' },
   offer: { gap: 10, marginVertical: 8 },
   result: { fontSize: 52, letterSpacing: 3, textAlign: 'center', ...titleStyle('black') },
   scoreLabel: { color: colors.textMute, fontSize: 12, fontWeight: '900', letterSpacing: 2, textAlign: 'center', marginTop: 8 },
