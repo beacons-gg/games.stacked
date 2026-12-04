@@ -204,6 +204,42 @@ describe('upgrade offers', () => {
     expect(counts.uncommon).toBeGreaterThan(counts.rare);
     expect(counts.rare).toBeGreaterThan(counts.legendary);
   });
+
+  describe('a family (the suit cards)', () => {
+    const suits = data.upgrades.filter((u) => u.family === 'suit').map((u) => u.id);
+    /** How many offers out of 4000 hold each card, given what's owned. */
+    const tally = (owned: string[]) => {
+      const n: Record<string, number> = {};
+      for (let s = 0; s < 4000; s++) for (const id of drawUpgradeOffer(data, owned, s * 7919).offer) n[id] = (n[id] ?? 0) + 1;
+      return n;
+    };
+    const suitCount = (n: Record<string, number>) => suits.reduce((a, id) => a + (n[id] ?? 0), 0);
+
+    it('has four members of one rarity', () => {
+      expect(suits.sort()).toEqual(['combo_club', 'diamond_cut', 'got_in_spades', 'wildfire']);
+      expect(new Set(data.upgrades.filter((u) => u.family === 'suit').map((u) => u.rarity)).size).toBe(1);
+    });
+
+    it('never puts two of its cards in one offer', () => {
+      for (let s = 0; s < 2000; s++) expect(drawUpgradeOffer(data, [], s).offer.filter((id) => suits.includes(id)).length).toBeLessThanOrEqual(1);
+    });
+
+    it('comes up together about as often as one other common card, each member a quarter of that', () => {
+      const n = tally([]);
+      for (const other of ['greed', 'glitch']) {
+        expect(suitCount(n) / n[other]).toBeGreaterThan(0.85);
+        expect(suitCount(n) / n[other]).toBeLessThan(1.15);
+      }
+      for (const id of suits) expect(n[id] / suitCount(n)).toBeGreaterThan(0.18);
+    });
+
+    it('is not made likelier by holding one of its own members', () => {
+      // With Wildfire held, the other three still come up as often as one common card (boosted, they'd be about 1.6×).
+      const n = tally(['wildfire']);
+      expect(suitCount(n) / n.greed).toBeGreaterThan(0.85);
+      expect(suitCount(n) / n.greed).toBeLessThan(1.15);
+    });
+  });
 });
 
 describe('where the cards are', () => {

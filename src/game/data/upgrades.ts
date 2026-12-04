@@ -3,7 +3,9 @@ import type { UpgradeDefinition } from '../types';
 /**
  * The special cards. Each one is pure data interpreted by the scoring engine;
  * add a card here and it appears in offers. Descriptions are player-facing and
- * must match the effects.
+ * must match the effects. Look-alikes share a `family` (the four suit cards):
+ * offers and the street draw a family as one card, so adding a member doesn't
+ * make the family come up more often.
  */
 export const UPGRADES: UpgradeDefinition[] = [
   // ── Common ────────────────────────────────────────────────
@@ -23,6 +25,7 @@ export const UPGRADES: UpgradeDefinition[] = [
     rarity: 'common',
     icon: '♥',
     tags: ['suit', 'flush'],
+    family: 'suit',
     effects: [{ type: 'card_mult', filter: { suits: ['hearts'] }, amount: 3 }],
   },
   {
@@ -32,6 +35,7 @@ export const UPGRADES: UpgradeDefinition[] = [
     rarity: 'common',
     icon: '♠',
     tags: ['suit', 'flush'],
+    family: 'suit',
     effects: [{ type: 'card_mult', filter: { suits: ['spades'] }, amount: 3 }],
   },
   {
@@ -41,6 +45,7 @@ export const UPGRADES: UpgradeDefinition[] = [
     rarity: 'common',
     icon: '♣',
     tags: ['suit', 'flush'],
+    family: 'suit',
     effects: [{ type: 'card_mult', filter: { suits: ['clubs'] }, amount: 3 }],
   },
   {
@@ -50,6 +55,7 @@ export const UPGRADES: UpgradeDefinition[] = [
     rarity: 'common',
     icon: '♦',
     tags: ['suit', 'flush'],
+    family: 'suit',
     effects: [{ type: 'card_mult', filter: { suits: ['diamonds'] }, amount: 3 }],
   },
   {

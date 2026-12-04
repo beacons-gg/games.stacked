@@ -95,6 +95,12 @@ export interface UpgradeDefinition {
   icon: string;
   /** Used to favour offers that fit the current build. */
   tags: string[];
+  /**
+   * Look-alike bonus cards (the four suit ones) share a family: offers and the
+   * street draw the family as one card, then one of its members, so together
+   * they come up as often as one card would. Members share a rarity.
+   */
+  family?: string;
   effects: UpgradeEffect[];
 }
 

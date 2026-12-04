@@ -13,6 +13,7 @@ import {
   cardId,
   createDeck,
   createRun,
+  drawEntry,
   evaluateHand,
   getVariant,
   RANKS,
@@ -24,6 +25,7 @@ import {
   seedToState,
   sumRule,
   SUITS,
+  upgradeEntries,
   type GameData,
   type HandTypeId,
   type PlayingCard,
@@ -79,8 +81,9 @@ const onTheStreet = (data: GameData) => data.upgrades.filter((u) => !u.effects.s
 export function streetFind(data: GameData, day: string, cell: string): StreetFind {
   const rng = new Rng(seedToState(`street:${day}:${cell}`));
   if (rng.next() < SPECIAL_CHANCE) {
-    const pool = onTheStreet(data);
-    return { kind: 'special', upgrade: pool[rng.weightedIndex(pool.map((u) => data.rules.rarityWeights[u.rarity]))].id };
+    // A family (the suit cards) lies on a block as often as one card would.
+    const drawn = drawEntry(rng, upgradeEntries(onTheStreet(data)), (entry) => data.rules.rarityWeights[entry[0].rarity])!;
+    return { kind: 'special', upgrade: drawn.upgrade.id };
   }
   const rank = RANKS[rng.int(0, RANKS.length - 1)];
   const suit = SUITS[rng.int(0, SUITS.length - 1)];
