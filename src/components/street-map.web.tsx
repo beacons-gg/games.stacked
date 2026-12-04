@@ -15,6 +15,7 @@ import {
   HINT_H,
   MAP_CARD_H,
   MAP_CARD_W,
+  NO_PADDING,
   STREET_MAX_ZOOM,
   STREET_MIN_ZOOM,
   STREET_ZOOM,
@@ -24,7 +25,7 @@ import {
 import { ME_DOT } from './world-map-shared';
 
 /** The Street Deal map (web): maplibre-gl with the same grid and cards as the native map. */
-export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved, style }: StreetMapProps) {
+export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved, padding = NO_PADDING, style }: StreetMapProps) {
   const container = useRef<View>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const loaded = useRef(false);
@@ -54,6 +55,8 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
       maxZoom: STREET_MAX_ZOOM,
       attributionControl: { compact: true },
     });
+    // Opens centred in what the header and panel leave, rather than easing there.
+    m.setPadding({ top: padding.top, bottom: padding.bottom, left: 0, right: 0 });
     map.current = m;
     const markers = cards.current;
     m.on('load', () => {
@@ -81,9 +84,18 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
     // eslint-disable-next-line react-hooks/exhaustive-deps -- created once; later centres ease in below
   }, []);
 
+  const { top, bottom } = padding;
   useEffect(() => {
-    map.current?.easeTo({ center: [center.lng, center.lat], duration: 500 });
-  }, [center.lat, center.lng]);
+    const m = map.current;
+    if (!m) return;
+    m.easeTo({ center: [center.lng, center.lat], padding: { top, bottom, left: 0, right: 0 }, duration: 500 });
+  }, [center.lat, center.lng, top, bottom]);
+
+  // The attribution stays above whatever covers the bottom of the map.
+  useEffect(() => {
+    const corner = map.current?.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right');
+    if (corner) corner.style.bottom = `${bottom}px`;
+  }, [bottom]);
 
   useEffect(() => {
     const m = map.current;

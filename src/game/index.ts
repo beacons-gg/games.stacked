@@ -7,3 +7,4 @@ export * from './engine/run';
 export * from './engine/scoring';
 export * from './engine/upgrades';
 export { DEFAULT_GAME_DATA } from './data';
+export { RETIRED_VARIANTS } from './data/variants';

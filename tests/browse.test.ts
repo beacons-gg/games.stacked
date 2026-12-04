@@ -92,10 +92,10 @@ describe('swapping into a full deck', () => {
   it('takes the chosen card’s place and keeps the order', () => {
     const deck = { '2s': 'foil', '7h': 'neon', Kc: 'royal' };
     const backs = { '2s': 'back-classic', '7h': 'back-deco', Kc: 'back-classic' };
-    const r = swapCopy(deck, backs, '7h', { card: '9d', variant: 'glass', back: 'back-dealer' });
+    const r = swapCopy(deck, backs, '7h', { card: '9d', variant: 'lucky', back: 'back-dealer' });
     expect(Object.entries(r.deck)).toEqual([
       ['2s', 'foil'],
-      ['9d', 'glass'],
+      ['9d', 'lucky'],
       ['Kc', 'royal'],
     ]);
     expect(r.backs).toEqual({ '2s': 'back-classic', Kc: 'back-classic', '9d': 'back-dealer' });

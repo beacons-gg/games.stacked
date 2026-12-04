@@ -1,7 +1,7 @@
 /**
  * The selected cards' score, step by step, before playing them: the hand's
  * base value, each scoring card, each card variant and special card, and the
- * total. Chance effects (Lucky, Glass, Glitch, Chaos) aren't counted; they're
+ * total. Chance effects (Lucky, Glitch, Chaos) aren't counted; they're
  * listed under Luck, so the breakdown never gives away how the luck will fall.
  * The table itself only shows the base values: this is the opt-in detail.
  */

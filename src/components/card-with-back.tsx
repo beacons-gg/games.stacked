@@ -3,7 +3,7 @@ import type { PlayingCard } from '@/game';
 import { colors } from '@/theme';
 import { StyleSheet, Text, View } from 'react-native';
 import { CardBack } from './pack';
-import { PlayingCardView } from './playing-card';
+import { PlayingCardView, StillCard } from './playing-card';
 
 /** How far the back peeks out (right, and above) behind a card `width` wide. */
 export const backPeek = (width: number) => Math.max(6, Math.round(width * 0.2));
@@ -22,6 +22,7 @@ export function CardWithBack({
   back,
   frame,
   dimmed,
+  still,
   onPress,
 }: {
   card: PlayingCard;
@@ -29,6 +30,8 @@ export function CardWithBack({
   back?: string;
   frame?: FrameTier | null;
   dimmed?: boolean;
+  /** A grid of many: the card doesn't animate (StillCard) and takes no tap of its own. */
+  still?: boolean;
   onPress?: () => void;
 }) {
   const peek = backPeek(width);
@@ -39,7 +42,11 @@ export function CardWithBack({
         <CardBack width={width} design={back ?? DEFAULT_BACK} />
       </View>
       <View style={{ position: 'absolute', left: 0, top: peek }}>
-        <PlayingCardView card={card} width={width} frame={frame} dimmed={dimmed} onPress={onPress} />
+        {still ? (
+          <StillCard card={card} width={width} frame={frame} dimmed={dimmed} />
+        ) : (
+          <PlayingCardView card={card} width={width} frame={frame} dimmed={dimmed} onPress={onPress} />
+        )}
       </View>
     </View>
   );

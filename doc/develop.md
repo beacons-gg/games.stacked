@@ -77,7 +77,7 @@ src/
 ├── game/           The card game, in pure TypeScript: no React, Expo or Beacon imports
 │   ├── types/      Cards, hands, the special-card effect model, RunState
 │   ├── engine/     random, cards, hands, modifiers, scoring, upgrades, run
-│   └── data/       rules, hands, special cards and variants: all the balance lives here
+│   └── data/       rules, hands, bonus cards and variants: all the balance lives here
 ├── world/          The World as data: challenges, caches, stacks, raids, their policies and summaries, and Street Deal's daily deal (pure)
 ├── beacon/         All Beacon I/O: the client, identity, profiles, and each feature's room ops
 ├── collection/     Packs, the deck and what each card is worth
@@ -85,7 +85,7 @@ src/
 ├── cosmetics/      Frames and card backs
 ├── hooks/          React glue: the engine, the identity, live rooms
 ├── storage/        Saves, the profile, settings and cards on the device (AsyncStorage, which works on the web too)
-├── components/     Cards, special cards, the score table, sheets and overlays
+├── components/     Cards, bonus cards, the score table, sheets and overlays
 └── theme/
 scripts/            The balance simulators (simulate.ts, street-sim.ts), operator tools (world/), asset generators
 tools/beacon-local/ The local Beacon server
@@ -100,12 +100,12 @@ deploy/web/         The web build in Docker
   `seed + round`, never from what the player did earlier. Everyone who plays the same seed sees
   the same cards, which is what makes shared challenges fair:
   `createRun(data, seed, now, { challenge: { id, startingUpgrades } })`. Random card effects
-  (Glitch, Chaos, Lucky, Glass) use a separate stream that is saved with the run.
+  (Glitch, Chaos, Lucky) use a separate stream that is saved with the run.
 - **Partial hands.** Straights and flushes need all five cards. Pairs, three or four of a kind
   and full houses can be played with just the cards that form them; any extra cards are kickers
   and don't score. High Card scores only its highest card. Cards score in the order they were
   selected, which the badge on each card shows.
-- **Special cards are data.** Each one is a list of typed effects (`card_mult`, `hand_xmult`,
+- **Bonus cards are data** (`upgrades` in the code). Each one is a list of typed effects (`card_mult`, `hand_xmult`,
   `retrigger`, `copy_left`, …) in `src/game/types`. Scoring always runs in this order:
   1. Base chips and mult for the hand.
   2. Each scoring card, with its own effects and its variant's.
@@ -122,16 +122,16 @@ deploy/web/         The web build in Docker
 
 Treat every number as a starting point. To change one, edit `src/game/data/*` and run
 `npm run sim`. The simulator plays thousands of runs with a casual bot that plays sensibly and
-picks special cards at random.
+picks bonus cards at random.
 
 | Setup | Clears round 1 | Wins the run |
 |---|---:|---:|
 | A 5-card hand, targets 300 / 750 / 1.5k / 3k / 6k | 11% | 0% |
 | A 7-card hand, the same targets | 70% | 0.8% |
 | **Now: a 7-card hand, targets 180 / 420 / 800 / 1.4k / 2.6k** | **94%** | **33%** |
-| Now, but never taking a special card | 97% | 0% |
+| Now, but never taking a bonus card | 97% | 0% |
 
-The last row is the one that matters: special cards are what win runs. With a 5-card hand, a
+The last row is the one that matters: bonus cards are what win runs. With a 5-card hand, a
 5-card play is the whole hand, so the 7-card hand is also what gives players a choice.
 
 ## The web build in Docker

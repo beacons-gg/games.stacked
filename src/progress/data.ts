@@ -39,7 +39,7 @@ export const ACHIEVEMENTS: ObjectiveDefinition[] = [
   { id: 'first-victory', name: 'First Victory', description: 'Win a run.', category: 'achievement', requirement: { type: 'runs_won', count: 1 }, rewardPack: 'reward' },
   { id: 'ten-runs', name: 'Regular Customer', description: 'Finish 10 runs.', category: 'achievement', requirement: { type: 'runs_finished', count: 10 }, rewardPack: 'reward-rare' },
   { id: 'big-hand', name: 'Ten Grand', description: 'Score 10,000 points in one hand.', category: 'achievement', requirement: { type: 'hand_score', min: 10_000 }, rewardPack: 'reward-rare' },
-  { id: 'full-build', name: 'Full House of Cards', description: 'Hold five special cards in one build.', category: 'achievement', requirement: { type: 'upgrades_held', count: 5 }, rewardPack: 'reward' },
+  { id: 'full-build', name: 'Full House of Cards', description: 'Hold five bonus cards in one build.', category: 'achievement', requirement: { type: 'upgrades_held', count: 5 }, rewardPack: 'reward' },
   { id: 'no-second-chances', name: 'No Second Chances', description: 'Win a run without discarding.', category: 'achievement', requirement: { type: 'run_won', noDiscards: true }, rewardPack: 'reward-rare' },
   { id: 'standard-bearer', name: 'Standard Bearer', description: 'Win a run with a standard deck (no variants).', category: 'achievement', requirement: { type: 'run_won', standardDeck: true }, rewardPack: 'reward-rare' },
   { id: 'first-legendary', name: 'Gilded Age', description: 'Own a legendary card variant.', category: 'achievement', requirement: { type: 'variant_owned', rarity: 'legendary' }, rewardPack: null },

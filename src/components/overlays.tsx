@@ -37,9 +37,9 @@ export function UpgradeOffer({
         </Animated.Text>
         <Burst count={20} distance={140} />
       </View>
-      <Text style={styles.title}>Pick a special card</Text>
+      <Text style={styles.title}>Pick a bonus card</Text>
       <Text style={styles.body}>
-        It stays active for the rest of this run. Special cards apply left to right.
+        It stays active for the rest of this run. Bonus cards apply left to right.
       </Text>
       <View style={styles.offer}>
         {(run.offer ?? []).map((id, i) => (

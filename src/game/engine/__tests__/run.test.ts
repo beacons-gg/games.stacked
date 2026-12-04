@@ -219,7 +219,6 @@ describe('where the cards are', () => {
     places = cardPlaces(run);
     expect(tossed.map((id) => places[id])).toEqual(['used', 'used']);
     expect(Object.values(places).filter((p) => p === 'deck')).toHaveLength(52 - data.rules.handSize - 2);
-    expect(cardPlaces({ ...run, shattered: [tossed[0]] })[tossed[0]]).toBe('shattered');
   });
 });
 

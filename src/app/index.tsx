@@ -71,10 +71,10 @@ function HowToPlay() {
       </Text>
       <Text style={text.body}>
         <Text style={styles.step}>2.</Text> Score = <Text style={{ color: colors.chips, fontWeight: '900' }}>chips</Text> ×{' '}
-        <Text style={{ color: colors.mult, fontWeight: '900' }}>mult</Text>. Beat the target in 3 plays.
+        <Text style={{ color: colors.mult, fontWeight: '900' }}>multiplier</Text>. Beat the target in 3 plays.
       </Text>
       <Text style={text.body}>
-        <Text style={styles.step}>3.</Text> Clear a round, pick a special card, and stack them across {ROUNDS} rounds.
+        <Text style={styles.step}>3.</Text> Clear a round, pick a bonus card, and stack them across {ROUNDS} rounds.
       </Text>
     </Panel>
   );

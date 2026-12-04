@@ -129,9 +129,7 @@ export type VariantEffect =
   /** +amount Mult for each OTHER scoring card of this suit in the same hand. */
   | { type: 'mult_per_other_scoring_suit'; suit: Suit; amount: number }
   /** Chance (0–1) that the card scores one extra time this hand. */
-  | { type: 'retrigger_chance'; chance: number }
-  /** Chance (0–1) that the card shatters after scoring: gone for the rest of the run (never from the collection). */
-  | { type: 'shatter_chance'; chance: number };
+  | { type: 'retrigger_chance'; chance: number };
 
 /**
  * A collectible modifier on one standard card. Variants come from the World
@@ -231,8 +229,6 @@ export interface RunState {
   offer: string[] | null;
   /** Variants in this run's deck; every round's fresh deck applies them. */
   deckVariants: DeckVariants;
-  /** Cards shattered this run (Glass); every later round's deck leaves them out. Absent in older saves. */
-  shattered?: string[];
 
   /** Cards discarded this round (Recycler). */
   discardedThisRound: number;
@@ -252,8 +248,8 @@ export interface ScoreStep {
   chips?: number;
   mult?: number;
   xmult?: number;
-  /** Something to call out on the card: a Lucky extra score, a Glass card shattering. */
-  event?: 'lucky' | 'shatter';
+  /** Something to call out on the card: a Lucky extra score. */
+  event?: 'lucky';
   /** Running totals after this step, for animation. */
   chipsAfter: number;
   multAfter: number;
@@ -282,6 +278,4 @@ export interface ScoreResult extends HandEvaluation {
   score: number;
   steps: ScoreStep[];
   rngState: number;
-  /** Cards that shattered this hand (Glass): out of the deck for the rest of the run. */
-  shattered: string[];
 }

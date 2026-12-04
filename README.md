@@ -3,7 +3,7 @@
 > Build combinations. Stack multipliers. Break the score.
 
 STACKED is a quick poker roguelike. Play poker hands against a rising score target, pick up
-special cards that bend the rules, and build an engine that breaks the score. A run takes two to
+bonus cards that bend the rules, and build an engine that breaks the score. A run takes two to
 five minutes, and every run plays differently.
 
 Then take it outside. In Street Deal, every block of your town holds a card each day: walk to pick
@@ -30,10 +30,10 @@ STACKED is in beta on iOS, Android and the web. To play it now, run it from a ch
 ## How it plays
 
 - You hold 7 cards. Select up to 5 and play a poker hand, or discard and draw again.
-- A hand scores **chips × mult**. The hand sets a base, each card that scores adds its chips, and
-  your special cards fire one by one.
+- A hand scores **chips × multiplier**. The hand sets a base, each card that scores adds its chips, and
+  your bonus cards fire one by one.
 - Beat the round's target within 3 hands. You also get 2 discards.
-- Clear a round, then pick 1 of 3 special cards. They stay for the rest of the run, and they
+- Clear a round, then pick 1 of 3 bonus cards. They stay for the rest of the run, and they
   combine: Mirror copies Wildfire, Echo retriggers your best card.
 - Clear five rounds to win.
 
@@ -45,7 +45,7 @@ hand's value, and the cards you've selected scored step by step.
 - **The Arcade** is the whole game. It needs no account, no location and no network, and a run
   picks up where you left off.
 - **Street Deal.** Every block on the map holds a card today, the same for everyone. Walk to pick
-  cards up, find special cards on ★ blocks, and play three hands a day. Then keep a card of your best
+  cards up, find bonus cards on ★ blocks, and play three hands a day. Then keep a card of your best
   hand, rarer the higher you scored, with a Street back found nowhere else. It's worked out on your
   phone, so it works on any street, and your location never leaves it.
 - **Community challenges.** Everyone plays the same seeded deck, so scores are comparable.
@@ -56,7 +56,7 @@ hand's value, and the cards you've selected scored step by step.
 - **Card caches.** Real places hold a small supply of cards: one per player, while they last.
 - **Raids.** Up to six players at one place play quick runs together to break the House before time
   runs out. When the party wins, everyone gets the same card.
-- **Daily packs and objectives**, and a collection of card variants. Foil adds mult, Neon adds chips,
+- **Daily packs and objectives**, and a collection of card variants. Foil adds multiplier, Neon adds chips,
   Holo both, and more. Put up to five in your Arcade deck, where they replace the plain cards.
 
 ## Built on Beacon

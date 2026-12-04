@@ -1,7 +1,7 @@
 # Street Deal
 
 Every block on the map holds a card each day, the same for everyone. Players walk to pick cards
-up, build a hand on top of two private pocket cards, and play it with the special cards they find
+up, build a hand on top of two private pocket cards, and play it with the bonus cards they find
 on the streets: three hands a day. Then they keep one card of their best hand.
 
 Street Deal needs no server: the whole deal is worked out on the phone from the block and the date,
@@ -11,13 +11,13 @@ so it works on any street in the world, and no position ever leaves the phone.
 
 1. **The streets are dealt.** Each block, a geohash-7 cell (about 150 m tall, narrower away from
    the equator), holds one face-up card for the day, the same on every phone. About 1 block in 8
-   holds a ★ special card, and about 1 playing card in 20 is a shiny variant (a Foil 9♥ lying in the
+   holds a ★ bonus card, and about 1 playing card in 20 is a shiny variant (a Foil 9♥ lying in the
    street). The streets are dealt again at the player's local midnight.
 2. **Two pocket cards.** Each player starts the day with two cards of their own, drawn from the day
    and the install, like the hole cards in Texas Hold'em: the street is the shared cards.
 3. **Walk and pick up.** A block's card can be picked up from inside the block or within 30 m of its
    edge (GPS wobble, and a block that's private land can be taken from the street beside it). The
-   hand holds 7 cards and 5 special cards; when it's full, the player lets one go (a card let go
+   hand holds 7 cards and 5 bonus cards; when it's full, the player lets one go (a card let go
    counts as a discard, so Recycler and Double Down work). Each block once a day, and never two of
    the same card in the hand.
 4. **Play.** Three plays a day. A play is up to five cards from the hand, scored with the special

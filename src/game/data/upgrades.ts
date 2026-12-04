@@ -10,7 +10,7 @@ export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'lucky_seven',
     name: 'Lucky Seven',
-    description: 'Each scored 7 gives +7 Mult.',
+    description: 'Each scored 7 gives +7 multiplier.',
     rarity: 'common',
     icon: '7',
     tags: ['rank'],
@@ -19,11 +19,38 @@ export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'wildfire',
     name: 'Wildfire',
-    description: 'Each scored ♥ gives +3 Mult.',
+    description: 'Each scored ♥ gives +3 multiplier.',
     rarity: 'common',
     icon: '♥',
     tags: ['suit', 'flush'],
     effects: [{ type: 'card_mult', filter: { suits: ['hearts'] }, amount: 3 }],
+  },
+  {
+    id: 'got_in_spades',
+    name: 'Got in Spades',
+    description: 'Each scored ♠ gives +3 multiplier.',
+    rarity: 'common',
+    icon: '♠',
+    tags: ['suit', 'flush'],
+    effects: [{ type: 'card_mult', filter: { suits: ['spades'] }, amount: 3 }],
+  },
+  {
+    id: 'combo_club',
+    name: 'Combo Club',
+    description: 'Each scored ♣ gives +3 multiplier.',
+    rarity: 'common',
+    icon: '♣',
+    tags: ['suit', 'flush'],
+    effects: [{ type: 'card_mult', filter: { suits: ['clubs'] }, amount: 3 }],
+  },
+  {
+    id: 'diamond_cut',
+    name: 'Diamond Cut',
+    description: 'Each scored ♦ gives +3 multiplier.',
+    rarity: 'common',
+    icon: '♦',
+    tags: ['suit', 'flush'],
+    effects: [{ type: 'card_mult', filter: { suits: ['diamonds'] }, amount: 3 }],
   },
   {
     id: 'greed',
@@ -37,7 +64,7 @@ export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'recycler',
     name: 'Recycler',
-    description: '+6 Chips for every card discarded this round.',
+    description: '+6 chips for every card discarded this round.',
     rarity: 'common',
     icon: '↻',
     tags: ['discard'],
@@ -55,7 +82,7 @@ export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'chaos',
     name: 'Chaos',
-    description: 'Each hand rolls one: +40 Chips, +5 Mult, or ×1.5 Mult.',
+    description: 'Each hand rolls one: +40 chips, +5 multiplier, or ×1.5 multiplier.',
     rarity: 'common',
     icon: '✶',
     tags: ['random'],
@@ -74,7 +101,7 @@ export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'royalty',
     name: 'Royalty',
-    description: 'Each scored King or Queen gives +4 Mult.',
+    description: 'Each scored King or Queen gives +4 multiplier.',
     rarity: 'uncommon',
     icon: '♛',
     tags: ['face', 'rank'],
@@ -83,7 +110,7 @@ export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'collector',
     name: 'Collector',
-    description: '+15 Chips per card in a run of 3+ consecutive ranks you play.',
+    description: '+15 chips for each card in a sequence of 3+ consecutive ranks you play, like 5-6-7.',
     rarity: 'uncommon',
     icon: '⋯',
     tags: ['straight'],
@@ -101,7 +128,7 @@ export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'minimalist',
     name: 'Minimalist',
-    description: '+2 Mult for each card short of five you play.',
+    description: 'Per hand: +2 multiplier for each card short of five you play.',
     rarity: 'uncommon',
     icon: '▫',
     tags: ['small'],
@@ -110,7 +137,7 @@ export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'momentum',
     name: 'Momentum',
-    description: '+1 Mult for every round cleared this run.',
+    description: '+1 multiplier for every round cleared this run.',
     rarity: 'uncommon',
     icon: '↗',
     tags: ['scaling'],
@@ -120,7 +147,7 @@ export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'double_down',
     name: 'Double Down',
-    description: 'After you discard, your next hand scores ×2 Mult.',
+    description: 'After you discard, your next hand scores ×2 multiplier.',
     rarity: 'rare',
     icon: '2×',
     tags: ['discard'],
@@ -129,7 +156,7 @@ export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'wild_card',
     name: 'Wild Card',
-    description: 'Four cards of a suit make a Flush. Flushes get +4 Mult.',
+    description: 'Four cards of a suit make a Flush. Flushes get +4 multiplier.',
     rarity: 'rare',
     icon: '✱',
     tags: ['flush', 'suit'],
@@ -142,7 +169,7 @@ export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'overclock',
     name: 'Overclock',
-    description: '×3 Mult, but every hand costs an extra play.',
+    description: '×3 multiplier, but every hand costs an extra play.',
     rarity: 'legendary',
     icon: '×3',
     tags: ['scaling'],
@@ -154,7 +181,7 @@ export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'mirror',
     name: 'Mirror',
-    description: 'Copies the special card to its left.',
+    description: 'Copies the bonus card to its left.',
     rarity: 'legendary',
     icon: '◐',
     tags: ['copy'],

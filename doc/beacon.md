@@ -15,7 +15,7 @@ policies, and the app does the rest. Checked against Beacon 1.2.0 servers and th
    two players claiming the last reward, are settled by the server, never by the app reading,
    changing and writing state.
 3. **The engine never imports Beacon.** A challenge hands the engine a seed, a deck and starting
-   special cards (`src/world/challenges/game-config.ts`), and nothing else.
+   bonus cards (`src/world/challenges/game-config.ts`), and nothing else.
 4. **No server in game logic.** Every room id is `unique@host`, and the servers come from build
    settings (`src/world/config.ts`). Content can live on more than one server.
 

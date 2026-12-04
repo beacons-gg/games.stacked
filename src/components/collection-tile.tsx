@@ -3,6 +3,7 @@ import { backName, type FrameTier } from '@/cosmetics/catalog';
 import { cardLabel, type PlayingCard } from '@/game';
 import { colors, textGlyphs } from '@/theme';
 import { variantCardName } from '@/utils/names';
+import { openCard } from '@/utils/navigation';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { backPeek, cardWidthIn, CardWithBack, CornerMark } from './card-with-back';
@@ -51,7 +52,7 @@ export const OwnedTile = memo(function OwnedTile({
       accessibilityLabel={`${name}${extras ? `, ${extras}` : ''}.${editing ? (inDeck ? ' Tap to take it out of your deck.' : ' Tap to put it in your deck.') : ' Details'}`}
     >
       <View pointerEvents="none">
-        <CardWithBack card={entry.playing} width={card} back={entry.back} frame={frame} />
+        <CardWithBack card={entry.playing} width={card} back={entry.back} frame={frame} still />
         {inDeck || editing ? <CornerMark cardWidth={card} label={inDeck ? '✓' : '+'} on={inDeck} /> : null}
         <View style={[styles.footer, { width: card }]}>
           {entry.copies > 1 ? <Text style={styles.copies}>×{entry.copies}</Text> : null}
@@ -62,12 +63,12 @@ export const OwnedTile = memo(function OwnedTile({
   );
 });
 
-/** A card not found yet: a dashed outline where the card would sit, so it lines up with the cards around it. */
-export function MissingTile({ card, width, onPress }: { card: PlayingCard; width: number; onPress: () => void }) {
+/** A card not found yet: a dashed outline where the card would sit, so it lines up with the cards around it. A tap opens its details. Memoized like OwnedTile. */
+export const MissingTile = memo(function MissingTile({ card, width, back }: { card: PlayingCard; width: number; back?: string }) {
   const w = cardWidthIn(width);
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => openCard(card.id, card.variant!, back)}
       style={{ width, paddingTop: backPeek(w) }}
       accessibilityRole="button"
       accessibilityLabel={`${variantCardName(card.variant!, card)}, not found yet. Details`}
@@ -76,7 +77,7 @@ export function MissingTile({ card, width, onPress }: { card: PlayingCard; width
       <View style={{ height: FOOTER }} />
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   footer: { height: FOOTER, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 },

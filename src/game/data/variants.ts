@@ -12,19 +12,26 @@ import type { VariantDefinition } from '../types';
  *
  * Ids are stable: they are written into signed items and saved collections.
  */
+/**
+ * Ids of variants taken out of the game. Never give a new variant one of these:
+ * copies of the old one may still sit on phones and in signed items, and would
+ * come back as the new variant. Copies on phones are dropped as they load.
+ */
+export const RETIRED_VARIANTS = ['glass'];
+
 export const VARIANTS: VariantDefinition[] = [
   // Common: small, so a common pull still does something.
   {
     id: 'brass',
     name: 'Brass',
-    description: '+10 Chips when this card scores.',
+    description: '+10 chips when this card scores.',
     rarity: 'common',
     effects: [{ type: 'card_chips', amount: 10 }],
   },
   {
     id: 'copper',
     name: 'Copper',
-    description: '+1 Mult when this card scores.',
+    description: '+1 multiplier when this card scores.',
     rarity: 'common',
     effects: [{ type: 'card_mult', amount: 1 }],
   },
@@ -32,14 +39,14 @@ export const VARIANTS: VariantDefinition[] = [
   {
     id: 'foil',
     name: 'Foil',
-    description: '+2 Mult when this card scores.',
+    description: '+2 multiplier when this card scores.',
     rarity: 'uncommon',
     effects: [{ type: 'card_mult', amount: 2 }],
   },
   {
     id: 'neon',
     name: 'Neon',
-    description: '+16 Chips when this card scores.',
+    description: '+16 chips when this card scores.',
     rarity: 'uncommon',
     effects: [{ type: 'card_chips', amount: 16 }],
   },
@@ -47,7 +54,7 @@ export const VARIANTS: VariantDefinition[] = [
   {
     id: 'holo',
     name: 'Holo',
-    description: '+10 Chips and +1 Mult when this card scores.',
+    description: '+10 chips and +1 multiplier when this card scores.',
     rarity: 'rare',
     effects: [
       { type: 'card_chips', amount: 10 },
@@ -61,21 +68,11 @@ export const VARIANTS: VariantDefinition[] = [
     rarity: 'rare',
     effects: [{ type: 'retrigger_chance', chance: 1 / 2 }],
   },
-  {
-    id: 'glass',
-    name: 'Glass',
-    description: '×1.5 Mult when this card scores. 1 in 3 chance it shatters for the rest of the run.',
-    rarity: 'rare',
-    effects: [
-      { type: 'card_xmult', factor: 1.5 },
-      { type: 'shatter_chance', chance: 1 / 3 },
-    ],
-  },
   // Epic.
   {
     id: 'royal',
     name: 'Royal',
-    description: 'Face cards only. +12 Chips and +1 Mult when this card scores.',
+    description: 'Face cards only. +12 chips and +1 multiplier when this card scores.',
     rarity: 'epic',
     ranks: [11, 12, 13],
     effects: [
@@ -86,7 +83,7 @@ export const VARIANTS: VariantDefinition[] = [
   {
     id: 'inferno',
     name: 'Inferno',
-    description: '+2 Mult for each other heart that scores with it.',
+    description: '+2 multiplier for each other heart that scores with it.',
     rarity: 'epic',
     effects: [{ type: 'mult_per_other_scoring_suit', suit: 'hearts', amount: 2 }],
   },
@@ -94,7 +91,7 @@ export const VARIANTS: VariantDefinition[] = [
   {
     id: 'gilded',
     name: 'Gilded',
-    description: '×1.5 Mult when this card scores.',
+    description: '×1.5 multiplier when this card scores.',
     rarity: 'legendary',
     effects: [{ type: 'card_xmult', factor: 1.5 }],
   },

@@ -278,7 +278,7 @@ function ChallengeHelp({ def, host, example }: { def: ChallengeDefinition; host:
         {`A pair of ${rankLabel(reward.card.rank)}s scores ${formatScore(example.plain)} normally, ${formatScore(example.withReward)} with the ${tierCardName(reward)}. It replaces your plain ${textGlyphs(cardLabel(reward.card))} in every Arcade run.`}
       </HelpPart>
       <HelpPart title="FAIR FOR EVERYONE">
-        {`Every run deals the same seeded deck (${def.game.seed}) with the same special cards. Your own collected variants are ${def.game.allowPersonalVariants ? 'allowed' : 'not used'}.`}
+        {`Every run deals the same seeded deck (${def.game.seed}) with the same bonus cards. Your own collected variants are ${def.game.allowPersonalVariants ? 'allowed' : 'not used'}.`}
       </HelpPart>
       <HelpPart title="WHERE IT LIVES">
         {`Home: ${def.home.name}${def.requiresPresence ? '' : ', but you can join from anywhere'}. The shared total lives on a Beacon server (${host}), not on this phone. Scores are reported by players and are not verified.`}

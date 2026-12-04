@@ -1,5 +1,5 @@
 import { frameFor, type FrameTier } from '@/cosmetics/catalog';
-import type { Rank, Suit } from '@/game';
+import { DEFAULT_GAME_DATA, isKnownVariant, type Rank, type Suit } from '@/game';
 import { readJson, serialQueue, writeJson, writeJsonStrict } from './kv';
 
 /** Device and stack cards change through one queue: rewards can land together (a drop's mystery card, a Dealer copy). */
@@ -46,8 +46,14 @@ export interface OwnedCard {
 
 const KEY = 'collection';
 
+/**
+ * Cards of a variant this version doesn't know (Glass, retired) are dropped as
+ * they load, so nothing shows or plays them, and the next write leaves them out.
+ */
+const known = (cards: OwnedCard[]) => cards.filter((c) => isKnownVariant(DEFAULT_GAME_DATA, c.variant));
+
 export async function loadCollection(): Promise<OwnedCard[]> {
-  return readJson<OwnedCard[]>(KEY, []);
+  return known(await readJson<OwnedCard[]>(KEY, []));
 }
 
 /** Merge newly confirmed cards in (by unique). Returns the full collection. */
@@ -151,7 +157,7 @@ const DEVICE_KEY = 'device-cards';
 
 /** Cards drawn on this device: not signed, not tied to an identity, kept when the identity changes. */
 export async function loadDeviceCards(): Promise<OwnedCard[]> {
-  return readJson<OwnedCard[]>(DEVICE_KEY, []);
+  return known(await readJson<OwnedCard[]>(DEVICE_KEY, []));
 }
 
 /** Add device cards, idempotently (by unique). Throws if it can't be stored, so a pack is never half-saved silently. */
@@ -171,7 +177,7 @@ const STACK_KEY = 'stack-cards';
 
 /** Cards won from stacks: held on this phone as signed items, kept when the identity changes. */
 export async function loadStackCards(): Promise<OwnedCard[]> {
-  return readJson<OwnedCard[]>(STACK_KEY, []);
+  return known(await readJson<OwnedCard[]>(STACK_KEY, []));
 }
 
 /** Keep a card won from a stack. Throws if it can't be stored: the stack no longer has it. */

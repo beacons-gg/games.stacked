@@ -261,7 +261,7 @@ function* choose(cards: readonly PlayingCard[], min: number, max: number): Gener
 export interface BestPlay {
   cards: PlayingCard[];
   handType: HandTypeId;
-  /** Only what's certain: chance effects (Lucky, Glass, Glitch, Chaos) aren't counted, as in a breakdown. */
+  /** Only what's certain: chance effects (Lucky, Glitch, Chaos) aren't counted, as in a breakdown. */
   score: number;
 }
 

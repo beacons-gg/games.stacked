@@ -53,9 +53,6 @@ export function useScoringSequence(onDone: (next: RunState) => void) {
       if (!s) {
         haptic.big();
         playSound('total');
-      } else if (s.event === 'shatter') {
-        haptic.fail();
-        playSound('shatter');
       } else if (s.event === 'lucky') {
         haptic.play();
         playSound('lucky');

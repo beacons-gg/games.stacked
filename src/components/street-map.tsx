@@ -14,6 +14,7 @@ import {
   HINT_H,
   MAP_CARD_H,
   MAP_CARD_W,
+  NO_PADDING,
   STREET_MAX_ZOOM,
   STREET_MIN_ZOOM,
   STREET_ZOOM,
@@ -26,13 +27,14 @@ import { ME_DOT } from './world-map-shared';
  * The Street Deal map (native): the blocks around the player as a grid, each
  * with today's card lying on it. Web uses street-map.web.tsx.
  */
-export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved, style }: StreetMapProps) {
+export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved, padding = NO_PADDING, style }: StreetMapProps) {
   const camera = useRef<CameraRef>(null);
-  // Where the map opens; later centres ease in below.
+  // Where the map opens; later centres (and a changed padding) ease in below.
   const [first] = useState(center);
+  const { top, bottom } = padding;
   useEffect(() => {
-    camera.current?.easeTo({ center: [center.lng, center.lat], duration: 500 });
-  }, [center.lat, center.lng]);
+    camera.current?.easeTo({ center: [center.lng, center.lat], padding: { top, bottom }, duration: 500 });
+  }, [center.lat, center.lng, top, bottom]);
   const grid = useMemo(() => gridData(blocks, selected), [blocks, selected]);
   const circle = useMemo(() => accuracyData(you), [you]);
   // One press handler for every marker, so a marker only redraws when what it shows changes.
@@ -47,11 +49,12 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
         mapStyle={WORLD_CONFIG.mapStyle}
         logo={false}
         attribution
+        attributionPosition={{ bottom: bottom + 4, right: 8 }}
         // As in WorldMap: an explicit dragPan keeps an Android drag on the map.
         dragPan
         onRegionDidChange={onMoved ? (e) => e.nativeEvent.userInteraction && onMoved({ lat: e.nativeEvent.center[1], lng: e.nativeEvent.center[0] }) : undefined}
       >
-        <Camera ref={camera} initialViewState={{ center: [first.lng, first.lat], zoom: STREET_ZOOM }} minZoom={STREET_MIN_ZOOM} maxZoom={STREET_MAX_ZOOM} />
+        <Camera ref={camera} initialViewState={{ center: [first.lng, first.lat], zoom: STREET_ZOOM, padding: { top, bottom } }} minZoom={STREET_MIN_ZOOM} maxZoom={STREET_MAX_ZOOM} />
         <GeoJSONSource id="street-grid" data={grid}>
           <Layer type="fill" id="street-fill" paint={GRID_FILL as never} />
           <Layer type="line" id="street-line" paint={GRID_LINE as never} />

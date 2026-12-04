@@ -26,6 +26,26 @@ export interface CreateRunOptions {
   hand?: PlayingCard[];
 }
 
+/** Whether this version of the game has a variant (a retired one, such as Glass, no longer is). */
+export const isKnownVariant = (data: GameData, id: string) => data.variants.some((v) => v.id === id);
+
+/**
+ * A saved run with any variant this version doesn't know made plain: its deck,
+ * hand and draw pile, and its best hand. A retired variant (Glass) in a run saved
+ * before the update would otherwise stop the run from scoring.
+ */
+export function withKnownVariants(data: GameData, run: RunState): RunState {
+  const plain = (c: PlayingCard): PlayingCard => (!c.variant || isKnownVariant(data, c.variant) ? c : cardFromId(c.id)!);
+  const best = run.stats.bestHand;
+  return {
+    ...run,
+    deckVariants: Object.fromEntries(Object.entries(run.deckVariants).filter(([, v]) => isKnownVariant(data, v))),
+    hand: run.hand.map(plain),
+    drawPile: run.drawPile.map(plain),
+    stats: { ...run.stats, bestHand: best ? { ...best, cards: best.cards.map(plain) } : null },
+  };
+}
+
 /** Which variants a run's deck uses: a challenge's fixed set, unless it allows personal ones. */
 export function resolveDeckVariants(data: GameData, options: CreateRunOptions): DeckVariants {
   const { challenge, personalVariants = {} } = options;
@@ -91,10 +111,7 @@ export function totalRounds(data: GameData, run?: Pick<RunState, 'challenge'>): 
 
 /** Each round starts from a freshly shuffled full deck. */
 function startRound(data: GameData, run: RunState, round: number): RunState {
-  const gone = new Set(run.shattered ?? []);
-  const deck = new Rng(seedToState(`${run.seed}:deck:${round}`))
-    .shuffle(createDeck(run.deckVariants))
-    .filter((c) => !gone.has(c.id));
+  const deck = new Rng(seedToState(`${run.seed}:deck:${round}`)).shuffle(createDeck(run.deckVariants));
   const hand = deck.slice(0, data.rules.handSize);
   return {
     ...run,
@@ -176,7 +193,6 @@ export function playHand(
     rngState: result.rngState,
     hand,
     drawPile,
-    ...(result.shattered.length ? { shattered: [...(run.shattered ?? []), ...result.shattered] } : {}),
     roundScore: run.roundScore + result.score,
     totalScore: run.totalScore + result.score,
     playsRemaining: run.playsRemaining - playCost(data, run),
@@ -237,16 +253,15 @@ export function releaseCards(run: RunState, cardIds: readonly string[]): RunStat
   };
 }
 
-/** Where a card is this round: still to draw, in the hand, played or discarded, or shattered for the run. */
-export type CardPlace = 'deck' | 'hand' | 'used' | 'shattered';
+/** Where a card is this round: still to draw, in the hand, or played or discarded. */
+export type CardPlace = 'deck' | 'hand' | 'used';
 
 /** Every one of the 52 cards by id, with where it is this round (each round deals a fresh deck). */
-export function cardPlaces(run: Pick<RunState, 'drawPile' | 'hand' | 'shattered'>): Record<string, CardPlace> {
+export function cardPlaces(run: Pick<RunState, 'drawPile' | 'hand'>): Record<string, CardPlace> {
   const places: Record<string, CardPlace> = {};
   for (const c of createDeck()) places[c.id] = 'used';
   for (const c of run.drawPile) places[c.id] = 'deck';
   for (const c of run.hand) places[c.id] = 'hand';
-  for (const id of run.shattered ?? []) places[id] = 'shattered';
   return places;
 }
 

@@ -112,7 +112,7 @@ accounts).
 - **The back travels with the card:** it's signed into `birth` (left out for Classic), so a card
   dropped Art Deco is won Art Deco.
 - **Runs:** a deck slot remembers which copy (and back) it uses. Cards turn over from their own back
-  as they're dealt, and the draw pile shows the next card's real back. That can show a special card
+  as they're dealt, and the draw pile shows the next card's real back. That can show a bonus card
   is coming, on purpose.
 - **Stacks:** each card shows its back, and opens Card details with that back, so you can turn it
   over in the 3D viewer before playing for it.

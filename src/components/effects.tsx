@@ -92,8 +92,13 @@ export function Burst({ count = 18, distance = 120 }: { count?: number; distance
   );
 }
 
+type SheenProps = { width: number; height: number; colors: [string, string, string]; radius: number };
+
+/** The sheen's diagonal band across a card, before it's moved. */
+const sheenBand = (width: number, height: number) => ({ position: 'absolute' as const, top: -height * 0.3, left: width * 0.25, width: width * 0.5, height: height * 1.6 });
+
 /** A slow diagonal sheen sweeping across a card: Foil and Holo variants. */
-export function Shimmer({ width, height, colors, radius }: { width: number; height: number; colors: [string, string, string]; radius: number }) {
+export function Shimmer({ width, height, colors, radius }: SheenProps) {
   const x = useSharedValue(-1);
   useEffect(() => {
     x.value = withRepeat(withSequence(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.quad) }), withDelay(900, withTiming(-1, { duration: 0 }))), -1);
@@ -101,9 +106,20 @@ export function Shimmer({ width, height, colors, radius }: { width: number; heig
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * width * 1.4 }, { rotate: '20deg' }] }));
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
-      <Animated.View style={[{ position: 'absolute', top: -height * 0.3, left: width * 0.25, width: width * 0.5, height: height * 1.6 }, style]}>
+      <Animated.View style={[sheenBand(width, height), style]}>
         <LinearGradient colors={colors} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ flex: 1 }} />
       </Animated.View>
+    </View>
+  );
+}
+
+/** The Shimmer's band held still across the card's upper left: no animation, for grids of hundreds of cards. */
+export function StillSheen({ width, height, colors, radius }: SheenProps) {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
+      <View style={[sheenBand(width, height), { transform: [{ translateX: -width * 0.2 }, { rotate: '20deg' }] }]}>
+        <LinearGradient colors={colors} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ flex: 1 }} />
+      </View>
     </View>
   );
 }

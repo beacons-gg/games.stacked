@@ -47,7 +47,6 @@ function Bumper({
 
 /** What a scoring step did, in words ("+10 chips  +2 mult"). */
 export function stepText(step: ScoreStep): string | null {
-  if (step.event === 'shatter') return 'gone for this run';
   const parts: string[] = [];
   if (step.chips) parts.push(`+${step.chips} chips`);
   if (step.mult) parts.push(`+${formatMult(step.mult)} mult`);
@@ -82,13 +81,11 @@ function useShake(trigger: number) {
 
 /** The colour and short text of what a scoring step did (\u00d7 Mult, + Mult, + Chips). */
 export function stepColor(step: ScoreStep): string {
-  if (step.event === 'shatter') return colors.lose;
   if (step.event === 'lucky') return colors.win;
   return step.xmult ? colors.gold : step.mult ? colors.mult : colors.chips;
 }
 
 export function stepShort(step: ScoreStep): string | null {
-  if (step.event === 'shatter') return 'Shattered!';
   if (step.event === 'lucky') return `Lucky! +${step.chips ?? 0}`;
   if (step.xmult) return `×${formatMult(step.xmult)}`;
   if (step.mult) return `+${formatMult(step.mult)} Mult`;
@@ -107,8 +104,6 @@ export function ScoreTable({ data, preview, scoring, cardWidth, onSkip, hint, ce
     const text = !done ? stepText(current) : null;
     // Pulse counter per card: how many steps so far touched it.
     const pulses = (card: PlayingCard) => result.steps.slice(0, step + 1).filter((s) => s.cardId === card.id).length;
-    // A Glass card that has shattered stays on the table as a broken shell.
-    const broken = new Set(result.steps.slice(0, step + 1).filter((s) => s.event === 'shatter').map((s) => s.cardId));
     return (
       <Pressable style={styles.table} onPress={onSkip} accessibilityLabel="Skip scoring animation">
         <Animated.View style={[styles.table, shake]}>
@@ -117,11 +112,11 @@ export function ScoreTable({ data, preview, scoring, cardWidth, onSkip, hint, ce
             {result.played.map((card) => {
               const popup = !done && current.cardId === card.id ? stepShort(current) : null;
               return (
-                <View key={card.id} style={broken.has(card.id) ? styles.shattered : undefined}>
+                <View key={card.id}>
                   <PlayingCardView
                     card={card}
                     width={cardWidth}
-                    dimmed={!scoringIds.has(card.id) || broken.has(card.id)}
+                    dimmed={!scoringIds.has(card.id)}
                     pulse={pulses(card)}
                   />
                   {popup ? <FloatingPopup key={step} text={popup} color={stepColor(current)} /> : null}
@@ -184,7 +179,7 @@ export function ScoreTable({ data, preview, scoring, cardWidth, onSkip, hint, ce
           <Text style={styles.times}>×</Text>
           <Bumper value={String(def.mult)} color={colors.multFill} ink={colors.onMult} label="MULT" align="right" />
         </View>
-        <Text style={styles.hint}>Special cards apply when you play</Text>
+        <Text style={styles.hint}>Bonus cards apply when you play</Text>
       </View>
     );
   }
@@ -197,7 +192,6 @@ export function ScoreTable({ data, preview, scoring, cardWidth, onSkip, hint, ce
 }
 
 const styles = StyleSheet.create({
-  shattered: { transform: [{ rotate: '-6deg' }, { translateY: 6 }] },
   table: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 8, minHeight: 200 },
   handName: { color: colors.text, fontSize: 26, letterSpacing: 2, textAlign: 'center', ...titleStyle() },
   sub: { color: colors.textDim, fontSize: 13, fontWeight: '600' },

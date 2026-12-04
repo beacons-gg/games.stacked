@@ -1,7 +1,7 @@
 /**
  * What's left to draw this round: every card in a suits × ranks grid, so a
  * player can see at a glance which cards are still in the deck, which are in
- * their hand, and which are gone (played, discarded or shattered). Each round
+ * their hand, and which are gone (played or discarded). Each round
  * deals a fresh deck, so the grid fills up again at the start of a round.
  */
 import { cardId, cardPlaces, rankLabel, RANKS, suitSymbol, SUITS, type CardPlace, type RunState } from '@/game';
@@ -16,10 +16,10 @@ const LABEL_W = 46;
 const GAP = 3;
 
 /** Memoized: the run screen re-renders on every scoring step, but the deck only changes when the run does. */
-export const DeckGrid = memo(function DeckGrid({ run, width }: { run: Pick<RunState, 'drawPile' | 'hand' | 'shattered' | 'deckVariants'>; width: number }) {
+export const DeckGrid = memo(function DeckGrid({ run, width }: { run: Pick<RunState, 'drawPile' | 'hand' | 'deckVariants'>; width: number }) {
   const places = cardPlaces(run);
   const cell = Math.max(14, Math.min(28, Math.floor((width - LABEL_W - GAP * COLUMNS.length) / COLUMNS.length)));
-  const count: Record<CardPlace, number> = { deck: 0, hand: 0, used: 0, shattered: 0 };
+  const count: Record<CardPlace, number> = { deck: 0, hand: 0, used: 0 };
   for (const p of Object.values(places)) count[p]++;
   const left = (ids: string[]) => ids.filter((id) => places[id] === 'deck').length;
   const special = run.drawPile.filter((c) => c.variant);
@@ -28,7 +28,6 @@ export const DeckGrid = memo(function DeckGrid({ run, width }: { run: Pick<RunSt
     <View style={styles.wrap}>
       <Text style={styles.summary}>
         <Text style={styles.big}>{count.deck}</Text> left to draw · {count.hand} in your hand · {count.used} played or discarded
-        {count.shattered ? ` · ${count.shattered} shattered` : ''}
       </Text>
 
       <View>
@@ -110,8 +109,6 @@ function Cell({ place, label, suit, variant, size }: { place: CardPlace; label: 
         <Text style={[styles.cellText, { color: place === 'deck' ? suitColors[suit] : colors.textDim }]} numberOfLines={1} adjustsFontSizeToFit>
           {label}
         </Text>
-      ) : place === 'shattered' ? (
-        <Text style={styles.shattered}>✕</Text>
       ) : null}
     </View>
   );
@@ -144,7 +141,6 @@ const styles = StyleSheet.create({
   inHand: { borderColor: colors.textMute },
   gone: { backgroundColor: colors.bgDeep },
   cellText: { fontSize: 11, fontWeight: '900', paddingHorizontal: 1 },
-  shattered: { color: colors.textMute, fontSize: 10, fontWeight: '900' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 12, height: 15, borderRadius: radius - 1, borderWidth: 1, borderColor: 'transparent' },

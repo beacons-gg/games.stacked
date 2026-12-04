@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_GAME_DATA as data } from '../../data';
 import type { PlayingCard, ScoreChance } from '../../types';
 import { cardFromId, createDeck } from '../cards';
-import { chooseUpgrade, createRun, playHand, RuleError } from '../run';
+import { createRun, RuleError } from '../run';
 import { scoreHand, type ScoreContext } from '../scoring';
 import { Rng } from '../random';
 import { c } from './helpers';
@@ -124,19 +124,8 @@ describe('card variants', () => {
     expect(hit.chips).toBe(miss.chips + data.rules.cardChips[14]);
   });
 
-  it('Glass doubles Mult and may shatter for the rest of the run (never from the collection)', () => {
-    const chance = effectOf('glass', 'shatter_chance').chance;
-    const plain = scoreHand(data, [c('9s'), c('9h')], ctx());
-    const breaks = scoreHand(data, [c('9s'), withVariant('9h', 'glass')], ctxRolling((r) => r < chance));
-    const holds = scoreHand(data, [c('9s'), withVariant('9h', 'glass')], ctxRolling((r) => r >= chance));
-    expect(holds.mult).toBeCloseTo(plain.mult * effectOf('glass', 'card_xmult').factor);
-    expect(breaks.shattered).toEqual(['9h']);
-    expect(breaks.steps.some((s) => s.event === 'shatter')).toBe(true);
-    expect(holds.shattered).toEqual([]);
-  });
-
   it('a breakdown counts only what is certain and lists the chances, however the luck would fall', () => {
-    const hand = [withVariant('Ah', 'lucky'), withVariant('As', 'glass')];
+    const hand = [withVariant('Ah', 'lucky'), withVariant('As', 'gilded')];
     const chance = effectOf('lucky', 'retrigger_chance').chance;
     const ctxs = [ctxRolling((r) => r < chance), ctxRolling((r) => r >= chance)];
     for (const cx of ctxs) {
@@ -144,11 +133,9 @@ describe('card variants', () => {
       const r = scoreHand(data, hand, { ...cx, upgrades: ['glitch', 'chaos'] }, chances);
       expect(r.steps.some((s) => s.event)).toBe(false);
       expect(r.steps.some((s) => s.source === 'glitch' || s.source === 'chaos')).toBe(false);
-      expect(r.shattered).toEqual([]);
       expect(chances.map((ch) => [ch.source, ch.cardId])).toEqual([
         ['glitch', undefined],
         ['variant:lucky', 'Ah'],
-        ['variant:glass', 'As'],
         ['chaos', undefined],
       ]);
     }
@@ -156,34 +143,5 @@ describe('card variants', () => {
     const a = scoreHand(data, hand, { ...ctxs[0], upgrades: ['glitch'] }, []);
     const b = scoreHand(data, hand, { ...ctxs[1], upgrades: ['glitch'] }, []);
     expect(a.score).toBe(b.score);
-  });
-
-  it('a shattered card is gone from every later round, and the run replays exactly', () => {
-    // Glass that always breaks, and targets any hand clears, so round 2 follows the first hand.
-    const shatter: typeof data = {
-      ...data,
-      rules: { ...data.rules, roundTargets: [1, 1, 1, 1, 1] },
-      variants: data.variants.map((v) => (v.id === 'glass' ? { ...v, effects: [{ type: 'shatter_chance' as const, chance: 1 }] } : v)),
-    };
-    const seed = Array.from({ length: 200 }, (_, i) => `glass-${i}`).find((sd) =>
-      createRun(shatter, sd, NOW, { personalVariants: { As: 'glass' } }).hand.some((x) => x.id === 'As'),
-    )!;
-    const play = () => {
-      const run = createRun(shatter, seed, NOW, { personalVariants: { As: 'glass' } });
-      return chooseUpgrade(shatter, playHand(shatter, run, ['As'], NOW).run, null);
-    };
-    const round2 = play();
-    expect(round2).toEqual(play());
-    expect(round2.round).toBe(2);
-    expect(round2.shattered).toEqual(['As']);
-    expect([...round2.hand, ...round2.drawPile].some((x) => x.id === 'As')).toBe(false);
-    expect(round2.hand.length + round2.drawPile.length).toBe(51);
-    expect(round2.deckVariants).toEqual({ As: 'glass' }); // the collection's card is untouched
-  });
-
-  it('older saves without a shattered list still deal the full deck', () => {
-    const run = createRun(data, 'old', NOW);
-    const { shattered: _ignored, ...old } = run;
-    expect([...old.hand, ...old.drawPile]).toHaveLength(52);
   });
 });

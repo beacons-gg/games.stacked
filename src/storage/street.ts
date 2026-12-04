@@ -1,5 +1,5 @@
 import { STREET_BACK } from '@/cosmetics/catalog';
-import { DEFAULT_GAME_DATA as data } from '@/game';
+import { DEFAULT_GAME_DATA as data, withKnownVariants } from '@/game';
 import { currentSession, newStreetSession, streetDay, streetRewards, type StreetSession } from '@/world/street';
 import { addDeviceCards, loadDeviceCards, type OwnedCard } from './collection';
 import { installId } from './daily';
@@ -16,10 +16,16 @@ const BEST_KEY = 'street-best';
 const NOT_DRIVING_KEY = 'street-not-driving';
 const writes = serialQueue();
 
+/** The saved day, with any card of a retired variant (Glass) in its hand made plain. */
+async function readSession(): Promise<StreetSession | null> {
+  const saved = await readJson<StreetSession | null>(KEY, null);
+  return saved && { ...saved, run: withKnownVariants(data, saved.run) };
+}
+
 /** The day to show (see currentSession), starting today's when there's none: the first look of the day. */
 export function loadStreet(now = Date.now()): Promise<StreetSession> {
   return writes(async () => {
-    const saved = currentSession(await readJson<StreetSession | null>(KEY, null), now);
+    const saved = currentSession(await readSession(), now);
     if (saved) return saved;
     const fresh = newStreetSession(data, streetDay(now), await installId(), now);
     await writeJson(KEY, fresh);
@@ -29,7 +35,7 @@ export function loadStreet(now = Date.now()): Promise<StreetSession> {
 
 /** The day to show without starting one, for Home: null when a new deal is waiting. */
 export async function peekStreet(now = Date.now()): Promise<StreetSession | null> {
-  return currentSession(await readJson<StreetSession | null>(KEY, null), now);
+  return currentSession(await readSession(), now);
 }
 
 /** Whether the player said today that they're not driving (a passenger, on a bike). */
