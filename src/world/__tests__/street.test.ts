@@ -63,6 +63,11 @@ describe('the deal', () => {
     expect(specials.length / finds.length).toBeGreaterThan(SPECIAL_CHANCE * 0.8);
     expect(specials.length / finds.length).toBeLessThan(SPECIAL_CHANCE * 1.2);
     expect(specials.some((f) => f.kind === 'special' && f.upgrade === 'momentum')).toBe(false);
+    // The four suit cards lie on the street together about as often as one other common card.
+    const lying = (ids: string[]) => specials.filter((f) => f.kind === 'special' && ids.includes(f.upgrade)).length;
+    const suits = lying(data.upgrades.filter((u) => u.family === 'suit').map((u) => u.id));
+    expect(suits / lying(['greed'])).toBeGreaterThan(0.6);
+    expect(suits / lying(['greed'])).toBeLessThan(1.6);
     const shiny = finds.flatMap((f) => (f.kind === 'card' && f.card.variant ? [f.card] : []));
     expect(shiny.length / finds.length).toBeGreaterThan(0.03);
     expect(shiny.length / finds.length).toBeLessThan(0.07);
