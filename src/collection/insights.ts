@@ -57,7 +57,6 @@ const TIPS: Record<string, string> = {
   foil: 'The multiplier works on all your chips, so it grows with the size of the hand.',
   holo: 'Chips and multiplier: good in any hand.',
   lucky: 'Half the time it scores twice, along with any bonus card it triggers.',
-  glass: 'Breaking it pays: when it shatters, the next bonus cards you’re offered skip the commons. Play it early in a run.',
   royal: 'Only on Jacks, Queens and Kings. Pairs well with face-card bonus cards.',
   inferno: 'Wants company: the more hearts score with it, the bigger it gets. Build toward ♥ Flushes.',
   gilded: 'Multiplies your whole hand: the bigger the hand, the more it adds.',

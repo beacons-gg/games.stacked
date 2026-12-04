@@ -1,4 +1,4 @@
-import type { DeckVariants } from '@/game';
+import { DEFAULT_GAME_DATA, isKnownVariant, type DeckVariants } from '@/game';
 import { readJson, writeJson } from './kv';
 
 /**
@@ -8,8 +8,10 @@ import { readJson, writeJson } from './kv';
  */
 const KEY = 'deck';
 
-export function loadDeck(): Promise<DeckVariants | null> {
-  return readJson<DeckVariants | null>(KEY, null);
+/** The saved deck, without slots of a retired variant (Glass): those cards play plain again. */
+export async function loadDeck(): Promise<DeckVariants | null> {
+  const deck = await readJson<DeckVariants | null>(KEY, null);
+  return deck && Object.fromEntries(Object.entries(deck).filter(([, v]) => isKnownVariant(DEFAULT_GAME_DATA, v)));
 }
 
 function saveDeck(deck: DeckVariants): Promise<void> {

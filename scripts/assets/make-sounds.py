@@ -53,4 +53,3 @@ write('lose.wav', seq(*[tone([f], 0.2, vol=0.35, decay=6) for f in (392, 349, 31
 write('contribute.wav', seq(tone([523, 784], 0.1, decay=14), tone([659, 988], 0.1, decay=14), tone([784, 1175, 1568], 0.35, vol=0.4, decay=5)))
 # Card variants
 write('lucky.wav', seq(*[tone([f, f * 1.5], 0.05, vol=0.25, decay=30) for f in (1319, 1568, 1976, 2637)]))
-write('shatter.wav', mix(noise(0.35, vol=0.45, decay=11), *[seq([0.0] * int(RATE * d), tone([f], 0.12, vol=0.18, decay=26)) for d, f in ((0.0, 3520), (0.04, 2960), (0.09, 4186), (0.15, 2489))]))

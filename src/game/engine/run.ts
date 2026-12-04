@@ -2,7 +2,7 @@ import type { DeckVariants, GameData, PlayingCard, RunChallenge, RunState, Score
 import { cardFromId, createDeck } from './cards';
 import { getUpgrade, getVariant, resolveEffects, sumRule } from './modifiers';
 import { Rng, seedToState } from './random';
-import { scoreHand, type ScoreContext } from './scoring';
+import { scoreHand } from './scoring';
 import { drawUpgradeOffer } from './upgrades';
 
 /**
@@ -24,6 +24,26 @@ export interface CreateRunOptions {
    * discards (a Street Deal day, whose cards are picked up on the map). One round.
    */
   hand?: PlayingCard[];
+}
+
+/** Whether this version of the game has a variant (a retired one, such as Glass, no longer is). */
+export const isKnownVariant = (data: GameData, id: string) => data.variants.some((v) => v.id === id);
+
+/**
+ * A saved run with any variant this version doesn't know made plain: its deck,
+ * hand and draw pile, and its best hand. A retired variant (Glass) in a run saved
+ * before the update would otherwise stop the run from scoring.
+ */
+export function withKnownVariants(data: GameData, run: RunState): RunState {
+  const plain = (c: PlayingCard): PlayingCard => (!c.variant || isKnownVariant(data, c.variant) ? c : cardFromId(c.id)!);
+  const best = run.stats.bestHand;
+  return {
+    ...run,
+    deckVariants: Object.fromEntries(Object.entries(run.deckVariants).filter(([, v]) => isKnownVariant(data, v))),
+    hand: run.hand.map(plain),
+    drawPile: run.drawPile.map(plain),
+    stats: { ...run.stats, bestHand: best ? { ...best, cards: best.cards.map(plain) } : null },
+  };
 }
 
 /** Which variants a run's deck uses: a challenge's fixed set, unless it allows personal ones. */
@@ -91,10 +111,7 @@ export function totalRounds(data: GameData, run?: Pick<RunState, 'challenge'>): 
 
 /** Each round starts from a freshly shuffled full deck. */
 function startRound(data: GameData, run: RunState, round: number): RunState {
-  const gone = new Set(run.shattered ?? []);
-  const deck = new Rng(seedToState(`${run.seed}:deck:${round}`))
-    .shuffle(createDeck(run.deckVariants))
-    .filter((c) => !gone.has(c.id));
+  const deck = new Rng(seedToState(`${run.seed}:deck:${round}`)).shuffle(createDeck(run.deckVariants));
   const hand = deck.slice(0, data.rules.handSize);
   return {
     ...run,
@@ -106,17 +123,10 @@ function startRound(data: GameData, run: RunState, round: number): RunState {
     drawPile: deck.slice(data.rules.handSize),
     hand,
     offer: null,
-    offerBoost: 0,
     discardedThisRound: 0,
     discardedSinceLastHand: false,
     phase: 'playing',
   };
-}
-
-/** What scoring needs from the run: the run itself, and whether any bonus card offer can still come (Glass breaks only for one). */
-function scoreContext(data: GameData, run: RunState): ScoreContext {
-  const noOffersLeft = !!run.challenge?.scoreAttack || run.round >= totalRounds(data, run) || run.upgrades.length >= data.rules.maxUpgrades;
-  return { ...run, noOffersLeft };
 }
 
 function pickFromHand(run: RunState, cardIds: readonly string[], max: number): PlayingCard[] {
@@ -140,7 +150,7 @@ function refill(data: GameData, hand: PlayingCard[], drawPile: PlayingCard[]) {
 /** What a selection would score, without changing the run. Null if it couldn't be played. */
 export function previewHand(data: GameData, run: RunState, cardIds: readonly string[], chances?: ScoreChance[]): ScoreResult | null {
   try {
-    return scoreHand(data, pickFromHand(run, cardIds, data.rules.maxCardsPerPlay), scoreContext(data, run), chances);
+    return scoreHand(data, pickFromHand(run, cardIds, data.rules.maxCardsPerPlay), run, chances);
   } catch (err) {
     if (err instanceof RuleError) return null;
     throw err;
@@ -172,7 +182,7 @@ export function playHand(
 ): { run: RunState; result: ScoreResult } {
   if (run.playsRemaining <= 0) throw new RuleError('No plays remaining');
   const played = pickFromHand(run, cardIds, data.rules.maxCardsPerPlay);
-  const result = scoreHand(data, played, scoreContext(data, run));
+  const result = scoreHand(data, played, run);
 
   const remaining = run.hand.filter((c) => !played.includes(c));
   const { hand, drawPile } = refill(data, remaining, run.drawPile);
@@ -183,8 +193,6 @@ export function playHand(
     rngState: result.rngState,
     hand,
     drawPile,
-    ...(result.shattered.length ? { shattered: [...(run.shattered ?? []), ...result.shattered] } : {}),
-    offerBoost: (run.offerBoost ?? 0) + result.offerBoost,
     roundScore: run.roundScore + result.score,
     totalScore: run.totalScore + result.score,
     playsRemaining: run.playsRemaining - playCost(data, run),
@@ -211,7 +219,7 @@ export function playHand(
     if (next.round >= totalRounds(data, next)) {
       next = { ...next, phase: 'won', stats: { ...next.stats, endedAt: now } };
     } else {
-      const { offer } = drawUpgradeOffer(data, next.upgrades, seedToState(`${next.seed}:offer:${next.round}`), next.offerBoost);
+      const { offer } = drawUpgradeOffer(data, next.upgrades, seedToState(`${next.seed}:offer:${next.round}`));
       const full = next.upgrades.length >= data.rules.maxUpgrades || offer.length === 0;
       next = full ? startRound(data, next, next.round + 1) : { ...next, offer, phase: 'choosing_upgrade' };
     }
@@ -245,16 +253,15 @@ export function releaseCards(run: RunState, cardIds: readonly string[]): RunStat
   };
 }
 
-/** Where a card is this round: still to draw, in the hand, played or discarded, or shattered for the run. */
-export type CardPlace = 'deck' | 'hand' | 'used' | 'shattered';
+/** Where a card is this round: still to draw, in the hand, or played or discarded. */
+export type CardPlace = 'deck' | 'hand' | 'used';
 
 /** Every one of the 52 cards by id, with where it is this round (each round deals a fresh deck). */
-export function cardPlaces(run: Pick<RunState, 'drawPile' | 'hand' | 'shattered'>): Record<string, CardPlace> {
+export function cardPlaces(run: Pick<RunState, 'drawPile' | 'hand'>): Record<string, CardPlace> {
   const places: Record<string, CardPlace> = {};
   for (const c of createDeck()) places[c.id] = 'used';
   for (const c of run.drawPile) places[c.id] = 'deck';
   for (const c of run.hand) places[c.id] = 'hand';
-  for (const id of run.shattered ?? []) places[id] = 'shattered';
   return places;
 }
 

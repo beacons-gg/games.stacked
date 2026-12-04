@@ -27,7 +27,6 @@ const SOURCES = {
   lose: require('@/../assets/sounds/lose.wav'),
   contribute: require('@/../assets/sounds/contribute.wav'),
   lucky: require('@/../assets/sounds/lucky.wav'),
-  shatter: require('@/../assets/sounds/shatter.wav'),
 } as const;
 
 export type Sound = keyof typeof SOURCES;

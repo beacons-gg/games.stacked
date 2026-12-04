@@ -5,10 +5,7 @@ import { getVariant, matchesCard, matchesHand, resolveEffects, sumRule } from '.
 import { Rng } from './random';
 
 /** The run context that scoring effects can read. A RunState satisfies it. */
-export type ScoreContext = Pick<RunState, 'upgrades' | 'discardedThisRound' | 'discardedSinceLastHand' | 'roundsCleared' | 'rngState'> & {
-  /** No bonus card offer can come after this hand (a raid, a Street Deal day, the last round, a full set): Glass doesn't shatter. */
-  noOffersLeft?: boolean;
-};
+export type ScoreContext = Pick<RunState, 'upgrades' | 'discardedThisRound' | 'discardedSinceLastHand' | 'roundsCleared' | 'rngState'>;
 
 /**
  * Score a played hand. Pure: same inputs, same result, including any random
@@ -17,14 +14,13 @@ export type ScoreContext = Pick<RunState, 'upgrades' | 'discardedThisRound' | 'd
  * Pipeline, always in this order:
  *  1. Determine the combination → base chips and mult.
  *  2. Each scoring card, in play order (plus retriggers, and a Lucky extra):
- *     card chips (rerolled / multiplied), its variant's bonus, then per-card upgrade bonuses;
- *     then a Glass card may shatter (and make the next offer rarer).
+ *     card chips (rerolled / multiplied), its variant's bonus, then per-card upgrade bonuses.
  *  3. Hand-level additive bonuses, in upgrade order.
  *  4. Multipliers: card variants' (play order), then hand-level ones (upgrade order).
  *  5. score = floor(chips × mult).
  *
- * Given `chances`, only what's certain is scored: chance effects (Lucky, Glass,
- * Glitch, Chaos) don't fire and are listed there instead, so a breakdown shown
+ * Given `chances`, only what's certain is scored: chance effects (Lucky, Glitch,
+ * Chaos) don't fire and are listed there instead, so a breakdown shown
  * before playing doesn't give away the luck already decided by the run's seed.
  */
 export function scoreHand(
@@ -78,8 +74,6 @@ export function scoreHand(
   }
 
   // 2. Per-card scoring.
-  const shattered: string[] = [];
-  let offerBoost = 0;
   /** Variant multipliers wait for step 4, so they multiply every additive bonus. */
   const variantX: { source: string; label: string; cardId: string; factor: number }[] = [];
   for (const card of scoring) {
@@ -122,14 +116,6 @@ export function scoreHand(
         else if (effect.type === 'card_mult' && matchesCard(card, effect.filter))
           push({ source: upgrade.id, label: upgrade.name, cardId: card.id, mult: effect.amount });
       }
-    }
-    // Glass: after the card has scored, it may shatter (gone for the rest of the run, and the next offer is rarer).
-    // With no offer left to make rarer it stays whole, but it still rolls, so the hand's later rolls land the same.
-    const glass = variant?.effects.find((e) => e.type === 'shatter_chance');
-    if (glass && !certainOnly(variantChance()) && rng.next() < glass.chance && !ctx.noOffersLeft) {
-      shattered.push(card.id);
-      offerBoost += glass.offerBoost;
-      push({ source: variantSource, label: `${variantLabel} shattered`, cardId: card.id, event: 'shatter' });
     }
   }
 
@@ -186,7 +172,7 @@ export function scoreHand(
     }
   }
 
-  // 4. Multipliers: the cards' own (Glass, Gilded) in play order, then special cards'.
+  // 4. Multipliers: the cards' own (Gilded) in play order, then bonus cards'.
   for (const x of variantX) push({ source: x.source, label: x.label, cardId: x.cardId, xmult: x.factor });
   for (const x of deferredX) push({ source: x.upgradeId, label: x.label, xmult: x.factor });
 
@@ -199,7 +185,5 @@ export function scoreHand(
     score: Math.floor(chips * mult),
     steps,
     rngState: rng.state,
-    shattered,
-    offerBoost,
   };
 }

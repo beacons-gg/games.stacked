@@ -82,7 +82,6 @@ export const variantStyles: Record<string, { edge: string; glow: string; tag: st
   brass: { edge: '#B08A4A', glow: '#B08A4A', tag: 'BRASS' },
   copper: { edge: '#B8683E', glow: '#B8683E', tag: 'COPPER' },
   lucky: { edge: P.sage, glow: '#4F8F5F', tag: 'LUCKY', sheen: ['rgba(134,184,154,0)', 'rgba(239,216,173,0.45)', 'rgba(134,184,154,0)'] },
-  glass: { edge: '#BFD8D4', glow: '#E8F4F2', tag: 'GLASS', sheen: ['rgba(255,255,255,0)', 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0)'] },
   royal: { edge: P.paleGold, glow: P.brass, tag: 'ROYAL', sheen: ['rgba(239,216,173,0)', 'rgba(239,216,173,0.6)', 'rgba(200,166,108,0)'] },
   inferno: { edge: '#D9583F', glow: P.garnet, tag: 'INFERNO', sheen: ['rgba(224,122,110,0)', 'rgba(255,190,120,0.55)', 'rgba(142,47,43,0)'] },
   gilded: { edge: '#F3D27A', glow: '#F3D27A', tag: 'GILDED', sheen: ['rgba(243,210,122,0)', 'rgba(255,244,200,0.8)', 'rgba(243,210,122,0)'] },

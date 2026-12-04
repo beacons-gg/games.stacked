@@ -12,6 +12,13 @@ import type { VariantDefinition } from '../types';
  *
  * Ids are stable: they are written into signed items and saved collections.
  */
+/**
+ * Ids of variants taken out of the game. Never give a new variant one of these:
+ * copies of the old one may still sit on phones and in signed items, and would
+ * come back as the new variant. Copies on phones are dropped as they load.
+ */
+export const RETIRED_VARIANTS = ['glass'];
+
 export const VARIANTS: VariantDefinition[] = [
   // Common: small, so a common pull still does something.
   {
@@ -60,16 +67,6 @@ export const VARIANTS: VariantDefinition[] = [
     description: '1 in 2 chance to score twice.',
     rarity: 'rare',
     effects: [{ type: 'retrigger_chance', chance: 1 / 2 }],
-  },
-  {
-    id: 'glass',
-    name: 'Glass',
-    description: '+2 multiplier when this card scores. 1 in 2 chance it then shatters: gone for this run, and your next bonus card offer is a rarity better.',
-    rarity: 'rare',
-    effects: [
-      { type: 'card_mult', amount: 2 },
-      { type: 'shatter_chance', chance: 1 / 2, offerBoost: 1 },
-    ],
   },
   // Epic.
   {

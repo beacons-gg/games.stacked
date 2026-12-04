@@ -100,7 +100,7 @@ deploy/web/         The web build in Docker
   `seed + round`, never from what the player did earlier. Everyone who plays the same seed sees
   the same cards, which is what makes shared challenges fair:
   `createRun(data, seed, now, { challenge: { id, startingUpgrades } })`. Random card effects
-  (Glitch, Chaos, Lucky, Glass) use a separate stream that is saved with the run.
+  (Glitch, Chaos, Lucky) use a separate stream that is saved with the run.
 - **Partial hands.** Straights and flushes need all five cards. Pairs, three or four of a kind
   and full houses can be played with just the cards that form them; any extra cards are kickers
   and don't score. High Card scores only its highest card. Cards score in the order they were

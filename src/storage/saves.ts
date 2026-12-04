@@ -1,4 +1,4 @@
-import type { HandTypeId, RunState } from '@/game';
+import { DEFAULT_GAME_DATA, withKnownVariants, type HandTypeId, type RunState } from '@/game';
 import { readJson, remove, writeJson } from './kv';
 
 const PROFILE_KEY = 'profile';
@@ -11,7 +11,7 @@ export async function loadRun(slot: RunSlot = 'arcade'): Promise<RunState | null
   const run = await readJson<RunState | null>(runKey(slot), null);
   // Discard saves from an incompatible engine version or finished runs.
   if (!run || run.version !== 1 || run.phase === 'won' || run.phase === 'lost') return null;
-  return { ...run, deckVariants: run.deckVariants ?? {} };
+  return withKnownVariants(DEFAULT_GAME_DATA, { ...run, deckVariants: run.deckVariants ?? {} });
 }
 
 export function saveRun(run: RunState, slot: RunSlot = 'arcade'): Promise<void> {
