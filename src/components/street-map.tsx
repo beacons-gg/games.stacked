@@ -52,6 +52,9 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
         attributionPosition={{ bottom: bottom + 4, right: 8 }}
         // As in WorldMap: an explicit dragPan keeps an Android drag on the map.
         dragPan
+        // Android: a TextureView draws the map in the same frame as the cards (Markers are Android views
+        // moved each map frame); the default SurfaceView shows on its own, so the cards trailed a drag.
+        androidView="texture"
         onRegionDidChange={onMoved ? (e) => e.nativeEvent.userInteraction && onMoved({ lat: e.nativeEvent.center[1], lng: e.nativeEvent.center[0] }) : undefined}
       >
         <Camera ref={camera} initialViewState={{ center: [first.lng, first.lat], zoom: STREET_ZOOM, padding: { top, bottom } }} minZoom={STREET_MIN_ZOOM} maxZoom={STREET_MAX_ZOOM} />
