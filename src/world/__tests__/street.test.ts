@@ -9,7 +9,6 @@ import {
   compass,
   currentSession,
   dayOver,
-  metersToBlock,
   newStreetSession,
   pickupProblem,
   pocketCards,
