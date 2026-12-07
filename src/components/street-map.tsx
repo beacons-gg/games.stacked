@@ -1,5 +1,4 @@
 import { colors, radius, textGlyphs } from '@/theme';
-import { WORLD_CONFIG } from '@/world/config';
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -8,34 +7,37 @@ import {
   ACCURACY_FILL,
   blockKey,
   blockLook,
+  dotData,
+  DOTS,
   GRID_FILL,
   GRID_LINE,
   gridData,
   HINT_H,
+  isFar,
   MAP_CARD_H,
   MAP_CARD_W,
-  NO_PADDING,
   STREET_MAX_ZOOM,
   STREET_MIN_ZOOM,
   STREET_ZOOM,
   type StreetMapBlock,
   type StreetMapProps,
 } from './street-map-shared';
-import { ME_DOT } from './world-map-shared';
+import { ME_DOT, NATIVE_MAP_STYLE } from './world-map-shared';
+import { streetCell } from '@/world/street';
 
 /**
  * The Street Deal map (native): the blocks around the player as a grid, each
  * with today's card lying on it. Web uses street-map.web.tsx.
  */
-export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved, padding = NO_PADDING, style }: StreetMapProps) {
+export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved, far, onFar, top = 0, panel = 0, style }: StreetMapProps) {
   const camera = useRef<CameraRef>(null);
-  // Where the map opens; later centres (and a changed padding) ease in below.
+  // Where the map opens; later centres (and a changed header) ease in below.
   const [first] = useState(center);
-  const { top, bottom } = padding;
   useEffect(() => {
-    camera.current?.easeTo({ center: [center.lng, center.lat], padding: { top, bottom }, duration: 500 });
-  }, [center.lat, center.lng, top, bottom]);
-  const grid = useMemo(() => gridData(blocks, selected), [blocks, selected]);
+    camera.current?.easeTo({ center: [center.lng, center.lat], padding: { top }, duration: 500 });
+  }, [center.lat, center.lng, top]);
+  const grid = useMemo(() => gridData(blocks, selected, far), [blocks, selected, far]);
+  const dots = useMemo(() => dotData(blocks, far), [blocks, far]);
   const circle = useMemo(() => accuracyData(you), [you]);
   // One press handler for every marker, so a marker only redraws when what it shows changes.
   const press = useRef(onBlockPress);
@@ -46,21 +48,30 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
   return (
     <View style={[styles.wrap, style]}>
       <Map
-        mapStyle={WORLD_CONFIG.mapStyle}
+        mapStyle={NATIVE_MAP_STYLE}
         logo={false}
         attribution
-        attributionPosition={{ bottom: bottom + 4, right: 8 }}
+        attributionPosition={{ bottom: panel + 4, right: 8 }}
         // As in WorldMap: an explicit dragPan keeps an Android drag on the map.
         dragPan
         // Android: a TextureView draws the map in the same frame as the cards (Markers are Android views
         // moved each map frame); the default SurfaceView shows on its own, so the cards trailed a drag.
         androidView="texture"
+        // Anywhere on a block picks it, not only its card.
+        onPress={(e) => onPress(streetCell({ lng: e.nativeEvent.lngLat[0], lat: e.nativeEvent.lngLat[1] }))}
+        onRegionIsChanging={(e) => {
+          const now = isFar(e.nativeEvent.zoom, far);
+          if (now !== far) onFar(now);
+        }}
         onRegionDidChange={onMoved ? (e) => e.nativeEvent.userInteraction && onMoved({ lat: e.nativeEvent.center[1], lng: e.nativeEvent.center[0] }) : undefined}
       >
-        <Camera ref={camera} initialViewState={{ center: [first.lng, first.lat], zoom: STREET_ZOOM, padding: { top, bottom } }} minZoom={STREET_MIN_ZOOM} maxZoom={STREET_MAX_ZOOM} />
+        <Camera ref={camera} initialViewState={{ center: [first.lng, first.lat], zoom: STREET_ZOOM, padding: { top } }} minZoom={STREET_MIN_ZOOM} maxZoom={STREET_MAX_ZOOM} />
         <GeoJSONSource id="street-grid" data={grid}>
           <Layer type="fill" id="street-fill" paint={GRID_FILL as never} />
           <Layer type="line" id="street-line" paint={GRID_LINE as never} />
+        </GeoJSONSource>
+        <GeoJSONSource id="street-dots" data={dots}>
+          <Layer type="circle" id="street-dots" paint={DOTS as never} />
         </GeoJSONSource>
         <GeoJSONSource id="street-you" data={circle}>
           <Layer type="fill" id="street-accuracy" paint={ACCURACY_FILL} />
@@ -71,9 +82,7 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
             <View accessibilityLabel="You" style={styles.me} />
           </Marker>
         ) : null}
-        {blocks.map((b) => (
-          <BlockMarker key={b.cell} block={b} selected={b.cell === selected} onPress={onPress} />
-        ))}
+        {far ? null : blocks.map((b) => <BlockMarker key={b.cell} block={b} selected={b.cell === selected} onPress={onPress} />)}
       </Map>
     </View>
   );

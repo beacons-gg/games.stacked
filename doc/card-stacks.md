@@ -116,7 +116,7 @@ map badges keep their own look.
 | LAST | Dropping it gives away the only copy with this back |
 
 - **Where:** cards to pick (Street Deal, stacks, bonus cards), cards to go for (caches, challenge
-  rewards), cards just given (packs, objectives, raids, mystery cards), and LAST when dropping.
+  rewards), cards just given (packs, objectives, raids, mystery cards), and LAST on the card picked to drop.
 - **A variant is its own card:** a Neon 7♥ doesn't make a Foil 7♥ any less new.
 - **The "new" counts** on nearby stacks count new backs too: each back is a card to collect.
 

@@ -22,7 +22,7 @@ const CHOICE_PAD = 5;
 const CHOICE_BORDER = 2;
 
 /** "Wed, Dec 3" for a day key ("2026-12-03"), in the player's calendar. */
-export function dayLabel(day: string): string {
+function dayLabel(day: string): string {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }

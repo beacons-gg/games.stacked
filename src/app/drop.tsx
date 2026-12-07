@@ -201,7 +201,7 @@ export default function DropScreen() {
         <Panel style={styles.chosen}>
           <View>
             <CardWithBack card={entry.playing} width={90} back={entry.back} />
-            {entry.copies === 1 ? <CardSeal seal={LAST_SEAL} cardWidth={90} /> : null}
+            {entry.copies === 1 ? <CardSeal seal={LAST_SEAL} cardWidth={90} delay={150} /> : null}
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={styles.cardName}>{nameOf(entry)}</Text>
@@ -235,7 +235,7 @@ export default function DropScreen() {
                     style={styles.tile}
                   >
                     <CardWithBack card={e.playing} width={48} back={e.back} still />
-                    {e.copies > 1 ? <Text style={styles.copies}>×{e.copies}</Text> : <CardSeal seal={LAST_SEAL} cardWidth={48} />}
+                    {e.copies > 1 ? <Text style={styles.copies}>×{e.copies}</Text> : null}
                   </Pressable>
                 ))}
               </View>
@@ -271,10 +271,9 @@ export default function DropScreen() {
 
 const styles = StyleSheet.create({
   gap: { gap: 10 },
-  // Room for a seal beside the card before it.
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingTop: 6 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { alignItems: 'center' },
-  copies: { position: 'absolute', top: -6, right: 0, backgroundColor: colors.gold, color: colors.bgDeep, fontSize: 10, fontWeight: '900', borderRadius: radius, paddingHorizontal: 4, overflow: 'hidden' },
+  copies: { position: 'absolute', top: -6, right: -6, backgroundColor: colors.gold, color: colors.bgDeep, fontSize: 10, fontWeight: '900', borderRadius: radius, paddingHorizontal: 4, overflow: 'hidden' },
   chosen: { flexDirection: 'row', gap: 14, alignItems: 'center' },
   cardName: { color: colors.text, fontSize: 20, ...titleStyle() },
   warn: { color: colors.gold, fontSize: 13, lineHeight: 18 },

@@ -10,7 +10,9 @@ type Point = { lat: number; lng: number };
 export interface StreetMapBlock extends StreetBlock {
   /** Picked up today. */
   taken: boolean;
-  /** Close enough to pick up now. */
+  /** The player has this card already. */
+  held: boolean;
+  /** Close enough to pick up now, and worth having. */
   reachable: boolean;
   /** The better combination this block's card would bring into reach. */
   hint: HandTypeId | null;
@@ -23,25 +25,28 @@ export interface StreetMapProps {
   you: StreetFix | null;
   blocks: StreetMapBlock[];
   selected: string | null;
+  /** A tap on a block: its card, or anywhere on it. */
   onBlockPress: (cell: string) => void;
   /** The map settled after the player panned or zoomed it: its centre. */
   onMoved?: (center: Point) => void;
-  /**
-   * How much of the map is covered at the top and bottom (the header, the
-   * floating panel): `center` sits in the middle of the rest, and the
-   * attribution stays above the bottom.
-   */
-  padding?: { top: number; bottom: number };
+  /** Zoomed out past where the cards fit: they're drawn as dots. `onFar` says when that changes, so `blocks` can reach further. */
+  far: boolean;
+  onFar: (far: boolean) => void;
+  /** How far the header covers the top of the map: `center` sits in the middle of the rest. */
+  top?: number;
+  /** How far the block panel covers the bottom, while it's open: the attribution stays above it. */
+  panel?: number;
   style?: ViewStyle;
 }
 
-/** The map uncovered. */
-export const NO_PADDING = { top: 0, bottom: 0 };
-
 /** Street level: a block is a few dozen points across, room for its card, and a dozen or so blocks show at once. */
 export const STREET_ZOOM = 15.5;
-export const STREET_MIN_ZOOM = 14.5;
+export const STREET_MIN_ZOOM = 13.5;
 export const STREET_MAX_ZOOM = 18.5;
+
+/** Below this the cards would crowd the screen, so they become dots (and back a little above it, so a pinch held there doesn't flicker). */
+export const FAR_ZOOM = 14.7;
+export const isFar = (zoom: number, was: boolean) => zoom < FAR_ZOOM + (was ? 0.2 : 0);
 
 /** The card lying on a block: its size on the map, in points. */
 export const MAP_CARD_W = 26;
@@ -61,7 +66,7 @@ const SHORT: Record<HandTypeId, string> = {
   four_of_a_kind: 'QUADS',
   straight_flush: 'STR. FLUSH',
 };
-export const hintLabel = (t: HandTypeId) => `↑ ${SHORT[t]}`;
+const hintLabel = (t: HandTypeId) => `↑ ${SHORT[t]}`;
 
 /**
  * How a block's card is drawn, the same on both maps: a playing card (cream,
@@ -112,15 +117,27 @@ const ring = (b: BBox): [number, number][] => [
   [b.minLng, b.minLat],
 ];
 
-/** The blocks as outlines: one in reach glows gold, the selected one is ringed, taken ones fade. */
-export function gridData(blocks: readonly StreetMapBlock[], selected: string | null): GeoJSON.FeatureCollection {
+/** The blocks as outlines: one in reach glows gold, the selected one is ringed, taken ones fade. Far out, only the first two. */
+export function gridData(blocks: readonly StreetMapBlock[], selected: string | null, far: boolean): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
-    features: blocks.map((b) => ({
+    features: (far ? blocks.filter((b) => b.cell === selected || (b.reachable && !b.taken)) : blocks).map((b) => ({
       type: 'Feature',
       id: b.cell,
       properties: { state: b.cell === selected ? 'selected' : b.taken ? 'taken' : b.reachable ? 'reach' : 'plain' },
       geometry: { type: 'Polygon', coordinates: [ring(b.bounds)] },
+    })),
+  };
+}
+
+/** Far out, each card still to pick up as a dot: big for one that would improve the hand, green for a bonus card the player doesn't have, tiny for the rest. */
+export function dotData(blocks: readonly StreetMapBlock[], far: boolean): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: (far ? blocks.filter((b) => !b.taken) : []).map((b) => ({
+      type: 'Feature',
+      properties: { kind: b.hint ? 'hint' : b.held ? 'card' : b.find.kind },
+      geometry: { type: 'Point', coordinates: [b.center.lng, b.center.lat] },
     })),
   };
 }
@@ -144,5 +161,12 @@ export const GRID_LINE = {
   'line-color': ['match', ['get', 'state'], 'selected', palette.cream, palette.brass],
   'line-opacity': ['match', ['get', 'state'], 'reach', 0.95, 'selected', 0.9, 'taken', 0.12, 0.3],
   'line-width': ['match', ['get', 'state'], 'reach', 2, 'selected', 2, 0.7],
+} as const;
+export const DOTS = {
+  'circle-radius': ['match', ['get', 'kind'], 'hint', 6, 'special', 5, 2.5],
+  'circle-color': ['match', ['get', 'kind'], 'hint', palette.paleGold, 'special', palette.sage, palette.cream],
+  'circle-opacity': ['match', ['get', 'kind'], 'card', 0.5, 1],
+  'circle-stroke-color': palette.ink,
+  'circle-stroke-width': ['match', ['get', 'kind'], 'card', 0, 1.5],
 } as const;
 export const ACCURACY_FILL = { 'fill-color': palette.sage, 'fill-opacity': 0.12 } as const;

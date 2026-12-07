@@ -46,12 +46,16 @@ each play (about 25 minutes a day) reaches Uncommon or better on about half its 
 
 `src/app/street.tsx` has two modes over one hand.
 
-- **The street:** a map at street level with each block's card lying on it. Blocks in reach glow
-  gold, taken ones fade with a tick, and a gold **↑ FLUSH** over a card says the better combination
-  it would bring into reach (`wouldMake`). The panel under the map shows the block you're on (or
-  the one you tapped): what it holds, what it would make, how far it is and which way, and **PICK
-  UP** or **SWAP**. With nothing in reach, it points to the nearest card that would improve the
-  hand. **BEST NOW** over the hand reads out the best hand the cards can play.
+- **The street:** a map at street level with each block's card lying on it, with as much room as the
+  screen can give it: the score, the next reward and the plays left are one row at the top, below the
+  notch, Dynamic Island or camera hole (the safe area), and the bonus cards are small beside **PLAY A
+  HAND** (a tap shows what they do). Blocks in reach glow gold, taken ones fade with a tick, and a
+  gold **↑ FLUSH** over a card says the better combination it would bring into reach (`wouldMake`).
+  Tapping a block opens a panel about it: what it holds, what it would make, how far it is and which
+  way, and **PICK UP** or **SWAP**. With no block open, the panel shows only for what the player has
+  to know. **BEST NOW** over the hand reads out the best hand the cards can play.
+- **Zoomed out**, the cards would touch, so they become dots, up to about a mile away: big ones would
+  improve the hand, green ones are bonus cards, tiny ones are the rest. A tap on a block still opens it.
 - **The table:** **PLAY A HAND** brings the score table up over the map with the best hand
   selected, and the hand scores step by step like a run (`useScoringSequence` and `SpecialCardRow`,
   shared with runs). Then it's back to the street.

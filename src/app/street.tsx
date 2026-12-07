@@ -4,12 +4,13 @@
  * cards with the special cards you find, and play it: three hands a day. Then
  * keep one card of your best hand.
  *
- * The screen has two modes over one hand: the street (the map, and what's on
- * the block you're on) and the table (pick cards and play them), which covers
- * the map while it's up. The map takes all of the screen above the hand,
- * under the header and today's score, with the block's panel floating on it. Location is watched only while this screen is open,
- * and never leaves the phone. The map and the panel under it (StreetField)
- * are the only part that follows the position, so a new fix redraws only them.
+ * The screen has two modes over one hand: the street (the map, and the block
+ * you tapped) and the table (pick cards and play them), which covers the map
+ * while it's up. The map takes all of the screen above the hand, under the top
+ * row, with a tapped block's panel floating on it. Location is watched only
+ * while this screen is open, and never leaves the phone. The map and the panel
+ * (StreetField) are the only part that follows the position, so a new fix
+ * redraws only them.
  */
 import { CountUp } from '@/components/effects';
 import { HandCard, type DeckPoint } from '@/components/hand-card';
@@ -22,10 +23,10 @@ import { CardSlot, PlayingCardView } from '@/components/playing-card';
 import { ScoreTable } from '@/components/score-table';
 import { Sheet } from '@/components/sheet';
 import { SoundToggle } from '@/components/sound-toggle';
-import { dayLabel, StreetDayEnd } from '@/components/street-day-end';
+import { StreetDayEnd } from '@/components/street-day-end';
 import { StreetMap } from '@/components/street-map';
-import { hintLabel, type StreetMapBlock } from '@/components/street-map-shared';
-import { Button, Panel, Pips, ProgressBar } from '@/components/ui';
+import { FAR_ZOOM, STREET_MIN_ZOOM, type StreetMapBlock } from '@/components/street-map-shared';
+import { Button, Pips, ProgressBar } from '@/components/ui';
 import { SpecialCardRow, UpgradeCard, UpgradeChip } from '@/components/upgrade-card';
 import { cardLabel, createDeck, DEFAULT_GAME_DATA as data, getUpgrade, getVariant, sortCards, type HandTypeId, type PlayingCard } from '@/game';
 import { scoringView } from '@/hooks/use-scoring';
@@ -39,7 +40,7 @@ import { variantCardName } from '@/utils/names';
 import { goBack, HOME } from '@/utils/navigation';
 import {
   bestHandType,
-  blocksAround,
+  blocksInView,
   compass,
   featuredChallenge,
   formatDistance,
@@ -69,7 +70,6 @@ import { decode } from '@beaconsgg/geo';
 import { router, useIsFocused } from 'expo-router';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -82,6 +82,8 @@ const PANEL_CARD = 34;
 const PANEL_H = 56;
 const PANEL_H_COMPACT = 50;
 const PANEL_GAP = 8;
+/** The top row's background stays solid behind it, however far a notch pushes it down, then fades into the map over this much. */
+const TOP_FADE = 12;
 /** Hands named without "a": "Makes Two Pair", "Makes a Flush". */
 const NO_ARTICLE: HandTypeId[] = ['two_pair', 'three_of_a_kind', 'four_of_a_kind'];
 const makes = (t: HandTypeId) => `Makes ${NO_ARTICLE.includes(t) ? '' : 'a '}${data.hands[t].name}`;
@@ -97,7 +99,7 @@ export default function StreetDealScreen() {
   // Short phones (an iPhone SE, small Androids): tighter spacing, so the map keeps room.
   const compact = height < 740;
   const insets = useSafeAreaInsets();
-  // How far the header and score reach down over the map: the map centres in what's left.
+  // How far the top row reaches down over the map (below the notch, the Dynamic Island or a camera hole): the map centres in what's left.
   const [topH, setTopH] = useState(0);
   // New cards fly into the hand from the panel's card (measured by StreetField).
   const flyFrom = useRef<{ x: number; y: number } | null>(null);
@@ -134,7 +136,7 @@ export default function StreetDealScreen() {
 
   return (
     <View style={styles.safe}>
-      {/* The street: the map under the header and score, with the table over it while a hand is being played. */}
+      {/* The street: the map under the top row, with the table over it while a hand is being played. */}
       <View style={[styles.stage, { width: colWidth }]}>
         <StreetField deal={deal} playing={playing} compact={compact} flyFrom={flyFrom} top={topH} />
         {playing ? (
@@ -151,21 +153,17 @@ export default function StreetDealScreen() {
           </View>
         ) : null}
         <View style={[styles.top, { paddingTop: insets.top }, compact && styles.topCompact]} onLayout={(e) => setTopH(Math.round(e.nativeEvent.layout.height))} pointerEvents="box-none">
-          <LinearGradient colors={[colors.bg, colors.bg, colors.bgClear]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+          <LinearGradient colors={[colors.bg, colors.bg, colors.bgClear]} locations={[0, topH ? 1 - TOP_FADE / topH : 0.8, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
           <View style={styles.header}>
             <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back. Your day is saved." hitSlop={10}>
               <Text style={styles.close}>✕</Text>
             </Pressable>
-            <View style={styles.titleWrap}>
-              <Text style={styles.kicker}>STREET DEAL</Text>
-              <Text style={styles.date}>{dayLabel(session.day)}</Text>
-            </View>
+            <DayScore score={shownScore} playsLeft={run.playsRemaining} over={over} now={now} />
             <View style={styles.headerRight}>
               <SoundToggle />
               <StreetHelp />
             </View>
           </View>
-          <ScoreStrip score={shownScore} playsLeft={run.playsRemaining} over={over} now={now} compact={compact} />
         </View>
       </View>
 
@@ -184,7 +182,7 @@ export default function StreetDealScreen() {
             </Text>
           ) : null}
         </View>
-        <View style={[styles.hand, { gap: GAP, paddingTop: Math.round(cardWidth * (compact ? 0.22 : 0.3)) }]}>
+        <View style={[styles.hand, { gap: GAP, paddingTop: playing ? Math.round(cardWidth * (compact ? 0.22 : 0.3)) : 2 }]}>
           {hand.map((card, i) => {
             const order = selected.indexOf(card.id);
             return (
@@ -208,19 +206,8 @@ export default function StreetDealScreen() {
           ))}
         </View>
 
-        <SpecialCardRow
-          data={data}
-          upgrades={run.upgrades}
-          scoring={scoring}
-          size={slot}
-          star
-          infoHeight={16}
-          idle={
-            !playing && run.upgrades.length === 0 && !over ? (
-              <Text style={styles.upgradeHint}>Bonus cards lie on ★ blocks. Hold up to {data.rules.maxUpgrades}.</Text>
-            ) : null
-          }
-        />
+        {/* In full while a hand is played, where each one shows what it does; small beside the button on the street. */}
+        {playing ? <SpecialCardRow data={data} upgrades={run.upgrades} scoring={scoring} size={slot} star infoHeight={16} /> : null}
 
         {over ? (
           <Button label="Home" variant="secondary" onPress={() => router.replace(HOME)} />
@@ -230,12 +217,10 @@ export default function StreetDealScreen() {
             <Button label="PLAY HAND" sublabel={`${run.playsRemaining} of ${STREET_PLAYS} left today`} style={{ flex: 2.2 }} disabled={deal.busy || !selected.length} onPress={deal.play} />
           </View>
         ) : (
-          <Button
-            label="PLAY A HAND"
-            sublabel={run.hand.length ? `${run.playsRemaining} of ${STREET_PLAYS} left today` : 'pick up cards first'}
-            disabled={!run.hand.length || deal.busy}
-            onPress={() => enterPlay()}
-          />
+          <View style={styles.actions}>
+            <BonusCards upgrades={run.upgrades} />
+            <Button label="PLAY A HAND" style={styles.play} disabled={!run.hand.length || deal.busy} onPress={() => enterPlay()} />
+          </View>
         )}
       </View>
 
@@ -259,11 +244,11 @@ export default function StreetDealScreen() {
 }
 
 /**
- * The street: the map of today's cards around the player, filling the stage,
- * and the panel about the block in focus floating on its bottom edge, with the
+ * The street: the map of today's cards around the player, filling the stage.
+ * Tapping a block opens a panel about it on the map's bottom edge, with the
  * swap sheet. The position lives here, so a new fix redraws only this part of
- * the screen; the map stays up under the table. `top` is how far the header
- * and score cover the map: it centres in the rest.
+ * the screen; the map stays up under the table. `top` is how far the top
+ * row covers the map: it centres in the rest.
  */
 function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; playing: boolean; compact: boolean; flyFrom: DeckPoint; top: number }) {
   const session = deal.session!;
@@ -294,9 +279,12 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
   const fix = useMemo(() => (pos.fix && notDriving ? { ...pos.fix, speed: null } : pos.fix), [pos.fix, notDriving]);
   const current = fix && !fix.stale ? fix : null;
   const center = panned ?? fix ?? home;
-  // The blocks around where the map looks, worked out again only when that moves to another block.
+  // Zoomed out, the cards are dots and there are more of them.
+  const [far, setFar] = useState(false);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  // The blocks on the map at the furthest zoom it shows them as cards, or as dots. Worked out again only when it looks at another block.
   const lookCell = center ? streetCell(center) : null;
-  const around = useMemo(() => (lookCell ? blocksAround(data, session.day, decode(lookCell)) : []), [session.day, lookCell]);
+  const around = useMemo(() => (lookCell && size.width ? blocksInView(data, session.day, decode(lookCell), size, far ? STREET_MIN_ZOOM : FAR_ZOOM) : []), [session.day, lookCell, size, far]);
   const problem = current ? positionProblem(current) : null;
   // Kept the same while the player stays on the same blocks, so the map isn't redrawn on every fix.
   const reachKey = current && !problem ? reachableCells(current).join(',') : '';
@@ -312,39 +300,40 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
   }, [hand, over]);
   const taken = useMemo(() => new Set(session.taken), [session.taken]);
   const toMapBlock = useCallback(
-    (b: StreetBlock): StreetMapBlock => ({
-      ...b,
-      taken: taken.has(b.cell),
-      // In reach and worth having: a block with a card already in hand doesn't glow.
-      reachable: reach.includes(b.cell) && !holds(run, b.find),
-      hint: b.find.kind === 'card' ? (hints.get(b.find.card.id) ?? null) : null,
-    }),
+    (b: StreetBlock): StreetMapBlock => {
+      const held = holds(run, b.find);
+      return {
+        ...b,
+        taken: taken.has(b.cell),
+        held,
+        // A block with a card already in hand doesn't glow.
+        reachable: !held && reach.includes(b.cell),
+        hint: b.find.kind === 'card' ? (hints.get(b.find.card.id) ?? null) : null,
+      };
+    },
     [taken, reach, hints, run],
   );
-  const blocks = useMemo(() => around.map(toMapBlock), [around, toMapBlock]);
-
-  // The block the panel is about: the one tapped on the map, else the nearest one in reach with something for the hand.
-  const auto = over ? null : (reach.find((c) => !taken.has(c) && !holds(run, streetFind(data, session.day, c))) ?? null);
-  const focusCell = picked ?? auto;
-  const focus = useMemo(
-    () => (focusCell ? (blocks.find((b) => b.cell === focusCell) ?? toMapBlock(streetBlock(data, session.day, focusCell))) : null),
-    [focusCell, blocks, toMapBlock, session.day],
-  );
-  // Stepping onto a new block lights it up.
-  const lastAuto = useRef<string | null>(null);
-  const glow = useSharedValue(0);
+  // With the open block, even once the map has moved on from it.
+  const shown = useMemo(() => (picked && !around.some((b) => b.cell === picked) ? [...around, streetBlock(data, session.day, picked)] : around), [around, picked, session.day]);
+  const blocks = useMemo(() => shown.map(toMapBlock), [shown, toMapBlock]);
+  // The block the panel is about: the one tapped on the map.
+  const focus = blocks.find((b) => b.cell === picked) ?? null;
+  // The nearest block in reach with something for the hand: it buzzes when the player steps onto it.
+  const near = over ? null : (reach.find((c) => !taken.has(c) && !holds(run, streetFind(data, session.day, c))) ?? null);
+  const lastNear = useRef<string | null>(null);
   useEffect(() => {
-    // Only a block not lit before: a fix that wobbles out of reach and back doesn't buzz again.
-    if (!auto || auto === lastAuto.current) return;
-    lastAuto.current = auto;
+    // Only a block that hasn't just buzzed: a fix that wobbles out of reach and back doesn't buzz again.
+    if (!near || near === lastNear.current) return;
+    lastNear.current = near;
     haptic.tap();
-    glow.value = withSequence(withTiming(1, { duration: 160 }), withTiming(0, { duration: 900 }));
-  }, [auto, glow]);
-  const glowStyle = useAnimatedStyle(() => ({ borderColor: glow.value > 0.05 ? colors.goldEdge : colors.line, transform: [{ scale: 1 + glow.value * 0.02 }] }));
-
-  // The map keeps its centre clear of the floating panel, and the attribution above it. A fixed height, not the
-  // panel's measured one: that changes with what the panel says, and every change would ease the map.
-  const bottom = (compact ? PANEL_H_COMPACT : PANEL_H) + PANEL_GAP;
+  }, [near]);
+  // With no block open, the panel shows only for something the player has to know.
+  const note = over ? 'over' : (problem ?? (near && !session.taken.length ? 'first' : null));
+  const panelOpen = !playing && (!!focus || (!!note && !!current));
+  // What lies over the bottom of the map, measured: the attribution stays above it.
+  const [panelH, setPanelH] = useState(0);
+  const [cardH, setCardH] = useState(0);
+  const panelSpace = panelOpen ? panelH + PANEL_GAP : 0;
   const panelCard = useRef<View>(null);
   const measureFrom = () =>
     panelCard.current?.measureInWindow((x, y, w, h) => {
@@ -366,7 +355,14 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
     : undefined;
 
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <View
+      style={StyleSheet.absoluteFill}
+      onLayout={(e) => {
+        // Its tallest: the map is shorter while a hand is played, and the blocks needn't be worked out again for that.
+        const { width, height } = e.nativeEvent.layout;
+        setSize((s) => (s.width === width && s.height >= height ? s : { width, height }));
+      }}
+    >
       {/* Once the header has been measured, so the map opens centred in what it leaves, not easing there. */}
       {center && top ? (
         <StreetMap
@@ -374,8 +370,11 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
           you={fix}
           blocks={blocks}
           selected={picked}
-          padding={{ top, bottom }}
-          onBlockPress={(cell) => setPicked((p) => (p === cell ? null : cell))}
+          far={far}
+          onFar={setFar}
+          top={top}
+          panel={panelSpace + (current ? 0 : cardH + PANEL_GAP)}
+          onBlockPress={setPicked}
           onMoved={setPanned}
           style={styles.map}
         />
@@ -391,22 +390,19 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
           <Text style={styles.locateIcon}>◎</Text>
         </Pressable>
       ) : null}
-      {!current ? <LocationCard state={pos.state} onLocate={pos.locate} bottom={bottom + 8} /> : null}
+      {!current ? <LocationCard state={pos.state} onLocate={pos.locate} bottom={panelSpace + PANEL_GAP} onHeight={setCardH} /> : null}
 
-      {playing ? null : (
-        <Animated.View style={[styles.panelWrap, compact && styles.panelWrapCompact, glowStyle]}>
+      {panelOpen ? (
+        <View style={[styles.panelWrap, compact && styles.panelWrapCompact]} onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))}>
           <BlockPanel
             focus={focus}
             pickup={focus ? pickupProblem(data, session, focus, fix, now) : null}
             bestType={deal.bestType}
             compact={compact}
-            manual={!!picked}
             fix={current}
-            problem={problem}
-            over={over}
+            note={note}
             now={now}
             score={session.run.totalScore}
-            blocks={blocks}
             cardRef={panelCard}
             onCardLayout={measureFrom}
             onTake={() => focus && take(focus)}
@@ -415,8 +411,8 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
             onWalk={walkTo && focus ? () => walkTo(focus.center) : undefined}
             onNotDriving={() => setAskDriving(true)}
           />
-        </Animated.View>
-      )}
+        </View>
+      ) : null}
 
       <Sheet visible={askDriving} onClose={() => setAskDriving(false)} closeLabel="Keep it on">
         <Text style={styles.sheetTitle}>Not driving?</Text>
@@ -430,41 +426,72 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
   );
 }
 
-/** Today's score, the plays left, and the next reward tier to reach: a slim card over the top of the map. */
-function ScoreStrip({ score, playsLeft, over, now, compact }: { score: number; playsLeft: number; over: boolean; now: number; compact: boolean }) {
+/** Today's score, the plays left, and the next reward tier to reach: the middle of the top row. */
+function DayScore({ score, playsLeft, over, now }: { score: number; playsLeft: number; over: boolean; now: number }) {
   const { tier, next } = streetTier(score);
-  const reached = rarityColors[tier.rarity];
+  const aim = rarityColors[(over ? tier : (next ?? tier)).rarity];
   return (
-    <Panel style={[styles.strip, compact && styles.stripCompact]}>
-      <View>
-        <Text style={styles.label}>TODAY</Text>
-        <CountUp value={score} format={formatScore} style={compact ? { ...styles.score, ...styles.scoreCompact } : styles.score} duration={600} />
-      </View>
-      <View style={styles.stripRight}>
-        <View style={styles.plays} accessible accessibilityLabel={`${playsLeft} of ${STREET_PLAYS} plays left`}>
-          <Text style={styles.label}>PLAYS</Text>
+    <View style={styles.day}>
+      <View style={styles.dayRow}>
+        <CountUp value={score} format={formatScore} style={styles.score} duration={600} />
+        <Text style={styles.goal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          {over ? (
+            `New deal in ${formatDuration(nextDeal(now) - now)}`
+          ) : (
+            <>
+              <Text style={{ color: aim.edge, fontWeight: '900' }}>{aim.label}</Text>
+              {next ? ` at ${formatScore(next.score)}` : ' reward'}
+            </>
+          )}
+        </Text>
+        <View accessible accessibilityLabel={`${playsLeft} of ${STREET_PLAYS} plays left`}>
           <Pips total={STREET_PLAYS} left={playsLeft} color={colors.chips} />
         </View>
-        {over ? (
-          <Text style={styles.goal} numberOfLines={1}>
-            <Text style={{ color: reached.edge, fontWeight: '900' }}>{reached.label} reward</Text> · new deal in {formatDuration(nextDeal(now) - now)}
-          </Text>
-        ) : next ? (
-          <View style={styles.goalRow}>
-            <Text style={styles.goal} numberOfLines={1}>
-              <Text style={{ color: rarityColors[next.rarity].edge, fontWeight: '900' }}>{rarityColors[next.rarity].label}</Text> at {formatScore(next.score)}
-            </Text>
-            <View style={styles.goalBar}>
-              <ProgressBar fraction={(score - tier.score) / (next.score - tier.score)} color={rarityColors[next.rarity].edge} />
-            </View>
-          </View>
-        ) : (
-          <Text style={styles.goal} numberOfLines={1}>
-            <Text style={{ color: reached.edge, fontWeight: '900' }}>{reached.label}</Text> reward: the best there is
-          </Text>
-        )}
       </View>
-    </Panel>
+      <ProgressBar fraction={next && !over ? (score - tier.score) / (next.score - tier.score) : 1} color={aim.edge} height={4} />
+    </View>
+  );
+}
+
+/** The bonus cards held, small, beside PLAY A HAND while the map has the room. A tap shows what they do. */
+function BonusCards({ upgrades }: { upgrades: string[] }) {
+  const [open, setOpen] = useState(false);
+  const max = data.rules.maxUpgrades;
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`${upgrades.length} of ${max} bonus cards. See what they do`}
+        style={({ pressed }) => [styles.bonus, pressed && { opacity: 0.6 }]}
+      >
+        {upgrades.length ? (
+          <View style={styles.bonusFan}>
+            {upgrades.map((id) => {
+              const u = getUpgrade(data, id);
+              const r = rarityColors[u.rarity];
+              return (
+                <View key={id} style={[styles.bonusCard, { backgroundColor: r.bg, borderColor: r.edge }]}>
+                  <Text allowFontScaling={false} style={styles.bonusIcon} numberOfLines={1} adjustsFontSizeToFit>
+                    {textGlyphs(u.icon)}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+        <Text style={styles.bonusCount}>
+          ★ {upgrades.length}/{max}
+        </Text>
+      </Pressable>
+      <Sheet visible={open} onClose={() => setOpen(false)}>
+        <Text style={styles.sheetTitle}>Your bonus cards</Text>
+        <Text style={text.body}>They score with every hand you play today. Find them on ★ blocks, and hold up to {max}.</Text>
+        {upgrades.map((id) => (
+          <UpgradeCard key={id} upgrade={getUpgrade(data, id)} compact />
+        ))}
+      </Sheet>
+    </>
   );
 }
 
@@ -478,10 +505,10 @@ const LOCATION_COPY: Record<StreetLocationState, { title: string; body: string; 
 };
 
 /** Over the map until the player's position is known: why, and the way to share it. */
-function LocationCard({ state, onLocate, bottom }: { state: StreetLocationState; onLocate: () => void; bottom: number }) {
+function LocationCard({ state, onLocate, bottom, onHeight }: { state: StreetLocationState; onLocate: () => void; bottom: number; onHeight: (height: number) => void }) {
   const copy = LOCATION_COPY[state];
   return (
-    <View style={[styles.locationCard, { bottom }]}>
+    <View style={[styles.locationCard, { bottom }]} onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
       <Text style={styles.locationTitle}>{copy.title}</Text>
       <Text style={styles.locationBody}>{copy.body}</Text>
       {copy.button ? <Button label={copy.button} onPress={onLocate} style={{ alignSelf: 'stretch' }} /> : null}
@@ -510,21 +537,19 @@ function blockDetail(focus: StreetMapBlock, pickup: PickupProblem | null, bestTy
 }
 
 /**
- * What's on the block in focus (the one you're on, or the one you tapped), and
- * the way to pick it up. With no block in focus, where the nearest good one is.
+ * What's on the block the player tapped, and the way to pick it up. With no
+ * block open, what they have to know: the day is done, their position can't
+ * pick anything up, or (until the day's first pickup) how to.
  */
 function BlockPanel({
   focus,
   pickup,
   bestType,
   compact,
-  manual,
   fix,
-  problem,
-  over,
+  note,
   now,
   score,
-  blocks,
   cardRef,
   onCardLayout,
   onTake,
@@ -537,14 +562,11 @@ function BlockPanel({
   pickup: PickupProblem | null;
   bestType: HandTypeId | null;
   compact: boolean;
-  manual: boolean;
   /** The player's current fix (never a stale one). */
   fix: StreetFix | null;
-  problem: ReturnType<typeof positionProblem>;
-  over: boolean;
+  note: 'over' | 'first' | ReturnType<typeof positionProblem>;
   now: number;
   score: number;
-  blocks: StreetMapBlock[];
   cardRef: RefObject<View | null>;
   onCardLayout: () => void;
   onTake: () => void;
@@ -554,33 +576,21 @@ function BlockPanel({
   onNotDriving: () => void;
 }) {
   if (!focus) {
-    if (over) {
+    if (note === 'over') {
       return (
         <Text style={styles.panelNote}>
           Today’s deal is done at <Text style={styles.hintInline}>{formatScore(score)}</Text>. A new one lands on the streets at midnight, in {formatDuration(nextDeal(now) - now)}.
         </Text>
       );
     }
-    if (!fix) return <Text style={styles.panelNote}>Tap any block to see what it holds.</Text>;
-    if (problem)
+    if (note === 'fuzzy' || note === 'moving')
       return (
         <View style={styles.panel}>
-          <Text style={[styles.panelNote, { flex: 1 }]}>{positionNote(problem, fix)}</Text>
-          {problem === 'moving' ? <Button label="NOT DRIVING?" size="sm" variant="secondary" onPress={onNotDriving} /> : null}
+          <Text style={[styles.panelNote, { flex: 1 }]}>{positionNote(note, fix)}</Text>
+          {note === 'moving' ? <Button label="NOT DRIVING?" size="sm" variant="secondary" onPress={onNotDriving} /> : null}
         </View>
       );
-    // Point the way to the nearest card that would make a better hand.
-    const goal = blocks.filter((b) => b.hint && !b.taken).sort((a, b) => metersToBlock(fix, a.bounds) - metersToBlock(fix, b.bounds))[0];
-    return (
-      <Text style={styles.panelNote}>
-        {goal ? (
-          <>
-            Nearest <Text style={styles.hintInline}>{hintLabel(goal.hint!)}</Text>: {formatDistance(metersToBlock(fix, goal.bounds))} {compass(fix, goal.center)}.{' '}
-          </>
-        ) : null}
-        Walk onto a block to pick up its card. Blocks in reach glow gold.
-      </Text>
-    );
+    return <Text style={styles.panelNote}>Tap a gold block to pick up its card.</Text>;
   }
 
   const find = focus.find;
@@ -631,11 +641,9 @@ function BlockPanel({
         </Text>
       </View>
       {action}
-      {manual && !action ? (
-        <Pressable onPress={onClear} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
-          <Text style={styles.panelClose}>✕</Text>
-        </Pressable>
-      ) : null}
+      <Pressable onPress={onClear} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+        <Text style={styles.panelClose}>✕</Text>
+      </Pressable>
     </View>
   );
 }
@@ -694,7 +702,7 @@ function StreetHelp() {
         {`Every block on the map holds a card today, the same for everyone. About 1 block in ${Math.round(1 / SPECIAL_CHANCE)} holds a ★ bonus card, and a few cards are shiny variants. The streets are dealt again at midnight.`}
       </HelpPart>
       <HelpPart title="PICKING UP">
-        {`Walk onto a block, or within ${STREET_REACH_M} m of it, and pick up its card. You start the day with ${POCKET_CARDS} pocket cards and can hold ${data.rules.handSize} cards and ${data.rules.maxUpgrades} bonus cards. Each block once a day. A gold ↑ on a card says what it would make.`}
+        {`Walk onto a block, or within ${STREET_REACH_M} m of it, and it glows gold: tap it to pick up its card. You start the day with ${POCKET_CARDS} pocket cards and can hold ${data.rules.handSize} cards and ${data.rules.maxUpgrades} bonus cards. Each block once a day. A gold ↑ on a card says what it would make. Zoom out to plan a walk: big dots improve your hand, green ones are bonus cards.`}
       </HelpPart>
       <HelpPart title="PLAYING">
         {`You have ${STREET_PLAYS} plays a day. Choose up to ${data.rules.maxCardsPerPlay} of your cards and play them: they score with your bonus cards, then they’re gone, so walk on and build the next hand. The day’s score is the total.`}
@@ -713,28 +721,20 @@ function StreetHelp() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg, alignItems: 'center' },
   stage: { flex: 1, overflow: 'hidden' },
-  top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: SCREEN_PAD, paddingBottom: 14, gap: 8 },
-  topCompact: { gap: 5, paddingBottom: 10 },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: SCREEN_PAD, paddingBottom: 14 },
+  topCompact: { paddingBottom: 10 },
   col: { paddingHorizontal: SCREEN_PAD, paddingTop: 6, gap: 8 },
   colCompact: { gap: 5, paddingTop: 4 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 },
   close: { color: colors.textDim, fontSize: 20, fontWeight: '900', width: 20, textAlign: 'center' },
-  titleWrap: { flex: 1, alignItems: 'center' },
-  kicker: { color: colors.gold, fontSize: 12, fontWeight: '900', letterSpacing: 2.5 },
-  date: { color: colors.textDim, fontSize: 13, ...titleStyle() },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  strip: { flexDirection: 'row', alignItems: 'flex-end', gap: 16, paddingVertical: 8 },
-  stripCompact: { paddingVertical: 6 },
-  stripRight: { flex: 1, alignItems: 'flex-end', gap: 7, paddingBottom: 3 },
-  plays: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   label: { color: colors.textMute, fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
   count: { color: colors.textDim, fontWeight: '700', letterSpacing: 0 },
-  score: { color: colors.text, fontSize: 28, fontWeight: '900', fontVariant: ['tabular-nums'], lineHeight: 32 },
-  scoreCompact: { fontSize: 24, lineHeight: 28 },
-  goalRow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch' },
-  goalBar: { flex: 1 },
-  goal: { color: colors.textDim, fontSize: 12 },
-  // Covers the whole map (the header and score stay over it): the table sits below them.
+  day: { flex: 1, gap: 4, paddingHorizontal: 12 },
+  dayRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  score: { color: colors.text, fontSize: 20, fontWeight: '900', fontVariant: ['tabular-nums'], lineHeight: 24 },
+  goal: { color: colors.textDim, fontSize: 12, flex: 1 },
+  // Covers the whole map (the top row stays over it): the table sits below that.
   table: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, paddingHorizontal: SCREEN_PAD },
   // Full bleed: the stage is the map's frame. Flex, not absolute: maplibre's web CSS makes its container position: relative.
   map: { flex: 1, borderRadius: 0, borderWidth: 0 },
@@ -798,8 +798,14 @@ const styles = StyleSheet.create({
   bestNow: { color: colors.textMute, fontSize: 11, fontWeight: '900', letterSpacing: 0.8, flexShrink: 1 },
   hand: { flexDirection: 'row' },
   bestMark: { height: 3, borderRadius: 2, backgroundColor: colors.gold, marginTop: 4, marginHorizontal: 6 },
-  upgradeHint: { color: colors.textMute, fontSize: 12, textAlign: 'center' },
   actions: { flexDirection: 'row', gap: 8 },
+  play: { flex: 1, minHeight: 46 },
+  bonus: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 4, paddingHorizontal: 10 },
+  bonusFan: { flexDirection: 'row', marginRight: 4 },
+  // Overlapping, so five still leave the button its room.
+  bonusCard: { width: 22, height: 29, marginRight: -6, borderRadius: 3, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  bonusIcon: { color: colors.text, fontSize: 11, fontWeight: '900' },
+  bonusCount: { color: colors.textDim, fontSize: 13, fontWeight: '900' },
   sheetTitle: { color: colors.text, fontSize: 22, ...titleStyle() },
   swapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
 });
