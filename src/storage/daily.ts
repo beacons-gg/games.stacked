@@ -41,7 +41,8 @@ export async function installId(): Promise<string> {
 export interface DailyPack {
   /** The date shown on the pack. */
   period: string;
-  cards: PackCard[];
+  /** `unique`: the card's id in the collection once opened. */
+  cards: (PackCard & { unique: string })[];
   /** Opened, and the next one isn't ready yet: `cards` are the ones just opened. */
   claimed: boolean;
   /** When the next pack is ready (0: one is ready now). */
@@ -64,6 +65,8 @@ async function readClaim(id: string): Promise<Claim | null> {
   return null;
 }
 
+/** Pack number `n`'s cards. The install id keeps packs from two devices apart if they're ever merged. */
+const packCards = (id: string, n: number, seed: string) => drawPack(data, DAILY_PACK, seed).map((c, i) => ({ ...c, unique: `daily:${id}:${n}:${i}` }));
 const seedFor = (id: string, n: number) => `${id}:pack:${n}`;
 
 /** The pack on offer: the next one if it's ready, otherwise the one just opened. */
@@ -72,9 +75,10 @@ export async function todaysPack(now = Date.now()): Promise<DailyPack> {
   const claim = await readClaim(id);
   const readyAt = claim ? claim.openedAt + PACK_COOLDOWN_MS : 0;
   if (claim && now < readyAt) {
-    return { period: dailyPeriod(claim.openedAt), cards: drawPack(data, DAILY_PACK, claim.seed), claimed: true, readyAt };
+    return { period: dailyPeriod(claim.openedAt), cards: packCards(id, claim.opened - 1, claim.seed), claimed: true, readyAt };
   }
-  return { period: dailyPeriod(now), cards: drawPack(data, DAILY_PACK, seedFor(id, claim?.opened ?? 0)), claimed: false, readyAt: 0 };
+  const n = claim?.opened ?? 0;
+  return { period: dailyPeriod(now), cards: packCards(id, n, seedFor(id, n)), claimed: false, readyAt: 0 };
 }
 
 /**
@@ -88,8 +92,7 @@ export async function openTodaysPack(now = Date.now()): Promise<DailyPack> {
   const id = await installId();
   const n = (await readClaim(id))?.opened ?? 0;
   const cards: OwnedCard[] = pack.cards.map((c, i) => ({
-    // The install id keeps packs from two devices apart if they're ever merged.
-    unique: `daily:${id}:${n}:${i}`,
+    unique: c.unique,
     origin: 'device',
     rank: c.playing.rank,
     suit: c.playing.suit,

@@ -284,7 +284,7 @@ export default function RunScreen() {
         />
       ) : null}
 
-      {run.phase === 'choosing_upgrade' ? <UpgradeOffer data={data} run={run} onPick={game.pickUpgrade} /> : null}
+      {run.phase === 'choosing_upgrade' ? <UpgradeOffer data={data} run={run} fresh={game.freshOffer} onPick={game.pickUpgrade} /> : null}
       {run.phase === 'won' || run.phase === 'lost' ? (
         <RunResults
           data={data}

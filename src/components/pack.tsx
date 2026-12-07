@@ -4,17 +4,23 @@
  * that flips from its back to its face.
  */
 import { colors, palette, radius, rarityColors, titleStyle } from '@/theme';
-import { cardFromId, cardId, DEFAULT_GAME_DATA, getVariant, type PlayingCard, type Rank, type Rarity, type Suit } from '@/game';
+import type { Seal } from '@/collection/seals';
+import { cardFromId, cardId, DEFAULT_GAME_DATA, getVariant, type PlayingCard, type Rarity } from '@/game';
+import { loadGivenSeals, type OwnedCard } from '@/storage/collection';
 import { openCard } from '@/utils/navigation';
 import { memo, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import { SAN_JUAN_MAP } from './backs/san-juan-map';
+import { CardSeal } from './card-seal';
 import { PlayingCardView } from './playing-card';
 import { Burst } from './effects';
 import { playSound } from '@/audio/sfx';
 import { haptic } from '@/utils/haptics';
+
+/** How long a card takes to turn over. */
+export const FLIP_MS = 420;
 
 const BIG: Rarity[] = ['epic', 'legendary'];
 
@@ -33,8 +39,9 @@ export function revealFeedback(rarity: Rarity): void {
 }
 
 /**
- * A card you were just given, face-down until tapped (with the reveal's
- * haptic, sound and sparks); a second tap opens its details. `above` and
+ * A card you were just given (it's in the collection), face-down until tapped
+ * (with the reveal's haptic, sound and sparks), then sealed with what it adds
+ * to the collection; a second tap opens its details. `above` and
  * `below` say what to show around it, before and after it's turned.
  */
 export function RevealCard({
@@ -43,12 +50,24 @@ export function RevealCard({
   above,
   below,
 }: {
-  card: { rank: Rank; suit: Suit; variant: string; back?: string };
+  card: OwnedCard;
   width: number;
   above?: (turned: boolean) => ReactNode;
   below?: (turned: boolean) => ReactNode;
 }) {
   const [turned, setTurned] = useState(false);
+  const [seal, setSeal] = useState<Seal | null>(null);
+  // By the card's fields: a screen that reads its card again makes a new object for the same one.
+  const { rank, suit, variant, back, unique } = card;
+  useEffect(() => {
+    let left = false;
+    loadGivenSeals([{ rank, suit, variant, back, unique }]).then(([s]) => {
+      if (!left) setSeal(s);
+    });
+    return () => {
+      left = true;
+    };
+  }, [rank, suit, variant, back, unique]);
   const id = cardId(card.rank, card.suit);
   const rarity = getVariant(DEFAULT_GAME_DATA, card.variant).rarity;
   const turn = () => {
@@ -61,6 +80,7 @@ export function RevealCard({
       {above?.(turned)}
       <View>
         <FlipCard card={cardFromId(id, card.variant)!} rarity={rarity} width={width} revealed={turned} back={card.back} onPress={turn} />
+        {turned && seal ? <CardSeal seal={seal} spoken cardWidth={width} flat delay={FLIP_MS} /> : null}
         {turned ? <RevealBurst rarity={rarity} top={Math.round(width * 0.65)} /> : null}
       </View>
       {below?.(turned)}
@@ -368,7 +388,7 @@ function ClassicBack({ width }: { width: number }) {
 export function FlipCard({ card, rarity, width, revealed, onPress, back }: { card: PlayingCard; rarity: Rarity; width: number; revealed: boolean; onPress?: () => void; back?: string }) {
   const turn = useSharedValue(revealed ? 1 : 0);
   useEffect(() => {
-    turn.value = withTiming(revealed ? 1 : 0, { duration: 420, easing: Easing.inOut(Easing.cubic) });
+    turn.value = withTiming(revealed ? 1 : 0, { duration: FLIP_MS, easing: Easing.inOut(Easing.cubic) });
   }, [revealed, turn]);
   const backStyle = useAnimatedStyle(() => ({
     opacity: turn.value < 0.5 ? 1 : 0,

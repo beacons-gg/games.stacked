@@ -1,11 +1,14 @@
 import type { FrameTier } from '@/cosmetics/catalog';
 import { rankLabel, suitSymbol, type PlayingCard } from '@/game';
-import { colors, suitColors, textGlyphs, variantStyles } from '@/theme';
+import { colors, frameColors, suitColors, textGlyphs, variantStyles } from '@/theme';
 import { Shimmer, StillSheen } from './effects';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { pop, settle } from './motion';
+
+/** How far the back peeks out (right, and above) behind a card `width` wide. */
+export const backPeek = (width: number) => Math.max(6, Math.round(width * 0.2));
 
 interface Props {
   card: PlayingCard;
@@ -29,11 +32,6 @@ function tagFontSize(width: number, tag: string): number | null {
   const size = Math.min(Math.round(width * 0.14), fits);
   return size >= 6 ? size : null;
 }
-
-const FRAME_COLORS: Record<FrameTier, { ring: string; glow: string }> = {
-  silver: { ring: '#D6DAE0', glow: 'rgba(214,218,224,0.7)' },
-  gold: { ring: '#E9C46A', glow: 'rgba(233,196,106,0.9)' },
-};
 
 export function PlayingCardView({ card, width, selected, order, dimmed, pulse = 0, onPress, disabled, frame }: Props) {
   const height = Math.round(width * 1.4);
@@ -122,8 +120,8 @@ function Face({ card, width, frame, order, still }: { card: PlayingCard; width: 
             styles.frame,
             {
               borderRadius: Math.max(8, width * 0.14),
-              borderColor: FRAME_COLORS[frame].ring,
-              shadowColor: FRAME_COLORS[frame].glow,
+              borderColor: frameColors[frame].ring,
+              shadowColor: frameColors[frame].glow,
               borderWidth: frame === 'gold' ? 3 : 2,
             },
           ]}

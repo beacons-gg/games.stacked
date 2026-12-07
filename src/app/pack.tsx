@@ -5,11 +5,12 @@
  * cards, face up, and when the next pack arrives.
  */
 import { playSound } from '@/audio/sfx';
-import { entryKey, groupCollection } from '@/collection/deck';
+import type { Seal } from '@/collection/seals';
 import { backName, DEFAULT_BACK } from '@/cosmetics/catalog';
-import { DAILY_PACK, type PackCard } from '@/collection/packs';
-import { loadAllCards } from '@/storage/collection';
-import { FlipCard, RevealBurst, revealFeedback, SealedPack } from '@/components/pack';
+import { DAILY_PACK } from '@/collection/packs';
+import { loadAllCards, loadGivenSeals } from '@/storage/collection';
+import { CardSeal } from '@/components/card-seal';
+import { FLIP_MS, FlipCard, RevealBurst, revealFeedback, SealedPack } from '@/components/pack';
 import { Screen } from '@/components/layout';
 import { NotificationsPrompt } from '@/components/notifications';
 import { Button } from '@/components/ui';
@@ -32,19 +33,17 @@ export default function PackScreen() {
   const [stage, setStage] = useState<Stage>('loading');
   const [shown, setShown] = useState<boolean[]>([]);
   const [now, setNow] = useState(() => Date.now());
-  // Copies of each card held before this pack, so each reveal can say NEW or "You have 3".
-  const [before, setBefore] = useState<Record<string, number>>({});
+  // What each card adds to the collection as it was before this pack.
+  const [seals, setSeals] = useState<Seal[]>([]);
+  const [spares, setSpares] = useState(0);
 
   useEffect(() => {
-    Promise.all([todaysPack(), loadAllCards()]).then(([p, owned]) => {
-      const counts: Record<string, number> = {};
-      for (const e of groupCollection(data, owned)) counts[entryKey(e.card, e.variant, e.back)] = e.copies;
-      // An opened pack is already in the collection: count it out again.
-      for (const c of p.claimed ? p.cards : []) {
-        const k = entryKey(c.card, c.variant, c.back);
-        counts[k] = Math.max(0, (counts[k] ?? 0) - 1);
-      }
-      setBefore(counts);
+    todaysPack().then(async (p) => {
+      const given = await loadGivenSeals(p.cards.map((c) => ({ ...c.playing, variant: c.variant, back: c.back, unique: c.unique })));
+      // A card from a pack opened earlier may have been dropped since.
+      const held = p.claimed ? new Set((await loadAllCards()).map((o) => o.unique)) : null;
+      setSeals(given);
+      setSpares(given.filter((s, i) => s.copies > 1 && (!held || held.has(p.cards[i].unique))).length);
       setPack(p);
       setShown(p.cards.map(() => p.claimed));
       setStage(p.claimed ? 'done' : 'sealed');
@@ -75,14 +74,6 @@ export default function PackScreen() {
     if (next.every(Boolean)) setTimeout(() => setStage('done'), 700);
   };
 
-  /** How many of this card you have once it's added (earlier copies in the same pack count too). */
-  const haveAfter = (i: number) => {
-    const key = (c: PackCard) => entryKey(c.card, c.variant, c.back);
-    const k = key(pack!.cards[i]);
-    return (before[k] ?? 0) + pack!.cards.slice(0, i + 1).filter((c) => key(c) === k).length;
-  };
-  const spares = pack ? pack.cards.filter((_, i) => haveAfter(i) > 1).length : 0;
-
   const cardW = Math.min(104, Math.floor((Math.min(width, 560) - 32 - 2 * 14) / 3));
   const nextIn = (pack?.readyAt ?? 0) - now;
 
@@ -110,17 +101,20 @@ export default function PackScreen() {
                   const r = rarityColors[c.rarity];
                   return (
                     <View key={c.card} style={styles.slot}>
-                      <FlipCard
-                        back={c.back}
-                        card={c.playing}
-                        rarity={c.rarity}
-                        width={cardW}
-                        revealed={shown[i]}
-                        onPress={stage === 'revealing' && !shown[i] ? () => reveal(i) : shown[i] ? () => openCard(c.card, c.variant, c.back) : undefined}
-                      />
+                      <View>
+                        <FlipCard
+                          back={c.back}
+                          card={c.playing}
+                          rarity={c.rarity}
+                          width={cardW}
+                          revealed={shown[i]}
+                          onPress={stage === 'revealing' && !shown[i] ? () => reveal(i) : shown[i] ? () => openCard(c.card, c.variant, c.back) : undefined}
+                        />
+                        {shown[i] ? <CardSeal seal={seals[i]} spoken cardWidth={cardW} flat delay={FLIP_MS} /> : null}
+                      </View>
                       {shown[i] ? <RevealBurst rarity={c.rarity} top={60} /> : null}
                       {shown[i] ? (
-                        <Animated.View entering={FadeIn.duration(200)} style={styles.caption}>
+                        <Animated.View entering={FadeIn.duration(200)} style={[styles.caption, { maxWidth: cardW }]}>
                           <Text style={[styles.rarity, { color: r.edge }]}>{r.label.toUpperCase()}</Text>
                           <Text style={styles.cardName} numberOfLines={1}>
                             {v.name} {textGlyphs(cardLabel(c.playing))}
@@ -129,7 +123,6 @@ export default function PackScreen() {
                             {v.description}
                           </Text>
                           {c.back !== DEFAULT_BACK ? <Text style={styles.backTag}>{backName(c.back).toUpperCase()} BACK</Text> : null}
-                          {haveAfter(i) === 1 ? <Text style={styles.newTag}>NEW</Text> : <Text style={styles.have}>You have {haveAfter(i)}</Text>}
                         </Animated.View>
                       ) : (
                         <Text style={styles.tapHint}>tap to turn</Text>
@@ -168,12 +161,10 @@ export default function PackScreen() {
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: 18, marginTop: 8 },
-  row: { flexDirection: 'row', gap: 14, justifyContent: 'center' },
+  row: { flexDirection: 'row', gap: 14, justifyContent: 'center', marginTop: 10 },
   slot: { alignItems: 'center', gap: 8 },
-  caption: { alignItems: 'center', gap: 2, maxWidth: 110 },
+  caption: { alignItems: 'center', gap: 2 },
   backTag: { color: colors.gold, fontSize: 9, fontWeight: '900', letterSpacing: 1.2, marginTop: 2 },
-  newTag: { color: colors.gold, fontSize: 10, fontWeight: '900', letterSpacing: 1.2, marginTop: 2 },
-  have: { color: colors.textMute, fontSize: 11, fontWeight: '700', marginTop: 2 },
   spares: { color: colors.gold, fontSize: 13, fontWeight: '700', textAlign: 'center', lineHeight: 19 },
   rarity: { fontSize: 10, fontWeight: '900', letterSpacing: 1.5 },
   cardName: { color: colors.text, fontSize: 15, ...titleStyle() },

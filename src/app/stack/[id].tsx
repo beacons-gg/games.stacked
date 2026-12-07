@@ -9,6 +9,7 @@ import { SessionExpiredError } from '@/beacon/trust';
 import { playSound } from '@/audio/sfx';
 import { IdentityPanel } from '@/components/identity-panel';
 import { Badge, Screen, SectionLabel, text } from '@/components/layout';
+import { CardSeal, SEAL_HELP } from '@/components/card-seal';
 import { CardWithBack } from '@/components/card-with-back';
 import { HelpButton, HelpPart } from '@/components/help';
 import { backName } from '@/cosmetics/catalog';
@@ -16,12 +17,11 @@ import { Button, Panel } from '@/components/ui';
 import { mePin, WorldMap } from '@/components/world-map';
 import { AwayBadge } from '@/components/nearby-cards';
 import { usePlayerPosition } from '@/hooks/use-player-position';
-import { DEFAULT_GAME_DATA as data } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
 import { getPosition } from '@/location/position';
 import { loadStackWin, spendStackWin } from '@/storage/stack-wins';
-import { entryKey, ownedKeys } from '@/collection/deck';
-import { loadAllCards } from '@/storage/collection';
+import { describeSeal, type Seal } from '@/collection/seals';
+import { useSealFor } from '@/hooks/use-seal-for';
 import { loadRun } from '@/storage/saves';
 import { colors, radius, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
@@ -46,9 +46,9 @@ export default function StackScreen() {
   const [taken, setTaken] = useState<StackCard | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [mine, setMine] = useState<Set<string>>(new Set());
+  const sealFor = useSealFor();
   const { you, remember } = usePlayerPosition();
-  const isNew = (c: StackCard) => !mine.has(entryKey(playingCardOf(c.card).id, c.card.variant, c.card.back));
+  const sealOf = (c: StackCard) => sealFor({ ...c.card, unique: c.unique });
   const details = (c: StackCard) => openCard(playingCardOf(c.card).id, c.card.variant, c.card.back);
 
   const load = useCallback(async () => {
@@ -69,7 +69,6 @@ export default function StackScreen() {
       load();
       loadStackWin(id).then((w) => setWon(!!w));
       loadRun(`challenge:stack:${id}`).then((r) => setSaved(!!r));
-      loadAllCards().then((cards) => setMine(ownedKeys(data, cards)));
     }, [id, load]),
   );
 
@@ -168,6 +167,7 @@ export default function StackScreen() {
 
   const n = stack.cards.length;
   const pickedCard = stack.cards.find((c) => c.unique === picked);
+  const pickedSeal = pickedCard && sealOf(pickedCard);
   return (
     <Screen kicker="CARD STACK" title={`${plural(n, 'card', 'cards')} to win`} right={<StackHelp />}>
       <View style={styles.row}>
@@ -185,7 +185,7 @@ export default function StackScreen() {
                 <StackTile
                   key={c.unique}
                   c={c}
-                  isNew={isNew(c)}
+                  seal={sealOf(c)}
                   picked={picked === c.unique}
                   onPress={() => {
                     haptic.select();
@@ -197,6 +197,7 @@ export default function StackScreen() {
             {pickedCard ? (
               <Pressable onPress={() => details(pickedCard)} accessibilityRole="button" hitSlop={6}>
                 <Text style={styles.pickedName}>{nameOf(pickedCard)}</Text>
+                {pickedSeal ? <Text style={[text.small, styles.pickedSeal]}>{describeSeal(pickedSeal)}</Text> : null}
                 <Text style={styles.detailsLink}>See it up close ›</Text>
               </Pressable>
             ) : null}
@@ -224,7 +225,7 @@ export default function StackScreen() {
           <Panel style={styles.gap}>
             <View style={styles.grid}>
               {stack.cards.map((c) => (
-                <StackTile key={c.unique} c={c} isNew={isNew(c)} onPress={() => details(c)} />
+                <StackTile key={c.unique} c={c} seal={sealOf(c)} onPress={() => details(c)} />
               ))}
             </View>
           </Panel>
@@ -247,26 +248,24 @@ const TILE_CARD = 52;
 
 /**
  * A card in the stack. Every tile is the same size (the card with its back
- * peeking out, then one line: NEW or HAVE, ★ for an official card), so the
+ * peeking out and its seal, then a line for an official card's ★), so the
  * rows line up like the collection's. Picking (after a win) rings the tile;
  * otherwise a tap opens the card up close.
  */
-function StackTile({ c, isNew, picked, onPress }: { c: StackCard; isNew: boolean; picked?: boolean; onPress: () => void }) {
+function StackTile({ c, seal, picked, onPress }: { c: StackCard; seal: Seal | null; picked?: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole={picked === undefined ? 'button' : 'radio'}
       aria-checked={picked}
-      accessibilityLabel={`${nameOf(c)}${c.official ? ', official' : ''}${isNew ? ', new to you' : ', you have it'}`}
+      accessibilityLabel={`${nameOf(c)}${c.official ? ', official' : ''}${seal ? `. ${describeSeal(seal)}` : ''}`}
       style={({ pressed }) => [styles.pick, picked && styles.pickOn, pressed && { opacity: 0.7 }]}
     >
       <View pointerEvents="none">
         <CardWithBack card={playingCardOf(c.card)} width={TILE_CARD} back={c.card.back} />
+        {seal ? <CardSeal seal={seal} cardWidth={TILE_CARD} /> : null}
       </View>
-      <Text style={isNew ? styles.newTag : styles.haveTag}>
-        {c.official ? '★ ' : ''}
-        {isNew ? 'NEW' : 'HAVE'}
-      </Text>
+      <Text style={styles.official}>{c.official ? '★' : ' '}</Text>
     </Pressable>
   );
 }
@@ -275,7 +274,7 @@ function StackHelp() {
   return (
     <HelpButton title="Card stacks">
       <HelpPart title="WIN A CARD">{`Spare cards players dropped near here. Clear a ${PICKUP_ROUNDS}-round run within ${formatDistance(PICKUP_RADIUS_M)} of the stack, then pick any card still in it. First come, first served.`}</HelpPart>
-      <HelpPart title="NEW AND HAVE">NEW: you don’t have this card with this back yet. ★: an official card, from a challenge or a cache. Tap a card to turn it over and see what it does.</HelpPart>
+      <HelpPart title="SEALS">{`${SEAL_HELP} ★: an official card, from a challenge or a cache. Tap a card to see what it does.`}</HelpPart>
       <HelpPart title="WHERE IT IS">Stacks sit in the middle of a block-sized map square, never where someone stood. They live on a Beacon server; when the last card is taken, the stack closes.</HelpPart>
     </HelpButton>
   );
@@ -286,9 +285,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   pick: { padding: 3, borderRadius: radius, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', gap: 3 },
-  newTag: { color: colors.gold, fontSize: 9, fontWeight: '900', letterSpacing: 1 },
-  haveTag: { color: colors.textMute, fontSize: 9, fontWeight: '900', letterSpacing: 1 },
+  official: { color: colors.gold, fontSize: 9, fontWeight: '900' },
   pickOn: { borderColor: colors.gold },
+  pickedSeal: { textAlign: 'center' },
   detailsLink: { color: colors.gold, fontSize: 13, fontWeight: '800', textAlign: 'center', marginTop: 2 },
   pickedName: { color: colors.text, fontSize: 18, textAlign: 'center', ...titleStyle() },
   cardName: { color: colors.text, fontSize: 22, ...titleStyle() },

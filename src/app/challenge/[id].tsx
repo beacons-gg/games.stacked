@@ -1,4 +1,5 @@
 import { collectReward, sendContribution, SessionExpiredError } from '@/beacon/challenges';
+import { CardSeal } from '@/components/card-seal';
 import { PlayerTag } from '@/components/avatar';
 import { HelpButton, HelpPart } from '@/components/help';
 import { ChallengeProgress } from '@/components/challenge-progress';
@@ -9,6 +10,7 @@ import { Button, Panel } from '@/components/ui';
 import { UpgradeChip } from '@/components/upgrade-card';
 import { cardFromId, cardId, cardLabel, DEFAULT_GAME_DATA, getUpgrade, getVariant, rankLabel, scoreHand, type Rank, type Suit } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
+import { useSealFor } from '@/hooks/use-seal-for';
 import { useChallenge } from '@/hooks/use-challenge';
 import { contributedBy, loadContributions, type Contribution, type OwnedCard } from '@/storage/collection';
 import { useBlockedPlayers } from '@/storage/blocked';
@@ -56,6 +58,7 @@ export default function ChallengeScreen() {
   const myDid = beacon.wallet?.account.did ?? null;
   const live = useChallenge(def, myDid);
   const blocked = useBlockedPlayers();
+  const sealOf = useSealFor();
   const [allContributions, setContributions] = useState<Contribution[]>([]);
   const [hasSavedRun, setHasSavedRun] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -230,9 +233,14 @@ export default function ChallengeScreen() {
           const t = progress?.tiers[i];
           const card = { id: cardId(tier.card.rank, tier.card.suit), rank: tier.card.rank, suit: tier.card.suit, variant: tier.card.variant };
           const owned = !!t?.mine || !!wonNow?.some((c) => c.variant === tier.card.variant && c.rank === tier.card.rank && c.suit === tier.card.suit);
+          // While there's one to win: what it would add to the collection.
+          const seal = t && !owned && (!t.reached || t.left > 0) ? sealOf(tier.card) : null;
           return (
             <View key={tier.pool} style={styles.rewardRow}>
-              <PlayingCardView card={card} width={56} dimmed={!owned && !t?.reached} onPress={() => openCard(card.id, tier.card.variant, tier.card.back)} />
+              <View>
+                <PlayingCardView card={card} width={56} dimmed={!owned && !t?.reached} onPress={() => openCard(card.id, tier.card.variant, tier.card.back)} />
+                {seal ? <CardSeal seal={seal} spoken cardWidth={56} flat /> : null}
+              </View>
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={styles.rewardName}>
                   {tierCardName(tier)} <Text style={text.small}>{i === 0 ? 'at' : 'stretch goal'} {formatScore(tier.goal)}</Text>

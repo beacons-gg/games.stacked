@@ -1,5 +1,7 @@
+import { describeSeal } from '@/collection/seals';
 import { backName, STREET_BACK } from '@/cosmetics/catalog';
 import { cardLabel, DEFAULT_GAME_DATA as data, getVariant } from '@/game';
+import { useSealFor } from '@/hooks/use-seal-for';
 import { colors, formatScore, rarityColors, textGlyphs, titleStyle, variantStyles } from '@/theme';
 import { variantCardName } from '@/utils/names';
 import { openCard } from '@/utils/navigation';
@@ -7,6 +9,7 @@ import { formatDuration, nextDeal, streetDay, streetTier, type StreetReward, typ
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
+import { CardSeal } from './card-seal';
 import { cardWidthIn, CardWithBack } from './card-with-back';
 import { Burst, CountUp } from './effects';
 import { text } from './layout';
@@ -59,6 +62,9 @@ export function StreetDayEnd({
   const today = session.day === streetDay(now);
   const chosen = rewards.find((r) => r.card.id === session.kept);
   const picked = rewards.find((r) => r.card.id === pick);
+  const sealFor = useSealFor();
+  const sealOf = (r: StreetReward) => sealFor({ ...r.card, back: STREET_BACK });
+  const pickedSeal = picked && sealOf(picked);
   const n = Math.max(1, rewards.length);
   const cardWidth = Math.max(32, Math.min(72, cardWidthIn((rowWidth - (n - 1) * GAP) / n - 2 * (CHOICE_PAD + CHOICE_BORDER))));
 
@@ -117,16 +123,20 @@ export function StreetDayEnd({
             {rowWidth
               ? rewards.map((r, i) => {
                   const on = pick === r.card.id;
+                  const seal = sealOf(r);
                   return (
                     <Animated.View key={r.card.id} entering={FadeInDown.delay(150 + i * 80).duration(240)}>
                       <Pressable
                         onPress={() => setPick(r.card.id)}
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
-                        accessibilityLabel={`${getVariant(data, r.card.variant).name} ${cardLabel(r.card)}, ${rarityColors[r.rarity].label}`}
+                        accessibilityLabel={`${getVariant(data, r.card.variant).name} ${cardLabel(r.card)}, ${rarityColors[r.rarity].label}${seal ? `. ${describeSeal(seal)}` : ''}`}
                         style={[styles.choice, on && styles.choiceOn]}
                       >
-                        <CardWithBack card={r.card} width={cardWidth} back={STREET_BACK} />
+                        <View>
+                          <CardWithBack card={r.card} width={cardWidth} back={STREET_BACK} />
+                          {seal ? <CardSeal seal={seal} cardWidth={cardWidth} delay={450 + i * 80} /> : null}
+                        </View>
                         {/* The variant's tag is on the card; its rarity shows as a bar under it. */}
                         <View style={[styles.rarityBar, { backgroundColor: rarityColors[r.rarity].edge }]} />
                       </Pressable>
@@ -141,6 +151,7 @@ export function StreetDayEnd({
                 <Text style={{ color: variantStyles[picked.card.variant]?.edge ?? colors.text, fontWeight: '900' }}>{variantCardName(picked.card.variant, picked.card)}</Text>
                 <Text style={{ color: rarityColors[picked.rarity].edge, fontWeight: '800' }}> · {rarityColors[picked.rarity].label}</Text>
                 {`\n${textGlyphs(getVariant(data, picked.card.variant).description)}`}
+                {pickedSeal ? <Text style={styles.sealNote}>{`\n${describeSeal(pickedSeal)}`}</Text> : null}
               </>
             ) : (
               'Tap a card to see what it does.'
@@ -162,11 +173,12 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', gap: 8, marginTop: 4 },
   body: { ...text.body, textAlign: 'center' },
   best: { color: colors.gold, fontSize: 14, fontWeight: '900', letterSpacing: 2, textAlign: 'center' },
-  offer: { flexDirection: 'row', justifyContent: 'center', gap: GAP, marginVertical: 6, minHeight: 60 },
+  offer: { flexDirection: 'row', justifyContent: 'center', gap: GAP, marginTop: 12, marginBottom: 6, minHeight: 60 },
   choice: { alignItems: 'center', gap: 3, padding: CHOICE_PAD, borderRadius: 6, borderWidth: CHOICE_BORDER, borderColor: 'transparent' },
   choiceOn: { borderColor: colors.goldEdge, backgroundColor: colors.panelHi, transform: [{ translateY: -4 }] },
   rarityBar: { height: 3, borderRadius: 2, alignSelf: 'stretch', marginHorizontal: 6 },
-  choiceDetail: { color: colors.textDim, fontSize: 13, lineHeight: 19, textAlign: 'center', minHeight: 38 },
+  choiceDetail: { color: colors.textDim, fontSize: 13, lineHeight: 19, textAlign: 'center', minHeight: 57 },
+  sealNote: { color: colors.gold, fontWeight: '700' },
   kept: { alignItems: 'center', gap: 10, marginTop: 6 },
   burst: { position: 'absolute', left: 0, right: 0, top: '45%', alignItems: 'center' },
   wide: { alignSelf: 'stretch', marginTop: 6 },

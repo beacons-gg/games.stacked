@@ -103,6 +103,8 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
   const [run, setRun] = useState<RunState | null>(null);
   const { selected, setSelected, toggle: toggleCard, clear: clearSelection } = useSelection(data.rules.maxCardsPerPlay);
   const [runEnd, setRunEnd] = useState<RunEnd | null>(null);
+  /** Bonus cards on offer that the player had never met. */
+  const [freshOffer, setFreshOffer] = useState<string[]>([]);
   const objectives = useObjectiveQueue();
   const announce = objectives.announce;
   /** A finished run's record, started when the hand was played. */
@@ -122,7 +124,10 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
         await saveRun(next, slot);
         if (!cancelled) router.setParams({ mode: 'continue' });
       }
-      if (next.offer) noteOffer(next.offer);
+      if (next.offer) {
+        const fresh = await noteOffer(next.offer);
+        if (!cancelled) setFreshOffer(fresh);
+      }
     })();
     return () => {
       cancelled = true;
@@ -140,7 +145,8 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
     if (next.phase === 'choosing_upgrade') {
       haptic.success();
       playSound('clear');
-      if (next.offer) noteOffer(next.offer);
+      setFreshOffer([]);
+      if (next.offer) noteOffer(next.offer).then(setFreshOffer);
     } else if (next.phase === 'won' || next.phase === 'lost') {
       if (next.phase === 'won') {
         haptic.success();
@@ -240,6 +246,7 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
     preview,
     scoring,
     runEnd,
+    freshOffer,
     busy,
     /** Cards being discarded, on their way off the hand. */
     tossing,

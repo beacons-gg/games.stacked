@@ -23,10 +23,13 @@ export function Overlay({ children }: { children: ReactNode }) {
 export function UpgradeOffer({
   data,
   run,
+  fresh,
   onPick,
 }: {
   data: GameData;
   run: RunState;
+  /** The ones the player has never met: sealed NEW. */
+  fresh: readonly string[];
   onPick: (id: string | null) => void;
 }) {
   return (
@@ -44,7 +47,7 @@ export function UpgradeOffer({
       <View style={styles.offer}>
         {(run.offer ?? []).map((id, i) => (
           <Animated.View key={id} entering={FadeInDown.delay(100 + i * 70).duration(220)}>
-            <UpgradeCard upgrade={getUpgrade(data, id)} onPress={() => onPick(id)} />
+            <UpgradeCard upgrade={getUpgrade(data, id)} fresh={fresh.includes(id)} onPress={() => onPick(id)} />
           </Animated.View>
         ))}
       </View>

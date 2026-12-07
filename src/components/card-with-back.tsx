@@ -3,10 +3,7 @@ import type { PlayingCard } from '@/game';
 import { colors } from '@/theme';
 import { StyleSheet, Text, View } from 'react-native';
 import { CardBack } from './pack';
-import { PlayingCardView, StillCard } from './playing-card';
-
-/** How far the back peeks out (right, and above) behind a card `width` wide. */
-export const backPeek = (width: number) => Math.max(6, Math.round(width * 0.2));
+import { backPeek, PlayingCardView, StillCard } from './playing-card';
 
 /** The card's width when it and its peeking back fill `outer` points. */
 export const cardWidthIn = (outer: number) => Math.floor(outer / 1.2);

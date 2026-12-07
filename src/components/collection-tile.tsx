@@ -6,8 +6,8 @@ import { variantCardName } from '@/utils/names';
 import { openCard } from '@/utils/navigation';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { backPeek, cardWidthIn, CardWithBack, CornerMark } from './card-with-back';
-import { CardSlot } from './playing-card';
+import { cardWidthIn, CardWithBack, CornerMark } from './card-with-back';
+import { backPeek, CardSlot } from './playing-card';
 
 /**
  * Collection grid tiles. Every tile is the same size (the card, its back
