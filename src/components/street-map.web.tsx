@@ -14,10 +14,12 @@ import {
   GRID_FILL,
   GRID_LINE,
   gridData,
+  detailAt,
   HINT_H,
-  isFar,
   MAP_CARD_H,
   MAP_CARD_W,
+  SMALL_CARD_H,
+  SMALL_CARD_W,
   STREET_MAX_ZOOM,
   STREET_MIN_ZOOM,
   STREET_ZOOM,
@@ -28,7 +30,7 @@ import { ME_DOT } from './world-map-shared';
 import { streetCell } from '@/world/street';
 
 /** The Street Deal map (web): maplibre-gl with the same grid and cards as the native map. */
-export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved, far, onFar, top = 0, panel = 0, style }: StreetMapProps) {
+export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved, detail, onDetail, top = 0, panel = 0, style }: StreetMapProps) {
   const container = useRef<View>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const loaded = useRef(false);
@@ -36,17 +38,17 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
   const me = useRef<maplibregl.Marker | null>(null);
   const press = useRef(onBlockPress);
   const moved = useRef(onMoved);
-  const setFar = useRef(onFar);
+  const setDetail = useRef(onDetail);
   useEffect(() => {
     press.current = onBlockPress;
     moved.current = onMoved;
-    setFar.current = onFar;
-  }, [onBlockPress, onMoved, onFar]);
+    setDetail.current = onDetail;
+  }, [onBlockPress, onMoved, onDetail]);
   // The latest data, for the layers added once the style has loaded.
-  const latest = useRef({ blocks, selected, you, far });
+  const latest = useRef({ blocks, selected, you, detail });
   useEffect(() => {
-    latest.current = { blocks, selected, you, far };
-  }, [blocks, selected, you, far]);
+    latest.current = { blocks, selected, you, detail };
+  }, [blocks, selected, you, detail]);
 
   useEffect(() => {
     const el = container.current as unknown as HTMLElement | null;
@@ -66,19 +68,19 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
     const markers = cards.current;
     m.on('load', () => {
       el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
-      const { blocks: b, selected: s, you: y, far: f } = latest.current;
-      m.addSource('street-grid', { type: 'geojson', data: gridData(b, s, f) });
+      const { blocks: b, selected: s, you: y, detail: d } = latest.current;
+      m.addSource('street-grid', { type: 'geojson', data: gridData(b, s, d) });
       m.addLayer({ id: 'street-fill', type: 'fill', source: 'street-grid', paint: GRID_FILL as never });
       m.addLayer({ id: 'street-line', type: 'line', source: 'street-grid', paint: GRID_LINE as never });
-      m.addSource('street-dots', { type: 'geojson', data: dotData(b, f) });
+      m.addSource('street-dots', { type: 'geojson', data: dotData(b, d) });
       m.addLayer({ id: 'street-dots', type: 'circle', source: 'street-dots', paint: DOTS as never });
       m.addSource('street-you', { type: 'geojson', data: accuracyData(y) });
       m.addLayer({ id: 'street-accuracy', type: 'fill', source: 'street-you', paint: ACCURACY_FILL });
       loaded.current = true;
     });
     m.on('zoom', () => {
-      const now = isFar(m.getZoom(), latest.current.far);
-      if (now !== latest.current.far) setFar.current(now);
+      const now = detailAt(m.getZoom(), latest.current.detail);
+      if (now !== latest.current.detail) setDetail.current(now);
     });
     // Anywhere on a block picks it, not only its card.
     m.on('click', (e) => press.current(streetCell(e.lngLat)));
@@ -113,18 +115,19 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
     const m = map.current;
     if (!m) return;
     if (loaded.current) {
-      (m.getSource('street-grid') as maplibregl.GeoJSONSource | undefined)?.setData(gridData(blocks, selected, far));
-      (m.getSource('street-dots') as maplibregl.GeoJSONSource | undefined)?.setData(dotData(blocks, far));
+      (m.getSource('street-grid') as maplibregl.GeoJSONSource | undefined)?.setData(gridData(blocks, selected, detail));
+      (m.getSource('street-dots') as maplibregl.GeoJSONSource | undefined)?.setData(dotData(blocks, detail));
     }
     // Markers are kept by block and redrawn only when what they show changes.
     const seen = new Set<string>();
-    for (const b of far ? [] : blocks) {
+    const small = detail === 'small';
+    for (const b of detail === 'dot' ? [] : blocks) {
       seen.add(b.cell);
-      const key = blockKey(b, b.cell === selected);
+      const key = `${small}|${blockKey(b, b.cell === selected)}`;
       const had = cards.current.get(b.cell);
       if (had?.key === key) continue;
       had?.marker.remove();
-      const marker = new maplibregl.Marker({ element: cardElement(b, b.cell === selected, () => press.current(b.cell)), anchor: 'center' }).setLngLat([b.center.lng, b.center.lat]).addTo(m);
+      const marker = new maplibregl.Marker({ element: cardElement(b, small, b.cell === selected, () => press.current(b.cell)), anchor: 'center' }).setLngLat([b.center.lng, b.center.lat]).addTo(m);
       cards.current.set(b.cell, { marker, key });
     }
     for (const [cell, { marker }] of cards.current) {
@@ -132,7 +135,7 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
       marker.remove();
       cards.current.delete(cell);
     }
-  }, [blocks, selected, far]);
+  }, [blocks, selected, detail]);
 
   useEffect(() => {
     const m = map.current;
@@ -167,7 +170,7 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
 }
 
 /** A block's card as a DOM marker: the same look as the native BlockMarker. */
-function cardElement(block: StreetMapBlock, selected: boolean, onPress: () => void): HTMLElement {
+function cardElement(block: StreetMapBlock, small: boolean, selected: boolean, onPress: () => void): HTMLElement {
   const look = blockLook(block, selected);
   const el = document.createElement('button');
   el.type = 'button';
@@ -176,8 +179,8 @@ function cardElement(block: StreetMapBlock, selected: boolean, onPress: () => vo
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    width: '72px',
-    padding: `0 0 ${HINT_H}px`,
+    width: small ? `${SMALL_CARD_W}px` : '72px',
+    padding: small ? '0' : `0 0 ${HINT_H}px`,
     background: 'none',
     border: 'none',
     cursor: 'pointer',
@@ -191,7 +194,7 @@ function cardElement(block: StreetMapBlock, selected: boolean, onPress: () => vo
 
   const hintRow = document.createElement('div');
   Object.assign(hintRow.style, { height: `${HINT_H}px`, display: 'flex', alignItems: 'flex-end' });
-  if (look.hint) {
+  if (look.hint && !small) {
     const hint = document.createElement('div');
     hint.textContent = look.hint;
     Object.assign(hint.style, {
@@ -207,24 +210,24 @@ function cardElement(block: StreetMapBlock, selected: boolean, onPress: () => vo
     });
     hintRow.appendChild(hint);
   }
-  el.appendChild(hintRow);
+  if (!small) el.appendChild(hintRow);
 
   const card = document.createElement('div');
   Object.assign(card.style, {
     position: 'relative',
-    width: `${MAP_CARD_W}px`,
-    height: `${MAP_CARD_H}px`,
+    width: `${small ? SMALL_CARD_W : MAP_CARD_W}px`,
+    height: `${small ? SMALL_CARD_H : MAP_CARD_H}px`,
     boxSizing: 'border-box',
     borderRadius: '3px',
     background: look.face,
-    border: `${look.edgeWidth}px solid ${look.edge}`,
+    border: `${small ? Math.min(look.edgeWidth, 2) : look.edgeWidth}px solid ${look.edge}`,
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
     opacity: block.taken ? '0.35' : '1',
-    transform: look.lit ? 'scale(1.15)' : 'none',
-    boxShadow: look.lit ? `0 0 10px ${colors.goldEdge}` : '0 1px 3px rgba(0,0,0,0.6)',
+    transform: look.lit && !small ? 'scale(1.15)' : 'none',
+    boxShadow: look.lit && !small ? `0 0 10px ${colors.goldEdge}` : '0 1px 3px rgba(0,0,0,0.6)',
   });
   const line = (text: string, size: number, color: string) => {
     const t = document.createElement('div');
@@ -232,9 +235,14 @@ function cardElement(block: StreetMapBlock, selected: boolean, onPress: () => vo
     Object.assign(t.style, { color, font: `900 ${size}px system-ui, sans-serif`, lineHeight: `${size + 2}px` });
     return t;
   };
-  card.appendChild(line(look.top, look.top.length > 2 ? 10 : 12, look.ink));
-  card.appendChild(line(look.bottom, 11, look.bottomInk));
-  if (block.taken) {
+  card.appendChild(line(look.top, small ? 9 : look.top.length > 2 ? 10 : 12, look.ink));
+  card.appendChild(line(look.bottom, small ? 9 : 11, look.bottomInk));
+  if (look.hint && small) {
+    const dot = document.createElement('div');
+    Object.assign(dot.style, { position: 'absolute', top: '-5px', right: '-5px', width: '10px', height: '10px', boxSizing: 'border-box', borderRadius: '50%', background: colors.gold, border: `1.5px solid ${colors.bgDeep}` });
+    card.appendChild(dot);
+  }
+  if (block.taken && !small) {
     const tick = line('✓', 14, colors.gold);
     Object.assign(tick.style, { position: 'absolute', right: '-7px', bottom: '-7px' });
     card.appendChild(tick);

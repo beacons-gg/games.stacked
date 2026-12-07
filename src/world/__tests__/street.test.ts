@@ -76,15 +76,15 @@ describe('the deal', () => {
     }
   });
 
-  it('covers a phone’s map to its corners at any latitude, without too many cards to draw', () => {
+  it('covers a phone’s map to its corners at any latitude, at the furthest zoom that draws cards, without too many of them', () => {
     const size = { width: 412, height: 620 };
     for (const lat of [0.01, 47.62, 64.1]) {
       const at = { lat, lng: -122.35 };
-      const blocks = blocksInView(data, DAY, at, size, 14.7);
-      const perLng = 360 / (512 * 2 ** 14.7);
+      const blocks = blocksInView(data, DAY, at, size, 14);
+      const perLng = 360 / (512 * 2 ** 14);
       const corner = { lat: lat + (size.height / 2) * perLng * Math.cos((lat * Math.PI) / 180) * 0.98, lng: at.lng + (size.width / 2) * perLng * 0.98 };
       expect(blocks.some((b) => b.cell === streetCell(corner))).toBe(true);
-      expect(blocks.length).toBeLessThan(140);
+      expect(blocks.length).toBeLessThan(340);
     }
   });
 });
