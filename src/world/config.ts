@@ -11,6 +11,8 @@
  * eas.json build env would not reach `eas update`). Locally, unset values fall
  * back to the Docker server on localhost:3001.
  */
+import { MAP_STYLE } from './map-style';
+
 const list = (v: string | undefined) =>
   (v ?? '')
     .split(',')
@@ -47,6 +49,6 @@ export const WORLD_CONFIG = {
    * this hides the cards they already dropped.
    */
   blockedMinters: list(process.env.EXPO_PUBLIC_STACKED_BLOCKED_DIDS),
-  /** MapLibre style. OpenFreeMap: free, no API key, open data. */
-  mapStyle: process.env.EXPO_PUBLIC_STACKED_MAP_STYLE || 'https://tiles.openfreemap.org/styles/dark',
+  /** MapLibre style: ours (map-style.ts), or the URL of another. Tiles from OpenFreeMap: free, no API key, open data. */
+  mapStyle: process.env.EXPO_PUBLIC_STACKED_MAP_STYLE || MAP_STYLE,
 };

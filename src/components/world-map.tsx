@@ -7,7 +7,7 @@ import { ME_DOT, pinAnchor, pinColor, sortPins, type MapPin, type WorldMapProps 
 export { mePin } from './world-map-shared';
 export type { MapPin, WorldMapProps };
 
-/** The World map (native): MapLibre with an open dark style. Web uses world-map.web.tsx. */
+/** The World map (native): MapLibre in the game’s own colours (src/world/map-style.ts). Web uses world-map.web.tsx. */
 export function WorldMap({ center, zoom = 13, pins = [], onPinPress, onMoved, style }: WorldMapProps) {
   return (
     <View style={[styles.wrap, style]}>

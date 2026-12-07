@@ -67,7 +67,7 @@ The World's settings are baked into the bundle when it is built (`src/world/conf
 | `EXPO_PUBLIC_STACKED_CHALLENGE_HOST` | The host the bundled challenges live on. Default: the first server's host |
 | `EXPO_PUBLIC_STACKED_TRUSTED_MINTERS` | The operator DIDs whose rewards are trusted. Empty: a development build trusts each room's own minter, and a release build trusts no reward |
 | `EXPO_PUBLIC_STACKED_BLOCKED_DIDS` | Accounts whose cards are hidden in stacks |
-| `EXPO_PUBLIC_STACKED_MAP_STYLE` | The MapLibre style. Default: OpenFreeMap's dark style |
+| `EXPO_PUBLIC_STACKED_MAP_STYLE` | The URL of a MapLibre style. Default: STACKED's own (`src/world/map-style.ts`): OpenFreeMap's dark style in the game's colours |
 
 ## Layout
 

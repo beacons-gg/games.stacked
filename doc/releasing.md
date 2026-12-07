@@ -162,7 +162,7 @@ Updates can't add native code, so the build carries every native module the Worl
 
 | Module | For | Permission (asked only when first used) |
 |---|---|---|
-| `@maplibre/maplibre-react-native` | The Discover map, on OpenFreeMap's dark style: no API key, OSM credited. The web uses `maplibre-gl` with the same style. | none |
+| `@maplibre/maplibre-react-native` | The Discover map, on OpenFreeMap's tiles and dark style, recoloured (`src/world/map-style.ts`): no API key, OSM credited. The web uses `maplibre-gl` with the same style. | none |
 | `expo-location` | What's near you, and the distance checks | Location while using the app. Never in the background. |
 | `expo-camera` | QR codes at caches | Camera. No microphone. |
 | `expo-notifications` | Local notifications only, no push | Notifications |
