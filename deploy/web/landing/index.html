@@ -111,13 +111,16 @@
   footer { background: var(--deep); padding: 32px 0 40px; font-size: .85em; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; }
   footer a { padding: 6px 0; }
-  footer small { flex-basis: 100%; font-size: .9em; color: #a8977a; }
+  footer small { font-size: .85em; color: #a8977a; align-self: center; }
+  footer small:not(.legal) { margin-left: auto; }
+  footer .legal { flex-basis: 100%; text-align: right; font-size: 10px; color: #7f7360; }
 
   @media (max-width: 760px) {
     .game .wrap, .street .wrap { grid-template-columns: minmax(0, 1fr); }
     .game .phone { order: 2; max-width: 300px; margin: 0 auto; }
     .world dl { grid-template-columns: 1fr; }
     .finishes ul { grid-template-columns: 1fr; row-gap: 20px; }
+    footer small:not(.legal) { margin-left: 0; }
   }
 </style>
 </head>
@@ -214,7 +217,8 @@
     <a href="/privacy">Privacy</a>
     <a href="https://github.com/beacons-gg/games.stacked">Source code</a>
     <a href="https://beacons.gg/games/stacked">STACKED on beacons.gg</a>
-    <small>© 2026 NorthCtrl LLC. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</small>
+    <small>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></small>
+    <small class="legal">© 2026 NorthCtrl LLC</small>
   </div>
 </footer>
 <script>
