@@ -9,7 +9,7 @@ import { InfoSection, LinkRow, P } from '@/components/info-section';
 import { Screen, text } from '@/components/layout';
 import { Link } from 'expo-router';
 
-const PRIVACY_UPDATED = '3 December 2026';
+const PRIVACY_UPDATED = '6 December 2026';
 
 export default function PrivacyScreen() {
   return (
@@ -83,8 +83,8 @@ export default function PrivacyScreen() {
       <InfoSection title="OTHER SERVICES">
         <P>
           Map tiles come from OpenFreeMap, which sees your IP address and which part of the map you look at. App updates come from
-          Expo (EAS Update), which sees your IP address and app version. Apple and Google handle downloads under their own
-          policies.
+          Expo (EAS Update), which sees your IP address, your app version and a random number for this installation. If an update
+          crashes, STACKED tells Expo which one and the error. Apple and Google handle downloads under their own policies.
         </P>
       </InfoSection>
 
