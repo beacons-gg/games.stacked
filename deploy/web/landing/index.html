@@ -74,7 +74,7 @@
   .brass { --edge: #b08a4a; } .copper { --edge: #b8683e; } .foil { --edge: #e07a6e; } .neon, .lucky { --edge: #86b89a; } .holo { --edge: #c8a66c; }
   .royal { --edge: #efd8ad; } .inferno { --edge: #d9583f; } .gilded { --edge: #f3d27a; }
 
-  .fan { --w: clamp(80px, 11.6vw, 168px); position: absolute; left: 50%; top: 12%; }
+  .fan { --w: min(23vw, clamp(86px, 11.6vw, 168px)); position: absolute; left: 50%; top: 12%; }
   .fan .card { position: absolute; left: calc(var(--w) * -.5); transform: translate(calc(var(--n) * var(--w) * .73), calc(var(--n) * var(--n) * var(--w) * .03)) rotate(calc(var(--n) * 6deg)); }
   @media (prefers-reduced-motion: no-preference) {
     .fan .card { animation: deal .5s cubic-bezier(.2,.8,.3,1) backwards; animation-delay: calc((var(--n) + 2) * 90ms + 150ms); }
@@ -166,7 +166,7 @@
       <div>
         <h2>Street Deal: your town becomes the deck</h2>
         <p class="lead">Every block holds a card each day, the same for everyone.</p>
-        <p>Head out on foot or by bike and pick up the cards you pass. Then play three hands with only what you’ve gathered. Take the long way for the card that completes your flush, or play what you’ve found.</p>
+        <p>Head out on foot or by bike and pick up the cards you pass. Add them to the two you start the day with, and play three hands. Take the long way for the card that completes your flush, or play what you’ve found.</p>
         <p>At the end of the day, keep a card from your best hand, with a Street back found nowhere else. The deal is worked out on your device, so your location isn’t sent to us.</p>
       </div>
     </div>
@@ -187,6 +187,7 @@
 
   <section class="finishes">
     <div class="wrap">
+      <!-- The variants in src/game/data/variants.ts: tests/landing.test.ts compares them. -->
       <h2>Nine finishes to collect</h2>
       <p class="intro">A finish changes how a card scores. Put up to five of them in your Arcade deck, and open a free Daily Pack for more.</p>
       <ul>
@@ -219,9 +220,9 @@
   </div>
 </footer>
 <script>
-  // Someone who has played in this browser picks up where they left off.
+  // Someone who has played in this browser (src/storage/saves.ts, street.ts) picks up where they left off.
   try {
-    if (Object.keys(localStorage).some((k) => k.startsWith('stacked:'))) for (const a of document.querySelectorAll('.play')) a.textContent = 'Continue playing';
+    if (['profile', 'run', 'street-day'].some((k) => localStorage.getItem('stacked:' + k))) for (const a of document.querySelectorAll('.play')) a.textContent = 'Continue playing';
   } catch {}
 </script>
 </body>
