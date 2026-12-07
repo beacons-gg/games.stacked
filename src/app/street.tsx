@@ -25,7 +25,7 @@ import { Sheet } from '@/components/sheet';
 import { SoundToggle } from '@/components/sound-toggle';
 import { StreetDayEnd } from '@/components/street-day-end';
 import { StreetMap } from '@/components/street-map';
-import { FAR_ZOOM, STREET_MIN_ZOOM, type StreetMapBlock } from '@/components/street-map-shared';
+import { DETAIL_ZOOM, type MapDetail, type StreetMapBlock } from '@/components/street-map-shared';
 import { Button, Pips, ProgressBar } from '@/components/ui';
 import { SpecialCardRow, UpgradeCard, UpgradeChip } from '@/components/upgrade-card';
 import { cardLabel, createDeck, DEFAULT_GAME_DATA as data, getUpgrade, getVariant, sortCards, type HandTypeId, type PlayingCard } from '@/game';
@@ -279,12 +279,12 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
   const fix = useMemo(() => (pos.fix && notDriving ? { ...pos.fix, speed: null } : pos.fix), [pos.fix, notDriving]);
   const current = fix && !fix.stale ? fix : null;
   const center = panned ?? fix ?? home;
-  // Zoomed out, the cards are dots and there are more of them.
-  const [far, setFar] = useState(false);
+  // Zoomed out, the cards are drawn smaller, then as dots, and there are more of them.
+  const [detail, setDetail] = useState<MapDetail>('card');
   const [size, setSize] = useState({ width: 0, height: 0 });
-  // The blocks on the map at the furthest zoom it shows them as cards, or as dots. Worked out again only when it looks at another block.
+  // The blocks on the map at the furthest zoom it draws them like this. Worked out again only when it looks at another block.
   const lookCell = center ? streetCell(center) : null;
-  const around = useMemo(() => (lookCell && size.width ? blocksInView(data, session.day, decode(lookCell), size, far ? STREET_MIN_ZOOM : FAR_ZOOM) : []), [session.day, lookCell, size, far]);
+  const around = useMemo(() => (lookCell && size.width ? blocksInView(data, session.day, decode(lookCell), size, DETAIL_ZOOM[detail]) : []), [session.day, lookCell, size, detail]);
   const problem = current ? positionProblem(current) : null;
   // Kept the same while the player stays on the same blocks, so the map isn't redrawn on every fix.
   const reachKey = current && !problem ? reachableCells(current).join(',') : '';
@@ -370,8 +370,8 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
           you={fix}
           blocks={blocks}
           selected={picked}
-          far={far}
-          onFar={setFar}
+          detail={detail}
+          onDetail={setDetail}
           top={top}
           panel={panelSpace + (current ? 0 : cardH + PANEL_GAP)}
           onBlockPress={setPicked}
@@ -702,7 +702,7 @@ function StreetHelp() {
         {`Every block on the map holds a card today, the same for everyone. About 1 block in ${Math.round(1 / SPECIAL_CHANCE)} holds a ★ bonus card, and a few cards are shiny variants. The streets are dealt again at midnight.`}
       </HelpPart>
       <HelpPart title="PICKING UP">
-        {`Walk onto a block, or within ${STREET_REACH_M} m of it, and it glows gold: tap it to pick up its card. You start the day with ${POCKET_CARDS} pocket cards and can hold ${data.rules.handSize} cards and ${data.rules.maxUpgrades} bonus cards. Each block once a day. A gold ↑ on a card says what it would make. Zoom out to plan a walk: big dots improve your hand, green ones are bonus cards.`}
+        {`Walk onto a block, or within ${STREET_REACH_M} m of it, and it glows gold: tap it to pick up its card. You start the day with ${POCKET_CARDS} pocket cards and can hold ${data.rules.handSize} cards and ${data.rules.maxUpgrades} bonus cards. Each block once a day. A gold ↑ on a card says what it would make. Zoom out to plan a walk: a gold dot on a card means the same. All the way out the cards are dots: big ones improve your hand, green ones are bonus cards.`}
       </HelpPart>
       <HelpPart title="PLAYING">
         {`You have ${STREET_PLAYS} plays a day. Choose up to ${data.rules.maxCardsPerPlay} of your cards and play them: they score with your bonus cards, then they’re gone, so walk on and build the next hand. The day’s score is the total.`}

@@ -54,8 +54,10 @@ each play (about 25 minutes a day) reaches Uncommon or better on about half its 
   Tapping a block opens a panel about it: what it holds, what it would make, how far it is and which
   way, and **PICK UP** or **SWAP**. With no block open, the panel shows only for what the player has
   to know. **BEST NOW** over the hand reads out the best hand the cards can play.
-- **Zoomed out**, the cards would touch, so they become dots, up to about a mile away: big ones would
-  improve the hand, green ones are bonus cards, tiny ones are the rest. A tap on a block still opens it.
+- **Zoomed out**, the cards get smaller, with a gold dot on one that would improve the hand. Only at
+  the furthest zooms, where even those would touch, are they dots (`detailAt`): big ones would improve
+  the hand, green ones are bonus cards the player doesn't have, tiny ones are the rest. The map always
+  opens with cards. A tap on a block opens it at any zoom.
 - **The table:** **PLAY A HAND** brings the score table up over the map with the best hand
   selected, and the hand scores step by step like a run (`useScoringSequence` and `SpecialCardRow`,
   shared with runs). Then it's back to the street.

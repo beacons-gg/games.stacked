@@ -29,9 +29,9 @@ export interface StreetMapProps {
   onBlockPress: (cell: string) => void;
   /** The map settled after the player panned or zoomed it: its centre. */
   onMoved?: (center: Point) => void;
-  /** Zoomed out past where the cards fit: they're drawn as dots. `onFar` says when that changes, so `blocks` can reach further. */
-  far: boolean;
-  onFar: (far: boolean) => void;
+  /** How the blocks' cards are drawn. `onDetail` says when the zoom calls for another, so `blocks` can reach further. */
+  detail: MapDetail;
+  onDetail: (detail: MapDetail) => void;
   /** How far the header covers the top of the map: `center` sits in the middle of the rest. */
   top?: number;
   /** How far the block panel covers the bottom, while it's open: the attribution stays above it. */
@@ -44,13 +44,21 @@ export const STREET_ZOOM = 15.5;
 export const STREET_MIN_ZOOM = 13.5;
 export const STREET_MAX_ZOOM = 18.5;
 
-/** Below this the cards would crowd the screen, so they become dots (and back a little above it, so a pinch held there doesn't flicker). */
-export const FAR_ZOOM = 14.7;
-export const isFar = (zoom: number, was: boolean) => zoom < FAR_ZOOM + (was ? 0.2 : 0);
+/** The whole card; a smaller one, once the blocks get close together; only at the furthest zooms, where even those would touch, a dot. */
+export type MapDetail = 'card' | 'small' | 'dot';
+/** The furthest zoom each is drawn at. */
+export const DETAIL_ZOOM: Record<MapDetail, number> = { card: 14.8, small: 14, dot: STREET_MIN_ZOOM };
+/** What a zoom calls for. Coming back in takes a little more than going out, so a pinch held at the edge doesn't flicker. */
+export function detailAt(zoom: number, was: MapDetail): MapDetail {
+  if (zoom < DETAIL_ZOOM.small + (was === 'dot' ? 0.15 : 0)) return 'dot';
+  return zoom < DETAIL_ZOOM.card + (was === 'card' ? 0 : 0.15) ? 'small' : 'card';
+}
 
 /** The card lying on a block: its size on the map, in points. */
 export const MAP_CARD_W = 26;
 export const MAP_CARD_H = 36;
+export const SMALL_CARD_W = 20;
+export const SMALL_CARD_H = 28;
 /** Room above the card for its hint ("↑ FLUSH"), kept even without one so cards sit on their block's centre. */
 export const HINT_H = 13;
 
@@ -75,7 +83,7 @@ const hintLabel = (t: HandTypeId) => `↑ ${SHORT[t]}`;
  */
 export function blockLook(block: StreetMapBlock, selected: boolean) {
   const lit = block.reachable && !block.taken;
-  const state = block.taken ? ', picked up' : lit ? ', in reach' : '';
+  const state = block.taken ? ', picked up' : `${lit ? ', in reach' : ''}${block.hint ? `, would make ${data.hands[block.hint].name}` : ''}`;
   const base = (() => {
     if (block.find.kind === 'special') {
       const u = getUpgrade(data, block.find.upgrade);
@@ -117,11 +125,11 @@ const ring = (b: BBox): [number, number][] => [
   [b.minLng, b.minLat],
 ];
 
-/** The blocks as outlines: one in reach glows gold, the selected one is ringed, taken ones fade. Far out, only the first two. */
-export function gridData(blocks: readonly StreetMapBlock[], selected: string | null, far: boolean): GeoJSON.FeatureCollection {
+/** The blocks as outlines: one in reach glows gold, the selected one is ringed, taken ones fade. With dots, only the first two. */
+export function gridData(blocks: readonly StreetMapBlock[], selected: string | null, detail: MapDetail): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
-    features: (far ? blocks.filter((b) => b.cell === selected || (b.reachable && !b.taken)) : blocks).map((b) => ({
+    features: (detail === 'dot' ? blocks.filter((b) => b.cell === selected || (b.reachable && !b.taken)) : blocks).map((b) => ({
       type: 'Feature',
       id: b.cell,
       properties: { state: b.cell === selected ? 'selected' : b.taken ? 'taken' : b.reachable ? 'reach' : 'plain' },
@@ -130,11 +138,11 @@ export function gridData(blocks: readonly StreetMapBlock[], selected: string | n
   };
 }
 
-/** Far out, each card still to pick up as a dot: big for one that would improve the hand, green for a bonus card the player doesn't have, tiny for the rest. */
-export function dotData(blocks: readonly StreetMapBlock[], far: boolean): GeoJSON.FeatureCollection {
+/** Each card still to pick up as a dot: big for one that would improve the hand, green for a bonus card the player doesn't have, tiny for the rest. */
+export function dotData(blocks: readonly StreetMapBlock[], detail: MapDetail): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
-    features: (far ? blocks.filter((b) => !b.taken) : []).map((b) => ({
+    features: (detail === 'dot' ? blocks.filter((b) => !b.taken) : []).map((b) => ({
       type: 'Feature',
       properties: { kind: b.hint ? 'hint' : b.held ? 'card' : b.find.kind },
       geometry: { type: 'Point', coordinates: [b.center.lng, b.center.lat] },
