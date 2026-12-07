@@ -13,6 +13,7 @@
  */
 import { CountUp } from '@/components/effects';
 import { HandCard, type DeckPoint } from '@/components/hand-card';
+import { SEAL_HELP } from '@/components/card-seal';
 import { HelpButton, HelpPart } from '@/components/help';
 import { COLUMN, SCREEN_PAD, text } from '@/components/layout';
 import { ObjectiveToast } from '@/components/objective-toast';
@@ -701,6 +702,7 @@ function StreetHelp() {
       <HelpPart title="YOUR CARD">
         After your last hand, keep one card of your best hand. The higher the day’s score, the rarer its variant, and it comes with the Street back, found nowhere else.
       </HelpPart>
+      <HelpPart title="SEALS">{SEAL_HELP}</HelpPart>
       <HelpPart title="YOUR LOCATION">
         Used only while this screen is open, and it never leaves this phone: the deal is worked out right here. Stay on paths you’re allowed on; a block can be picked up from its edge.
       </HelpPart>

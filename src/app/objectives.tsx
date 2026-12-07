@@ -6,15 +6,17 @@
 import { playSound } from '@/audio/sfx';
 import { getPack, nextDailyReset } from '@/collection/packs';
 import { Burst } from '@/components/effects';
+import { CardSeal } from '@/components/card-seal';
 import { CardWithBack } from '@/components/card-with-back';
 import { backName } from '@/cosmetics/catalog';
 import { Screen, SectionLabel, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
 import { cardFromId, cardId, cardLabel, DEFAULT_GAME_DATA as data, getVariant, type Rarity } from '@/game';
 import { target } from '@/progress/objectives';
-import { loadAllCards, type OwnedCard } from '@/storage/collection';
+import { loadAllCards, loadGivenSeals, type OwnedCard } from '@/storage/collection';
 import { loadDeck } from '@/storage/deck';
 import { activeDeck } from '@/collection/deck';
+import type { Seal } from '@/collection/seals';
 import { claimReward, loadBoard, type Board, type BoardEntry } from '@/storage/progress';
 import { colors, radius, rarityColors, textGlyphs, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
@@ -75,7 +77,7 @@ function hintFor(e: BoardEntry, deckVariants: number | null): { text: string; on
 
 export default function Objectives() {
   const [board, setBoard] = useState<Board | null>(null);
-  const [won, setWon] = useState<{ name: string; cards: OwnedCard[] } | null>(null);
+  const [won, setWon] = useState<{ name: string; cards: OwnedCard[]; seals: Seal[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [nextIn, setNextIn] = useState(0);
 
@@ -92,12 +94,13 @@ export default function Objectives() {
   const claim = async (entry: BoardEntry) => {
     setBusy(true);
     const cards = await claimReward(entry.def.id);
+    const seals = cards.length ? await loadGivenSeals(cards) : [];
     setBusy(false);
     if (cards.length) {
       const rare = cards.some((c) => ['epic', 'legendary'].includes(getVariant(data, c.variant).rarity));
       haptic.big();
       playSound(rare ? 'clear' : 'upgrade');
-      setWon({ name: entry.def.name, cards });
+      setWon({ name: entry.def.name, cards, seals });
     }
     refresh();
   };
@@ -112,12 +115,15 @@ export default function Objectives() {
             <Panel style={styles.won}>
               <Text style={text.kicker}>{won.name.toUpperCase()} · REWARD</Text>
               <View style={styles.wonRow}>
-                {won.cards.map((c) => {
+                {won.cards.map((c, i) => {
                   const card = cardFromId(cardId(c.rank, c.suit), c.variant)!;
                   const v = getVariant(data, c.variant);
                   return (
                     <View key={c.unique} style={styles.wonCard}>
-                      <CardWithBack card={card} width={78} back={c.back} onPress={() => openCard(card.id, c.variant, c.back)} />
+                      <View>
+                        <CardWithBack card={card} width={78} back={c.back} onPress={() => openCard(card.id, c.variant, c.back)} />
+                        <CardSeal seal={won.seals[i]} spoken cardWidth={78} delay={250} />
+                      </View>
                       <View pointerEvents="none" style={styles.burst}>
                         <Burst count={18} distance={110} />
                       </View>

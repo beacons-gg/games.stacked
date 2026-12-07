@@ -8,7 +8,7 @@
  * with a copy count. A deck is a map of card positions to variants, at most
  * `rules.variantSlots` of them, one variant per position.
  */
-import { cardFromId, cardId, getVariant, RANKS, SUITS, type DeckVariants, type GameData, type PlayingCard } from '@/game';
+import { cardFromId, cardId, getVariant, RANKS, SUITS, type DeckVariants, type GameData, type PlayingCard, type Rank, type Suit } from '@/game';
 import type { OwnedCard } from '@/storage/collection';
 import { BACKS, DEALER_BACK, DEFAULT_BACK, normalizeBack } from '@/cosmetics/catalog';
 
@@ -45,6 +45,9 @@ export const isKeepsake = (o: Pick<OwnedCard, 'keepsake' | 'back'>) => !!o.keeps
 
 /** The collecting key: card, variant and back ("7h:foil:back-deco"). */
 export const entryKey = (card: string, variant: string, back: string | undefined) => `${card}:${variant}:${normalizeBack(back)}`;
+
+/** What a frame counts copies of: card and variant, whatever the back. */
+export const copyKey = (c: { rank: Rank; suit: Suit; variant: string }) => `${c.rank}:${c.suit}:${c.variant}`;
 
 /** One entry per (card, variant, back), oldest find first. Unknown variants (from a newer app) are skipped. */
 export function groupCollection(data: GameData, owned: readonly OwnedCard[]): CollectionEntry[] {

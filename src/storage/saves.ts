@@ -53,8 +53,14 @@ export async function updateProfile(change: (p: Profile) => Profile): Promise<Pr
 
 const union = (a: string[], b: readonly string[]) => [...new Set([...a, ...b])];
 
-export function noteOffer(offer: readonly string[]) {
-  return updateProfile((p) => ({ ...p, seenUpgrades: union(p.seenUpgrades, offer) }));
+/** Note the bonus cards on offer as met. Returns the ones the player hadn't met before. */
+export async function noteOffer(offer: readonly string[]): Promise<string[]> {
+  let fresh: string[] = [];
+  await updateProfile((p) => {
+    fresh = offer.filter((id) => !p.seenUpgrades.includes(id));
+    return { ...p, seenUpgrades: union(p.seenUpgrades, offer) };
+  });
+  return fresh;
 }
 
 /** Record a finished run; returns whether it set a new best score. */

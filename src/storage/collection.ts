@@ -1,3 +1,5 @@
+import { copyKey } from '@/collection/deck';
+import { givenSeals, holdingsOf, type Holdings, type Seal, type SealCard } from '@/collection/seals';
 import { frameFor, type FrameTier } from '@/cosmetics/catalog';
 import { DEFAULT_GAME_DATA, isKnownVariant, type Rank, type Suit } from '@/game';
 import { readJson, serialQueue, writeJson, writeJsonStrict } from './kv';
@@ -213,8 +215,7 @@ export async function loadAllCards(): Promise<OwnedCard[]> {
 
 const LEDGER_KEY = 'card-ledger';
 let ledger: Promise<Record<string, string[]>> | null = null;
-
-const copyKey = (c: Pick<OwnedCard, 'rank' | 'suit' | 'variant'>) => `${c.rank}:${c.suit}:${c.variant}`;
+const loadLedger = () => (ledger ??= readJson<Record<string, string[]>>(LEDGER_KEY, {}));
 
 /**
  * Every copy this phone has ever held, by card and variant (by unique, so a
@@ -222,7 +223,7 @@ const copyKey = (c: Pick<OwnedCard, 'rank' | 'suit' | 'variant'>) => `${c.rank}:
  * milestone such as a gold border stays earned.
  */
 export async function loadCopiesEver(): Promise<Record<string, number>> {
-  const all = await (ledger ??= readJson<Record<string, string[]>>(LEDGER_KEY, {}));
+  const all = await loadLedger();
   return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.length]));
 }
 
@@ -232,9 +233,20 @@ export const copiesEverOf = (counts: Record<string, number>, c: Pick<OwnedCard, 
 export const frameOfCard = (counts: Record<string, number>, c: { rank: Rank; suit: Suit; variant?: string }): FrameTier | null =>
   c.variant ? frameFor(copiesEverOf(counts, { rank: c.rank, suit: c.suit, variant: c.variant })) : null;
 
+/** What the player holds, for the seals on cards (src/collection/seals.ts). `except`: copies just given, left out. */
+export async function loadHoldings(except?: readonly string[]): Promise<Holdings> {
+  const owned = await loadAllCards();
+  return holdingsOf(DEFAULT_GAME_DATA, owned, await loadLedger(), except);
+}
+
+/** The seals on cards just given (or about to be), in order: what each adds to the rest of the collection. */
+export async function loadGivenSeals(cards: readonly (SealCard & { unique: string })[]): Promise<Seal[]> {
+  return givenSeals(await loadHoldings(cards.map((c) => c.unique)), cards);
+}
+
 /** Add the cards held now to the lifetime count (called whenever the collection is read). */
 async function noteCopies(cards: readonly OwnedCard[]): Promise<void> {
-  const all = await (ledger ??= readJson<Record<string, string[]>>(LEDGER_KEY, {}));
+  const all = await loadLedger();
   let changed = false;
   for (const c of cards) {
     const k = copyKey(c);

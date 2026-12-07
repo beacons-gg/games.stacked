@@ -8,6 +8,8 @@
 import { variantCardName } from '@/utils/names';
 import { collectCache, readCache, subscribeCache, verifyCacheQr } from '@/beacon/caches';
 import { SessionExpiredError } from '@/beacon/trust';
+import { describeSeal } from '@/collection/seals';
+import { CardSeal } from '@/components/card-seal';
 import { HelpButton, HelpPart } from '@/components/help';
 import { IdentityPanel } from '@/components/identity-panel';
 import { PlayingCardView } from '@/components/playing-card';
@@ -15,6 +17,7 @@ import { Screen, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
 import { mePin, WorldMap } from '@/components/world-map';
 import { AwayBadge } from '@/components/nearby-cards';
+import { useSealFor } from '@/hooks/use-seal-for';
 import { usePlayerPosition } from '@/hooks/use-player-position';
 import { cardFromId, cardId, DEFAULT_GAME_DATA, getVariant } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
@@ -43,6 +46,7 @@ export default function CacheScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [camera, requestCamera] = useCameraPermissions();
   const { you, remember } = usePlayerPosition();
+  const sealOf = useSealFor();
 
   const load = useCallback(async () => {
     try {
@@ -88,6 +92,8 @@ export default function CacheScreen() {
 
   const card = cache.card ? cardFromId(cardId(cache.card.rank, cache.card.suit), cache.card.variant) : null;
   const variant = cache.card ? getVariant(DEFAULT_GAME_DATA, cache.card.variant) : null;
+  // While there's one to claim: what it would add to the collection.
+  const seal = cache.card && !cache.mine && cache.left > 0 ? sealOf(cache.card) : null;
   const cardName = cache.card ? variantCardName(cache.card.variant, cache.card) : 'a card';
 
   /** Checks you're within reach. Returns the proof, or null (with a message saying why). */
@@ -156,7 +162,10 @@ export default function CacheScreen() {
     <Screen kicker="CARD CACHE" title={cache.name} right={<CacheHelp />}>
       <Panel style={styles.cardPanel}>
         {card ? (
-          <PlayingCardView card={card} width={96} dimmed={!cache.mine && cache.left === 0} onPress={() => openCard(card.id, cache.card!.variant, cache.card!.back)} />
+          <View>
+            <PlayingCardView card={card} width={96} dimmed={!cache.mine && cache.left === 0} onPress={() => openCard(card.id, cache.card!.variant, cache.card!.back)} />
+            {seal ? <CardSeal seal={seal} cardWidth={96} flat /> : null}
+          </View>
         ) : null}
         <View style={{ flex: 1, gap: 4 }}>
           {you ? (
@@ -166,6 +175,7 @@ export default function CacheScreen() {
           ) : null}
           <Text style={styles.cardName}>{cardName}</Text>
           {variant ? <Text style={text.body}>{variant.description}</Text> : null}
+          {seal ? <Text style={styles.small}>{describeSeal(seal)}</Text> : null}
           <Text style={cache.mine ? styles.mine : styles.small}>
             {cache.mine ? '★ You have this card.' : cache.left === 0 ? 'Empty: every card has been taken.' : `${cache.left} of ${cache.supply} left · one per player`}
           </Text>

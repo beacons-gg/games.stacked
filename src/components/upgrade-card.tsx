@@ -1,6 +1,8 @@
+import { NEW_SEAL } from '@/collection/seals';
 import { getUpgrade, type GameData, type UpgradeDefinition } from '@/game';
 import { scoringView, type ScoringAnimation } from '@/hooks/use-scoring';
 import { colors, rarityColors, textGlyphs, radius } from '@/theme';
+import { CardSeal } from './card-seal';
 import { FloatingPopup, Ring } from './effects';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -141,12 +143,15 @@ export function UpgradeCard({
   onPress,
   compact,
   hidden,
+  fresh,
 }: {
   upgrade: UpgradeDefinition;
   onPress?: () => void;
   compact?: boolean;
   /** Not discovered yet: show rarity only. */
   hidden?: boolean;
+  /** Never met before: sealed NEW, once the offer's cards are in. */
+  fresh?: boolean;
 }) {
   const r = rarityColors[upgrade.rarity];
   return (
@@ -154,13 +159,14 @@ export function UpgradeCard({
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={hidden ? `Undiscovered ${r.label} card` : `${upgrade.name}, ${r.label}. ${upgrade.description}`}
+      accessibilityLabel={hidden ? `Undiscovered ${r.label} card` : `${upgrade.name}, ${r.label}. ${upgrade.description}${fresh ? ' New to you.' : ''}`}
       style={({ pressed }) => [
         styles.big,
         compact && styles.bigCompact,
         { backgroundColor: r.bg, borderColor: r.edge, transform: [{ scale: pressed ? 0.97 : 1 }] },
       ]}
     >
+      {fresh ? <CardSeal seal={NEW_SEAL} cardWidth={58} flat delay={450} /> : null}
       <View style={[styles.iconWrap, { borderColor: r.edge }]}>
         <Text style={styles.bigIcon} adjustsFontSizeToFit numberOfLines={1}>
           {hidden ? '?' : textGlyphs(upgrade.icon)}

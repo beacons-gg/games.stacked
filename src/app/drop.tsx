@@ -9,6 +9,8 @@
 import { dropCard, type DropResult } from '@/beacon/stacks';
 import { SessionExpiredError } from '@/beacon/trust';
 import { activeBacks, activeDeck, entryKey, groupCollection, inDeck, type CollectionEntry } from '@/collection/deck';
+import { LAST_SEAL } from '@/collection/seals';
+import { CardSeal } from '@/components/card-seal';
 import { CardWithBack } from '@/components/card-with-back';
 import { backName } from '@/cosmetics/catalog';
 import { openCard } from '@/utils/navigation';
@@ -86,17 +88,19 @@ export default function DropScreen() {
     };
   }, []);
 
+  const loadCards = useCallback(async () => {
+    const [saved, cards, backs] = await Promise.all([loadDeck(), loadAllCards(), loadDeckBacks()]);
+    // Spares first: the cards with the most copies.
+    setEntries(groupCollection(data, cards).filter((e) => e.droppable.length).sort((a, b) => b.copies - a.copies));
+    const d = activeDeck(data, saved, cards);
+    setDeck(d);
+    setDeckBacks(activeBacks(data, d, backs, cards));
+  }, []);
   useFocusEffect(
     useCallback(() => {
       beacon.probe();
-      Promise.all([loadDeck(), loadAllCards(), loadDeckBacks()]).then(([saved, cards, backs]) => {
-        // Spares first: the cards with the most copies.
-        setEntries(groupCollection(data, cards).filter((e) => e.droppable.length).sort((a, b) => b.copies - a.copies));
-        const d = activeDeck(data, saved, cards);
-        setDeck(d);
-        setDeckBacks(activeBacks(data, d, backs, cards));
-      });
-    }, [beacon]),
+      loadCards();
+    }, [beacon, loadCards]),
   );
 
   if (done) {
@@ -164,6 +168,8 @@ export default function DropScreen() {
       playSound('contribute');
       const [reward, goals] = await Promise.all([recordDrop(result.item, result.stackId, copy).catch(() => null), recordProgress({ type: 'card_dropped' })]);
       const gift = await giftFirstDrop(copy);
+      // "Drop another" picks from what's left: the copy just dropped is gone, and one left is now the last.
+      await loadCards();
       setDone({ result, name: nameOf(entry), gift, reward, goals: goals.map((d) => d.name) });
       setChosen(null);
     } catch (err) {
@@ -193,7 +199,10 @@ export default function DropScreen() {
       ) : null}
       {entry ? (
         <Panel style={styles.chosen}>
-          <CardWithBack card={entry.playing} width={90} back={entry.back} />
+          <View>
+            <CardWithBack card={entry.playing} width={90} back={entry.back} />
+            {entry.copies === 1 ? <CardSeal seal={LAST_SEAL} cardWidth={90} /> : null}
+          </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={styles.cardName}>{nameOf(entry)}</Text>
             <Text style={text.small}>{backName(entry.back)} back: it goes with the card.</Text>
@@ -222,11 +231,11 @@ export default function DropScreen() {
                     key={entryKey(e.card, e.variant, e.back)}
                     onPress={() => setChosen(entryKey(e.card, e.variant, e.back))}
                     accessibilityRole="button"
-                    accessibilityLabel={`${nameOf(e)}, ${backName(e.back)} back, ${e.copies} copies`}
+                    accessibilityLabel={`${nameOf(e)}, ${backName(e.back)} back, ${e.copies === 1 ? 'your only copy' : `${e.copies} copies`}`}
                     style={styles.tile}
                   >
-                    <CardWithBack card={e.playing} width={48} back={e.back} />
-                    {e.copies > 1 ? <Text style={styles.copies}>×{e.copies}</Text> : null}
+                    <CardWithBack card={e.playing} width={48} back={e.back} still />
+                    {e.copies > 1 ? <Text style={styles.copies}>×{e.copies}</Text> : <CardSeal seal={LAST_SEAL} cardWidth={48} />}
                   </Pressable>
                 ))}
               </View>
@@ -262,9 +271,10 @@ export default function DropScreen() {
 
 const styles = StyleSheet.create({
   gap: { gap: 10 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  // Room for a seal beside the card before it.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingTop: 6 },
   tile: { alignItems: 'center' },
-  copies: { position: 'absolute', top: -6, right: -6, backgroundColor: colors.gold, color: colors.bgDeep, fontSize: 10, fontWeight: '900', borderRadius: radius, paddingHorizontal: 4, overflow: 'hidden' },
+  copies: { position: 'absolute', top: -6, right: 0, backgroundColor: colors.gold, color: colors.bgDeep, fontSize: 10, fontWeight: '900', borderRadius: radius, paddingHorizontal: 4, overflow: 'hidden' },
   chosen: { flexDirection: 'row', gap: 14, alignItems: 'center' },
   cardName: { color: colors.text, fontSize: 20, ...titleStyle() },
   warn: { color: colors.gold, fontSize: 13, lineHeight: 18 },

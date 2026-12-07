@@ -25,7 +25,8 @@ so it works on any street in the world, and no position ever leaves the phone.
    hand. The day's score is the total.
 5. **Keep a card.** After the third play, the player keeps one card of the day's best hand. The
    day's score sets how rare its variant is; a shiny card found on the street keeps its own. Every
-   kept card has the **Street** back, found nowhere else.
+   kept card has the **Street** back, found nowhere else. Each card on offer carries a
+   [seal](card-stacks.md#seals): new, a new back, or how many the player has.
 
 Momentum never lies on the street: a Street Deal has no rounds to clear.
 

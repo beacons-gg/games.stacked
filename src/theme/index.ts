@@ -87,6 +87,12 @@ export const variantStyles: Record<string, { edge: string; glow: string; tag: st
   gilded: { edge: '#F3D27A', glow: '#F3D27A', tag: 'GILDED', sheen: ['rgba(243,210,122,0)', 'rgba(255,244,200,0.8)', 'rgba(243,210,122,0)'] },
 };
 
+/** Milestone frames, and the seal on the copy that earns one. */
+export const frameColors = {
+  silver: { ring: '#D6DAE0', glow: 'rgba(214,218,224,0.7)' },
+  gold: { ring: '#E9C46A', glow: 'rgba(233,196,106,0.9)' },
+} as const;
+
 export const burstColors = [P.brass, P.paleGold, P.sage, P.cream, P.rose];
 
 /** For DIDs and recovery phrases. */

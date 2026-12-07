@@ -101,6 +101,25 @@ accounts).
   A later store only adds products to the catalogue and a service that checks a receipt and signs
   the item.
 
+## Seals
+
+A sunburst seal on a card's top-left corner says what the card means for the player's collection, and
+nothing else (src/collection/seals.ts; drawn by src/components/card-seal.tsx). Deck marks, rarity and
+map badges keep their own look.
+
+| Seal | Meaning |
+| --- | --- |
+| NEW | Not in the collection, with any back. On a bonus card in a run: never met before. |
+| A card and a plus | In the collection, but not with this back |
+| 5TH, 10TH | This copy earns the silver or gold frame |
+| ×2 | How many the player has with this back |
+| LAST | Dropping it gives away the only copy with this back |
+
+- **Where:** cards to pick (Street Deal, stacks, bonus cards), cards to go for (caches, challenge
+  rewards), cards just given (packs, objectives, raids, mystery cards), and LAST when dropping.
+- **A variant is its own card:** a Neon 7♥ doesn't make a Foil 7♥ any less new.
+- **The "new" counts** on nearby stacks count new backs too: each back is a card to collect.
+
 ## Card backs
 
 - **Every card copy has a back**, and it's part of the card: an Art Deco Foil 7♥ and a Classic Foil 7♥
