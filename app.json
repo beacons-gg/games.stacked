@@ -61,7 +61,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "STACKED uses your location while you use the app to show card caches and challenges near you, and to check you're at a cache when you claim it.",
+          "locationWhenInUsePermission": "STACKED uses your location while you use the app to let you pick up Street Deal cards on the blocks you visit, to show stacks, raids and card caches near you, to place the stacks and raids you start, and to check you're at a cache when you claim it.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "isIosBackgroundLocationEnabled": false,
