@@ -9,15 +9,26 @@
 	root * /srv
 	encode zstd gzip
 
-	# A single-page app: every route is index.html, except real files.
-	try_files {path} /index.html
-	file_server
+	# The landing page (deploy/web/landing) at /. The game starts at /play, on the same origin:
+	# players' identities and cards are in this origin's browser storage.
+	handle / {
+		rewrite * /landing/index.html
+		file_server
+	}
+	handle /landing/* {
+		file_server
+	}
+	# A single-page app: every other route is index.html, except real files.
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
 
-	# Bundles are content-hashed: cache them for good; never cache the page itself.
+	# Bundles are content-hashed: cache them for good. Browsers check everything else each time.
 	@hashed path /_expo/static/* /assets/*
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
-	@page path / /index.html
-	header @page Cache-Control "no-cache"
+	@unhashed not path /_expo/static/* /assets/*
+	header @unhashed Cache-Control "no-cache"
 
 	header {
 		X-Content-Type-Options nosniff

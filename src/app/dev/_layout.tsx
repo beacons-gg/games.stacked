@@ -1,3 +1,4 @@
+import { HOME } from '@/utils/navigation';
 import { Redirect, Slot } from 'expo-router';
 
 /**
@@ -5,6 +6,6 @@ import { Redirect, Slot } from 'expo-router';
  * server, so a release build sends anyone who finds the URL back home.
  */
 export default function DevLayout() {
-  if (!__DEV__) return <Redirect href="/" />;
+  if (!__DEV__) return <Redirect href={HOME} />;
   return <Slot />;
 }

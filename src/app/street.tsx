@@ -35,7 +35,7 @@ import { notDrivingToday, setNotDrivingToday } from '@/storage/street';
 import { colors, formatScore, rarityColors, textGlyphs, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { variantCardName } from '@/utils/names';
-import { goBack } from '@/utils/navigation';
+import { goBack, HOME } from '@/utils/navigation';
 import {
   bestHandType,
   blocksAround,
@@ -222,7 +222,7 @@ export default function StreetDealScreen() {
         />
 
         {over ? (
-          <Button label="Home" variant="secondary" onPress={() => router.replace('/')} />
+          <Button label="Home" variant="secondary" onPress={() => router.replace(HOME)} />
         ) : playing ? (
           <View style={styles.actions}>
             <Button label="‹ MAP" variant="secondary" style={{ flex: 1 }} disabled={deal.busy} onPress={backToStreet} />
@@ -248,7 +248,7 @@ export default function StreetDealScreen() {
             now={now}
             onKeep={deal.keep}
             onClose={closeEnd}
-            onHome={() => router.replace('/')}
+            onHome={() => router.replace(HOME)}
           />
         ) : null}
         <ObjectiveToast def={deal.objectiveDone[0]} onDone={deal.dismissObjective} />

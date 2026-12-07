@@ -7,6 +7,7 @@
 import { Button, Panel } from '@/components/ui';
 import { WorldMap } from '@/components/world-map';
 import { colors } from '@/theme';
+import { HOME } from '@/utils/navigation';
 import { distanceMeters, formatDistance, GREAT_SHUFFLE } from '@/world';
 import { useAudioPlayer } from 'expo-audio';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -99,7 +100,7 @@ export default function NativeCheck() {
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.col}>
-          <Button label="‹ Back" variant="ghost" style={{ alignSelf: 'flex-start' }} onPress={() => router.replace('/')} />
+          <Button label="‹ Back" variant="ghost" style={{ alignSelf: 'flex-start' }} onPress={() => router.replace(HOME)} />
           <Text style={styles.title}>Native check</Text>
           <Text style={styles.dim}>Platform: {Platform.OS}. Everything here must work before a store build.</Text>
 

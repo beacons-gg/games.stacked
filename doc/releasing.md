@@ -110,9 +110,16 @@ The App Store's privacy policy and support URLs are pages of the app itself, so 
 in the app and on the web: `src/app/privacy.tsx` and `src/app/support.tsx`, served by the web build
 at `https://stacked.beacons.gg/privacy` and `/support`.
 
+The site's front page, `https://stacked.beacons.gg/`, is a landing page: plain HTML in
+`deploy/web/landing`, added to the web image and served at `/` by its Caddyfile. The game starts at
+`/play`. Keep it on the same origin: a web player's identity and cards are in that origin's browser
+storage, and another domain would look like they were gone. `npm run web` doesn't serve the landing
+page; run the Docker build to see it. When the app is in the App Store, replace "iPhone app coming
+soon" on the page with the store link.
+
 Every release tag also builds the web as a Docker image: the release workflow's `web` job builds
-`deploy/web/Dockerfile` (Caddy serving the export, every path that isn't a file answered with
-`index.html`) and pushes it to GHCR as `ghcr.io/beacons-gg/games.stacked/web:<version>` (`1.0.3`
+`deploy/web/Dockerfile` (Caddy serving the landing page at `/` and the export, every other path
+that isn't a file answered with `index.html`) and pushes it to GHCR as `ghcr.io/beacons-gg/games.stacked/web:<version>` (`1.0.3`
 for `v1.0.3`) and `:latest`. Its build args are the production EAS environment's `EXPO_PUBLIC_*` values, read by
 `scripts/release/web-build-args.mjs` (which stops on one the Dockerfile doesn't take yet), plus the
 tag; the image refuses the same bad servers as the update, and an empty trusted-minter list. It runs beside the update, not after
