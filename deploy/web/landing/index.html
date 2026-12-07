@@ -6,7 +6,7 @@
 <title>STACKED: a poker roguelike</title>
 <!-- The page at stacked.beacons.gg/. Plain HTML, so it opens without the game's JavaScript. The game is at /play (deploy/web/Caddyfile). -->
 <meta name="description" content="Play poker hands, stack bonus cards and beat the target. Then head outside, where every block of your town holds a card.">
-<meta name="theme-color" content="#0b1626">
+<meta name="theme-color" content="#151316">
 <link rel="canonical" href="https://stacked.beacons.gg/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://stacked.beacons.gg/">
@@ -15,7 +15,7 @@
 <meta property="og:image" content="https://stacked.beacons.gg/landing/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A full house, kings over sevens, above an Art Deco town with playing cards on its blocks">
+<meta property="og:image:alt" content="STACKED, beside a full house scoring 100 chips times 103.5 multiplier">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/landing/icon.png">
 <link rel="apple-touch-icon" href="/landing/icon.png">
@@ -23,15 +23,16 @@
 <style>
   /* The app's fonts: Playfair Display for titles (900 is the logo's), the device's own font for the rest. */
   @font-face { font-family: Playfair; font-weight: 700 900; font-display: swap; src: url(/landing/playfair-display.woff2) format('woff2'); }
+  /* The app's colours (src/theme/index.ts). */
   :root {
-    --deep: #060d18; --navy: #0b1626; --navy2: #17304f; --gold: #c8a66c; --pale: #efd8ad; --cream: #f6ebd3; --champagne: #d8c39a; --ink: #151316;
+    --ink: #151316; --deep: #0c0b0d; --green: #1b2c22; --line: #8a7350; --gold: #c8a66c; --pale: #efd8ad; --cream: #f6ebd3; --champagne: #c1ac85; --mute: #8c7b5c;
     --gutter: clamp(20px, 5vw, 64px);
     --system: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     color-scheme: dark;
   }
   * { box-sizing: border-box; margin: 0; }
   html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-  body { background: var(--navy); color: var(--champagne); font: 400 clamp(16px, .5vw + 14px, 19px)/1.55 var(--system); overflow-x: hidden; }
+  body { background: var(--ink); color: var(--champagne); font: 400 clamp(16px, .5vw + 14px, 19px)/1.55 var(--system); overflow-x: hidden; }
   a { color: var(--pale); text-underline-offset: .2em; }
   :focus-visible { outline: 3px solid var(--pale); outline-offset: 4px; }
   h1, h2 { font-family: Playfair, Georgia, serif; font-weight: 700; color: var(--cream); line-height: 1.1; text-wrap: balance; font-variant-numeric: lining-nums; }
@@ -47,20 +48,26 @@
   .play:hover { background: var(--pale); }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; }
 
-  /* Opening: the store header's town, with the hand dealt over it. */
-  .hero { position: relative; overflow: hidden; text-align: center; background: radial-gradient(ellipse 80% 75% at 50% 68%, var(--navy2), var(--navy) 62%, var(--deep)); }
-  .rays {
-    position: absolute; left: 50%; bottom: calc(var(--stage) * .5); width: 2600px; height: 2600px; transform: translate(-50%, 50%);
-    background: repeating-conic-gradient(from -1.5deg, rgba(216,180,116,.2) 0deg 3deg, transparent 3deg 10deg);
-    -webkit-mask: radial-gradient(circle, #000 6%, rgba(0,0,0,.5) 28%, transparent 62%); mask: radial-gradient(circle, #000 6%, rgba(0,0,0,.5) 28%, transparent 62%);
+  /* Opening: the README banner (listing/images/banner.png), as a page. */
+  .hero { padding: clamp(10px, 1.4vw, 20px); background: radial-gradient(ellipse 46% 52% at 74% 48%, #223a2b, transparent), var(--ink); }
+  .framed { position: relative; border: 1px solid var(--line); border-radius: 4px; }
+  .framed::after { content: ''; position: absolute; inset: 6px; border: 1px solid var(--line); border-radius: 2px; opacity: .55; pointer-events: none; }
+  .hero .framed {
+    min-height: min(720px, calc(100svh - 40px)); display: grid; grid-template-columns: minmax(0, 680px) minmax(0, 680px); align-items: center; justify-content: center;
+    gap: clamp(24px, 4vw, 64px); padding: clamp(40px, 5vw, 72px) clamp(22px, 5.5vw, 96px);
   }
-  .hero { --stage: clamp(290px, 38vw, 560px); }
-  .pitch { position: relative; padding: clamp(44px, 8vh, 88px) var(--gutter) clamp(28px, 4vh, 44px); }
-  .pitch h1 { font-weight: 900; font-size: clamp(54px, 13vw, 148px); letter-spacing: .06em; margin-right: -.06em; line-height: 1; text-shadow: 0 6px 40px rgba(0,0,0,.5); }
-  .pitch p { max-width: 30em; margin: .7em auto 1.3em; font-size: 1.15em; line-height: 1.4; color: var(--cream); }
-  .pitch .actions { justify-content: center; }
-  .stage { position: relative; height: var(--stage); }
-  .stage > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
+  .kicker { color: var(--mute); font-weight: 700; font-size: clamp(13px, 1.1vw, 16px); letter-spacing: .24em; text-transform: uppercase; }
+  .hero h1 { font-weight: 900; font-size: clamp(50px, 8.2vw, 124px); letter-spacing: .06em; line-height: 1; margin: .22em 0 .2em -.03em; }
+  .tagline { font-weight: 700; font-size: clamp(19px, 1.75vw, 26px); line-height: 1.4; color: var(--champagne); }
+  .tagline em { font-style: normal; color: var(--gold); }
+  .hero .about { margin: 1em 0 1.7em; max-width: 31em; }
+  .table { display: flex; flex-direction: column; align-items: center; }
+  .hand { font: 700 clamp(22px, 2.3vw, 34px)/1 Playfair, Georgia, serif; color: var(--cream); letter-spacing: .12em; margin-right: -.12em; text-transform: uppercase; }
+  .sum { display: flex; align-items: center; gap: 14px; margin-top: clamp(18px, 2vw, 28px); color: var(--cream); font-size: clamp(24px, 2.2vw, 32px); font-weight: 900; line-height: 1; }
+  .sum span { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-width: 5.1em; padding: .42em .5em; border-radius: 4px; }
+  .sum small { font-size: 12px; letter-spacing: .12em; opacity: .75; }
+  .chips { background: #86b89a; color: var(--ink); }
+  .mult { background: #8e2f2b; }
 
   /* A playing card, as the game draws it. --w is its width. */
   .card {
@@ -71,12 +78,15 @@
   .card.v { border-color: var(--edge); border-width: calc(var(--w) * .038); box-shadow: 0 0 calc(var(--w) * .14) var(--edge), 0 calc(var(--w) * .06) calc(var(--w) * .14) rgba(0,0,0,.45); }
   .card b { font-size: calc(var(--w) * .46); font-weight: 900; }
   .card i { font-style: normal; font-weight: 700; font-size: calc(var(--w) * .54); font-variant-emoji: text; }
+  .card u { position: absolute; bottom: calc(var(--w) * .04); padding: 0 calc(var(--w) * .045); border-radius: calc(var(--w) * .045); background: var(--edge); color: var(--deep);
+    font-weight: 900; font-size: calc(var(--w) * .135); letter-spacing: .04em; line-height: 1.25; text-decoration: none; }
+  .fan .card.v { padding-bottom: calc(var(--w) * .18); }
   .s { --c: #151316; } .h { --c: #8e2f2b; } .c { --c: #22573a; } .d { --c: #8a6430; }
   .brass { --edge: #b08a4a; } .copper { --edge: #b8683e; } .foil { --edge: #e07a6e; } .neon, .lucky { --edge: #86b89a; } .holo { --edge: #c8a66c; }
   .royal { --edge: #efd8ad; } .inferno { --edge: #d9583f; } .gilded { --edge: #f3d27a; }
 
-  .fan { --w: min(23vw, clamp(86px, 11.6vw, 168px)); position: absolute; left: 50%; top: 12%; }
-  .fan .card { position: absolute; left: calc(var(--w) * -.5); transform: translate(calc(var(--n) * var(--w) * .73), calc(var(--n) * var(--n) * var(--w) * .03)) rotate(calc(var(--n) * 6deg)); }
+  .fan { --w: min(19.2vw, clamp(74px, 8.6vw, 132px)); position: relative; width: 0; height: calc(var(--w) * 1.66); margin-top: clamp(22px, 2.4vw, 34px); }
+  .fan .card { position: absolute; left: calc(var(--w) * -.5); transform: translate(calc(var(--n) * var(--w) * .86), calc(var(--n) * var(--n) * var(--w) * .035)) rotate(calc(var(--n) * 6deg)); }
   @media (prefers-reduced-motion: no-preference) {
     .fan .card { animation: deal .5s cubic-bezier(.2,.8,.3,1) backwards; animation-delay: calc((var(--n) + 2) * 90ms + 150ms); }
     @keyframes deal { from { opacity: 0; transform: translateY(70%) rotate(0deg); } }
@@ -88,34 +98,38 @@
   .game p { margin-top: 1em; max-width: 32em; }
   .game .lead { color: var(--cream); font-size: 1.15em; line-height: 1.4; }
   .phone { display: block; width: 100%; height: auto; border: 8px solid #0c0b0d; border-radius: 44px; box-shadow: 0 0 0 2px var(--gold), 0 30px 70px rgba(0,0,0,.5); }
-  .street { background: linear-gradient(rgba(6,13,24,.55), rgba(6,13,24,.55)), repeating-linear-gradient(0deg, rgba(200,166,108,.28) 0 2px, transparent 2px 120px), repeating-linear-gradient(90deg, rgba(200,166,108,.28) 0 2px, transparent 2px 120px), var(--navy); }
+  .street { border-block: 1px solid var(--line); background: linear-gradient(90deg, rgba(27,44,34,.97) 35%, rgba(27,44,34,.8)), repeating-linear-gradient(0deg, var(--line) 0 2px, transparent 2px 120px), repeating-linear-gradient(90deg, var(--line) 0 2px, transparent 2px 120px), var(--green); }
   .street .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); }
   .street .phone { order: 2; }
 
-  .world { padding: clamp(64px, 9vw, 120px) 0; background: #1b2b22; }
+  .world { padding: clamp(64px, 9vw, 120px) 0; }
   .world .intro { margin-top: .9em; max-width: 34em; color: var(--cream); font-size: 1.15em; line-height: 1.4; }
-  .world dl { margin-top: clamp(32px, 5vw, 56px); display: grid; grid-template-columns: 1fr 1fr; column-gap: clamp(32px, 7vw, 96px); }
-  .world dl div { padding: 24px 0 28px; border-top: 1px solid rgba(200,166,108,.55); }
+  .world dl { margin-top: clamp(32px, 5vw, 56px); display: grid; grid-template-columns: 1fr 1fr; gap: clamp(14px, 1.6vw, 20px); }
+  .world dl div { padding: 26px 28px 28px; background: var(--green); }
   .world dt { font: 700 clamp(22px, 1.6vw + 12px, 28px)/1.2 Playfair, Georgia, serif; color: var(--cream); }
   .world dd { margin: .5em 0 0; max-width: 28em; }
 
-  .finishes { padding: clamp(64px, 9vw, 120px) 0; }
+  .finishes { padding: clamp(64px, 9vw, 120px) 0; border-top: 1px solid var(--line); }
   .finishes .intro { margin-top: .9em; max-width: 36em; }
   .finishes ul { list-style: none; padding: 0; margin-top: clamp(32px, 5vw, 56px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(28px, 4vw, 48px) clamp(20px, 4vw, 48px); }
   .finishes li { display: flex; align-items: center; gap: clamp(14px, 2vw, 24px); }
   .finishes .card { --w: clamp(62px, 7.4vw, 92px); }
   .finishes li p { font-size: .9em; line-height: 1.35; margin-top: .25em; }
 
-  .close { text-align: center; padding: clamp(64px, 9vw, 120px) var(--gutter); background: radial-gradient(ellipse 60% 100% at 50% 100%, var(--navy2), var(--navy) 75%); }
+  /* The store header's town, in the app's colours. */
+  .close { position: relative; text-align: center; padding: clamp(64px, 9vw, 120px) var(--gutter) clamp(200px, 28vw, 560px); background: radial-gradient(ellipse 55% 60% at 50% 72%, #2a4433, transparent), var(--ink); border-top: 1px solid var(--line); overflow: hidden; }
+  .close img { position: absolute; left: 0; bottom: 0; width: 100%; height: clamp(230px, 35.1vw, 700px); object-fit: cover; object-position: 50% 100%; pointer-events: none; }
+  .close > :not(img) { position: relative; z-index: 1; }
   .close .actions { justify-content: center; margin-top: 1.8em; }
   footer { background: var(--deep); padding: 32px 0 40px; font-size: .85em; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; }
   footer a { padding: 6px 0; }
-  footer small { font-size: .85em; color: #a8977a; align-self: center; }
+  footer small { font-size: .85em; color: var(--champagne); align-self: center; }
   footer small:not(.legal) { margin-left: auto; }
-  footer .legal { flex-basis: 100%; text-align: right; font-size: 10px; color: #7f7360; }
+  footer .legal { flex-basis: 100%; text-align: right; font-size: 10px; color: var(--mute); }
 
   @media (max-width: 760px) {
+    .hero .framed { grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 44px; }
     .game .wrap, .street .wrap { grid-template-columns: minmax(0, 1fr); }
     .game .phone { order: 2; max-width: 300px; margin: 0 auto; }
     .world dl { grid-template-columns: 1fr; }
@@ -126,24 +140,28 @@
 </head>
 <body>
 <header class="hero">
-  <div class="rays"></div>
-  <div class="pitch">
-    <h1>STACKED</h1>
-    <p>A poker roguelike with a world beyond the table. Build hands, stack bonus cards, then go and find the next card outside.</p>
-    <div class="actions">
-      <a class="play" href="/play">Play in your browser</a>
-      <!-- At the App Store launch: replace with the App Store link (doc/releasing.md). -->
-      <span>iPhone app coming soon</span>
+  <div class="framed">
+    <div>
+      <p class="kicker">A poker roguelike</p>
+      <h1>STACKED</h1>
+      <p class="tagline">Build combinations. <em>Stack multipliers.</em><br>Break the score.</p>
+      <p class="about">Play anywhere, then go and find your next card outside, in a world you share with other players.</p>
+      <div class="actions">
+        <a class="play" href="/play">Play in your browser</a>
+        <!-- At the App Store launch: replace with the App Store link (doc/releasing.md). -->
+        <span>iPhone app coming soon</span>
+      </div>
     </div>
-  </div>
-  <div class="stage">
-    <img src="/landing/town.svg" alt="">
-    <div class="fan" role="img" aria-label="A full house: three kings and two sevens">
-      <div class="card v h gilded" style="--n:-2"><b>K</b><i>♥&#xFE0E;</i></div>
-      <div class="card v s foil" style="--n:-1"><b>K</b><i>♠&#xFE0E;</i></div>
-      <div class="card d" style="--n:0"><b>K</b><i>♦&#xFE0E;</i></div>
-      <div class="card v c neon" style="--n:1"><b>7</b><i>♣&#xFE0E;</i></div>
-      <div class="card h" style="--n:2"><b>7</b><i>♥&#xFE0E;</i></div>
+    <div class="table" role="img" aria-label="A full house, three kings and two sevens, scoring 100 chips times 103.5 multiplier">
+      <div class="hand">Full House</div>
+      <div class="fan">
+        <div class="card v h gilded" style="--n:-2"><b>K</b><i>♥&#xFE0E;</i><u>GILDED</u></div>
+        <div class="card v s foil" style="--n:-1"><b>K</b><i>♠&#xFE0E;</i><u>FOIL</u></div>
+        <div class="card d" style="--n:0"><b>K</b><i>♦&#xFE0E;</i></div>
+        <div class="card v c neon" style="--n:1"><b>7</b><i>♣&#xFE0E;</i><u>NEON</u></div>
+        <div class="card h" style="--n:2"><b>7</b><i>♥&#xFE0E;</i></div>
+      </div>
+      <div class="sum"><span class="chips"><small>CHIPS</small>100</span>×<span class="mult"><small>MULT</small>103.5</span></div>
     </div>
   </div>
 </header>
@@ -178,10 +196,10 @@
       <h2>The shared world</h2>
       <p class="intro">Players leave cards in real places, take on challenges together and meet up for raids. Every card you bring home can go into your Arcade deck.</p>
       <dl>
-        <div><dt>Community challenges</dt><dd>Everyone plays the same deck, and every finished run adds to a shared goal. Reach it together, and everyone who took part earns a card.</dd></div>
-        <div><dt>Location raids</dt><dd>Team up with up to five other players at a real place and break the House before time runs out. Everyone wins the same card.</dd></div>
-        <div><dt>Share the Deal</dt><dd>Leave a card on the map for someone else to find, and play a short run to win one from the stacks around town.</dd></div>
-        <div><dt>Card caches</dt><dd>Some real places hold a small supply of cards: one per player, while they last.</dd></div>
+        <div class="framed"><dt>Community challenges</dt><dd>Everyone plays the same deck, and every finished run adds to a shared goal. Reach it together, and everyone who took part earns a card.</dd></div>
+        <div class="framed"><dt>Location raids</dt><dd>Team up with up to five other players at a real place and break the House before time runs out. Everyone wins the same card.</dd></div>
+        <div class="framed"><dt>Share the Deal</dt><dd>Leave a card on the map for someone else to find, and play a short run to win one from the stacks around town.</dd></div>
+        <div class="framed"><dt>Card caches</dt><dd>Some real places hold a small supply of cards: one per player, while they last.</dd></div>
       </dl>
     </div>
   </section>
@@ -208,6 +226,7 @@
   <section class="close">
     <h2>Play solo. Explore together.</h2>
     <div class="actions"><a class="play" href="/play">Play in your browser</a></div>
+    <img src="/landing/town.svg" alt="" loading="lazy">
   </section>
 </main>
 
