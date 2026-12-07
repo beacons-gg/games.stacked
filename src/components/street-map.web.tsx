@@ -80,10 +80,8 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
       const now = isFar(m.getZoom(), latest.current.far);
       if (now !== latest.current.far) setFar.current(now);
     });
-    // Far out there are no cards to tap: a tap anywhere on a block picks it.
-    m.on('click', (e) => {
-      if (latest.current.far) press.current(streetCell(e.lngLat));
-    });
+    // Anywhere on a block picks it, not only its card.
+    m.on('click', (e) => press.current(streetCell(e.lngLat)));
     m.on('moveend', (e) => {
       if (!e.originalEvent) return;
       const c = m.getCenter();
@@ -185,7 +183,11 @@ function cardElement(block: StreetMapBlock, selected: boolean, onPress: () => vo
     cursor: 'pointer',
     zIndex: look.lit ? '3' : '2',
   });
-  el.addEventListener('click', onPress);
+  el.addEventListener('click', (e) => {
+    // Not the map's click too: the edge of a card's marker can lie over the next block.
+    e.stopPropagation();
+    onPress();
+  });
 
   const hintRow = document.createElement('div');
   Object.assign(hintRow.style, { height: `${HINT_H}px`, display: 'flex', alignItems: 'flex-end' });

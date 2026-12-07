@@ -5,7 +5,7 @@ import { cards } from '@/game/engine/__tests__/helpers';
 import {
   bestHandType,
   bestPlay,
-  blocksAround,
+  blocksInView,
   compass,
   currentSession,
   dayOver,
@@ -52,7 +52,7 @@ const card = (code: string): StreetFind => ({ kind: 'card', card: cards(code)[0]
 describe('the deal', () => {
   it('is the same for everyone on a block, and changes with the day', () => {
     expect(streetFind(data, DAY, CELL)).toEqual(streetFind(data, DAY, CELL));
-    const blocks = blocksAround(data, DAY, SEATTLE);
+    const blocks = blocksInView(data, DAY, SEATTLE, { width: 400, height: 600 }, 15);
     const tomorrow = blocks.map((b) => streetFind(data, '2026-12-04', b.cell));
     expect(tomorrow.filter((f, i) => JSON.stringify(f) !== JSON.stringify(blocks[i].find)).length).toBeGreaterThan(blocks.length / 2);
   });
@@ -77,15 +77,16 @@ describe('the deal', () => {
     }
   });
 
-  it('lays out the blocks around a point, the one you stand on first', () => {
-    const blocks = blocksAround(data, DAY, SEATTLE, 300);
-    expect(blocks[0].cell).toBe(CELL);
-    expect(blocks.every((b) => b.cell.length === 7)).toBe(true);
-    expect(blocks.every((b) => metersToBlock(SEATTLE, b.bounds) <= 300)).toBe(true);
-    expect(new Set(blocks.map((b) => b.cell)).size).toBe(blocks.length);
-    // About 150 m by 100 m blocks at Seattle's latitude: a 300 m circle holds a few dozen.
-    expect(blocks.length).toBeGreaterThan(15);
-    expect(blocks.length).toBeLessThan(60);
+  it('covers a phone’s map to its corners at any latitude, without too many cards to draw', () => {
+    const size = { width: 412, height: 620 };
+    for (const lat of [0.01, 47.62, 64.1]) {
+      const at = { lat, lng: -122.35 };
+      const blocks = blocksInView(data, DAY, at, size, 14.7);
+      const perLng = 360 / (512 * 2 ** 14.7);
+      const corner = { lat: lat + (size.height / 2) * perLng * Math.cos((lat * Math.PI) / 180) * 0.98, lng: at.lng + (size.width / 2) * perLng * 0.98 };
+      expect(blocks.some((b) => b.cell === streetCell(corner))).toBe(true);
+      expect(blocks.length).toBeLessThan(140);
+    }
   });
 });
 

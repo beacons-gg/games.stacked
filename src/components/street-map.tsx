@@ -1,5 +1,4 @@
 import { colors, radius, textGlyphs } from '@/theme';
-import { WORLD_CONFIG } from '@/world/config';
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -23,7 +22,7 @@ import {
   type StreetMapBlock,
   type StreetMapProps,
 } from './street-map-shared';
-import { ME_DOT } from './world-map-shared';
+import { ME_DOT, NATIVE_MAP_STYLE } from './world-map-shared';
 import { streetCell } from '@/world/street';
 
 /**
@@ -49,7 +48,7 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
   return (
     <View style={[styles.wrap, style]}>
       <Map
-        mapStyle={WORLD_CONFIG.mapStyle}
+        mapStyle={NATIVE_MAP_STYLE}
         logo={false}
         attribution
         attributionPosition={{ bottom: panel + 4, right: 8 }}
@@ -58,8 +57,8 @@ export function StreetMap({ center, you, blocks, selected, onBlockPress, onMoved
         // Android: a TextureView draws the map in the same frame as the cards (Markers are Android views
         // moved each map frame); the default SurfaceView shows on its own, so the cards trailed a drag.
         androidView="texture"
-        // Far out there are no cards to tap: a tap anywhere on a block picks it.
-        onPress={far ? (e) => onPress(streetCell({ lng: e.nativeEvent.lngLat[0], lat: e.nativeEvent.lngLat[1] })) : undefined}
+        // Anywhere on a block picks it, not only its card.
+        onPress={(e) => onPress(streetCell({ lng: e.nativeEvent.lngLat[0], lat: e.nativeEvent.lngLat[1] }))}
         onRegionIsChanging={(e) => {
           const now = isFar(e.nativeEvent.zoom, far);
           if (now !== far) onFar(now);

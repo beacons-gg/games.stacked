@@ -10,7 +10,9 @@ type Point = { lat: number; lng: number };
 export interface StreetMapBlock extends StreetBlock {
   /** Picked up today. */
   taken: boolean;
-  /** Close enough to pick up now. */
+  /** The player has this card already. */
+  held: boolean;
+  /** Close enough to pick up now, and worth having. */
   reachable: boolean;
   /** The better combination this block's card would bring into reach. */
   hint: HandTypeId | null;
@@ -23,6 +25,7 @@ export interface StreetMapProps {
   you: StreetFix | null;
   blocks: StreetMapBlock[];
   selected: string | null;
+  /** A tap on a block: its card, or anywhere on it. */
   onBlockPress: (cell: string) => void;
   /** The map settled after the player panned or zoomed it: its centre. */
   onMoved?: (center: Point) => void;
@@ -41,8 +44,8 @@ export const STREET_ZOOM = 15.5;
 export const STREET_MIN_ZOOM = 13.5;
 export const STREET_MAX_ZOOM = 18.5;
 
-/** Below this the cards would touch, so they become dots (and back a little above it, so a pinch held there doesn't flicker). */
-const FAR_ZOOM = 14.4;
+/** Below this the cards would crowd the screen, so they become dots (and back a little above it, so a pinch held there doesn't flicker). */
+export const FAR_ZOOM = 14.7;
 export const isFar = (zoom: number, was: boolean) => zoom < FAR_ZOOM + (was ? 0.2 : 0);
 
 /** The card lying on a block: its size on the map, in points. */
@@ -63,7 +66,7 @@ const SHORT: Record<HandTypeId, string> = {
   four_of_a_kind: 'QUADS',
   straight_flush: 'STR. FLUSH',
 };
-export const hintLabel = (t: HandTypeId) => `↑ ${SHORT[t]}`;
+const hintLabel = (t: HandTypeId) => `↑ ${SHORT[t]}`;
 
 /**
  * How a block's card is drawn, the same on both maps: a playing card (cream,
@@ -127,13 +130,13 @@ export function gridData(blocks: readonly StreetMapBlock[], selected: string | n
   };
 }
 
-/** Far out, each card still to pick up as a dot: big for one that would improve the hand, green for a bonus card, tiny for the rest. */
+/** Far out, each card still to pick up as a dot: big for one that would improve the hand, green for a bonus card the player doesn't have, tiny for the rest. */
 export function dotData(blocks: readonly StreetMapBlock[], far: boolean): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
     features: (far ? blocks.filter((b) => !b.taken) : []).map((b) => ({
       type: 'Feature',
-      properties: { kind: b.hint ? 'hint' : b.find.kind },
+      properties: { kind: b.hint ? 'hint' : b.held ? 'card' : b.find.kind },
       geometry: { type: 'Point', coordinates: [b.center.lng, b.center.lat] },
     })),
   };

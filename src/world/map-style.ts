@@ -38,7 +38,8 @@ const PAINT: readonly (readonly [string, Record<string, unknown>])[] = [
   ['water_name', name(C.waterName)],
   ['waterway', line(C.water)],
   ['water', fill(C.water)],
-  ['landcover_wood', fill(C.wood)],
+  // Its pattern isn't in OpenFreeMap's sprite, and a layer with a missing pattern isn't drawn.
+  ['landcover_wood', { ...fill(C.wood), 'fill-pattern': undefined }],
   ['landcover', fill(C.built)],
   ['landuse_park', fill(C.park)],
   ['landuse_residential', { ...fill(C.built), 'fill-opacity': 0.7 }],
@@ -67,5 +68,8 @@ const PAINT: readonly (readonly [string, Record<string, unknown>])[] = [
 // Without 'font-faces' (unused), which the web and native map libraries type differently.
 export const MAP_STYLE = {
   ...base,
-  layers: base.layers.map((l) => ({ ...l, paint: { ...l.paint, ...PAINT.find(([id]) => l.id.startsWith(id))?.[1] } })),
+  layers: base.layers.map((l) => {
+    const paint = { ...l.paint, ...PAINT.find(([id]) => l.id.startsWith(id))?.[1] };
+    return { ...l, paint: Object.fromEntries(Object.entries(paint).filter(([, v]) => v !== undefined)) };
+  }),
 } as unknown as Omit<StyleSpecification, 'font-faces'>;

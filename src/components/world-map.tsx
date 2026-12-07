@@ -1,8 +1,7 @@
-import { WORLD_CONFIG } from '@/world/config';
 import { Camera, Map, Marker } from '@maplibre/maplibre-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius } from '@/theme';
-import { ME_DOT, pinAnchor, pinColor, sortPins, type MapPin, type WorldMapProps } from './world-map-shared';
+import { ME_DOT, NATIVE_MAP_STYLE, pinAnchor, pinColor, sortPins, type MapPin, type WorldMapProps } from './world-map-shared';
 
 export { mePin } from './world-map-shared';
 export type { MapPin, WorldMapProps };
@@ -12,7 +11,7 @@ export function WorldMap({ center, zoom = 13, pins = [], onPinPress, onMoved, st
   return (
     <View style={[styles.wrap, style]}>
       <Map
-        mapStyle={WORLD_CONFIG.mapStyle}
+        mapStyle={NATIVE_MAP_STYLE}
         logo={false}
         attribution
         // Set even though it's the default: only an explicit dragPan makes the Android map keep a drag from

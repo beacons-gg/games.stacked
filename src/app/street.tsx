@@ -4,12 +4,13 @@
  * cards with the special cards you find, and play it: three hands a day. Then
  * keep one card of your best hand.
  *
- * The screen has two modes over one hand: the street (the map, and what's on
- * the block you're on) and the table (pick cards and play them), which covers
- * the map while it's up. The map takes all of the screen above the hand,
- * under the header and today's score, with the block's panel floating on it. Location is watched only while this screen is open,
- * and never leaves the phone. The map and the panel under it (StreetField)
- * are the only part that follows the position, so a new fix redraws only them.
+ * The screen has two modes over one hand: the street (the map, and the block
+ * you tapped) and the table (pick cards and play them), which covers the map
+ * while it's up. The map takes all of the screen above the hand, under the top
+ * row, with a tapped block's panel floating on it. Location is watched only
+ * while this screen is open, and never leaves the phone. The map and the panel
+ * (StreetField) are the only part that follows the position, so a new fix
+ * redraws only them.
  */
 import { CountUp } from '@/components/effects';
 import { HandCard, type DeckPoint } from '@/components/hand-card';
@@ -24,7 +25,7 @@ import { Sheet } from '@/components/sheet';
 import { SoundToggle } from '@/components/sound-toggle';
 import { StreetDayEnd } from '@/components/street-day-end';
 import { StreetMap } from '@/components/street-map';
-import type { StreetMapBlock } from '@/components/street-map-shared';
+import { FAR_ZOOM, STREET_MIN_ZOOM, type StreetMapBlock } from '@/components/street-map-shared';
 import { Button, Pips, ProgressBar } from '@/components/ui';
 import { SpecialCardRow, UpgradeCard, UpgradeChip } from '@/components/upgrade-card';
 import { cardLabel, createDeck, DEFAULT_GAME_DATA as data, getUpgrade, getVariant, sortCards, type HandTypeId, type PlayingCard } from '@/game';
@@ -39,7 +40,7 @@ import { variantCardName } from '@/utils/names';
 import { goBack, HOME } from '@/utils/navigation';
 import {
   bestHandType,
-  blocksAround,
+  blocksInView,
   compass,
   featuredChallenge,
   formatDistance,
@@ -83,8 +84,6 @@ const PANEL_H_COMPACT = 50;
 const PANEL_GAP = 8;
 /** The top row's background stays solid behind it, however far a notch pushes it down, then fades into the map over this much. */
 const TOP_FADE = 12;
-/** How far around the map's centre blocks are drawn when it's zoomed out, in metres: a phone's screen at the furthest zoom. */
-const FAR_BLOCKS_M = 1500;
 /** Hands named without "a": "Makes Two Pair", "Makes a Flush". */
 const NO_ARTICLE: HandTypeId[] = ['two_pair', 'three_of_a_kind', 'four_of_a_kind'];
 const makes = (t: HandTypeId) => `Makes ${NO_ARTICLE.includes(t) ? '' : 'a '}${data.hands[t].name}`;
@@ -282,9 +281,10 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
   const center = panned ?? fix ?? home;
   // Zoomed out, the cards are dots and there are more of them.
   const [far, setFar] = useState(false);
-  // The blocks around where the map looks, worked out again only when that moves to another block.
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  // The blocks on the map at the furthest zoom it shows them as cards, or as dots. Worked out again only when it looks at another block.
   const lookCell = center ? streetCell(center) : null;
-  const around = useMemo(() => (lookCell ? blocksAround(data, session.day, decode(lookCell), far ? FAR_BLOCKS_M : undefined) : []), [session.day, lookCell, far]);
+  const around = useMemo(() => (lookCell && size.width ? blocksInView(data, session.day, decode(lookCell), size, far ? STREET_MIN_ZOOM : FAR_ZOOM) : []), [session.day, lookCell, size, far]);
   const problem = current ? positionProblem(current) : null;
   // Kept the same while the player stays on the same blocks, so the map isn't redrawn on every fix.
   const reachKey = current && !problem ? reachableCells(current).join(',') : '';
@@ -300,22 +300,24 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
   }, [hand, over]);
   const taken = useMemo(() => new Set(session.taken), [session.taken]);
   const toMapBlock = useCallback(
-    (b: StreetBlock): StreetMapBlock => ({
-      ...b,
-      taken: taken.has(b.cell),
-      // In reach and worth having: a block with a card already in hand doesn't glow.
-      reachable: reach.includes(b.cell) && !holds(run, b.find),
-      hint: b.find.kind === 'card' ? (hints.get(b.find.card.id) ?? null) : null,
-    }),
+    (b: StreetBlock): StreetMapBlock => {
+      const held = holds(run, b.find);
+      return {
+        ...b,
+        taken: taken.has(b.cell),
+        held,
+        // A block with a card already in hand doesn't glow.
+        reachable: !held && reach.includes(b.cell),
+        hint: b.find.kind === 'card' ? (hints.get(b.find.card.id) ?? null) : null,
+      };
+    },
     [taken, reach, hints, run],
   );
-  const blocks = useMemo(() => around.map(toMapBlock), [around, toMapBlock]);
-
+  // With the open block, even once the map has moved on from it.
+  const shown = useMemo(() => (picked && !around.some((b) => b.cell === picked) ? [...around, streetBlock(data, session.day, picked)] : around), [around, picked, session.day]);
+  const blocks = useMemo(() => shown.map(toMapBlock), [shown, toMapBlock]);
   // The block the panel is about: the one tapped on the map.
-  const focus = useMemo(
-    () => (picked ? (blocks.find((b) => b.cell === picked) ?? toMapBlock(streetBlock(data, session.day, picked))) : null),
-    [picked, blocks, toMapBlock, session.day],
-  );
+  const focus = blocks.find((b) => b.cell === picked) ?? null;
   // The nearest block in reach with something for the hand: it buzzes when the player steps onto it.
   const near = over ? null : (reach.find((c) => !taken.has(c) && !holds(run, streetFind(data, session.day, c))) ?? null);
   const lastNear = useRef<string | null>(null);
@@ -326,10 +328,12 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
     haptic.tap();
   }, [near]);
   // With no block open, the panel shows only for something the player has to know.
-  const note = over ? 'over' : problem ? problem : near && !session.taken.length ? 'first' : null;
+  const note = over ? 'over' : (problem ?? (near && !session.taken.length ? 'first' : null));
   const panelOpen = !playing && (!!focus || (!!note && !!current));
-  // Its measured height, so the attribution stays above it.
+  // What lies over the bottom of the map, measured: the attribution stays above it.
   const [panelH, setPanelH] = useState(0);
+  const [cardH, setCardH] = useState(0);
+  const panelSpace = panelOpen ? panelH + PANEL_GAP : 0;
   const panelCard = useRef<View>(null);
   const measureFrom = () =>
     panelCard.current?.measureInWindow((x, y, w, h) => {
@@ -351,7 +355,14 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
     : undefined;
 
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <View
+      style={StyleSheet.absoluteFill}
+      onLayout={(e) => {
+        // Its tallest: the map is shorter while a hand is played, and the blocks needn't be worked out again for that.
+        const { width, height } = e.nativeEvent.layout;
+        setSize((s) => (s.width === width && s.height >= height ? s : { width, height }));
+      }}
+    >
       {/* Once the header has been measured, so the map opens centred in what it leaves, not easing there. */}
       {center && top ? (
         <StreetMap
@@ -362,8 +373,8 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
           far={far}
           onFar={setFar}
           top={top}
-          panel={panelOpen ? panelH + PANEL_GAP : 0}
-          onBlockPress={(cell) => setPicked((p) => (p === cell ? null : cell))}
+          panel={panelSpace + (current ? 0 : cardH + PANEL_GAP)}
+          onBlockPress={setPicked}
           onMoved={setPanned}
           style={styles.map}
         />
@@ -379,7 +390,7 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
           <Text style={styles.locateIcon}>◎</Text>
         </Pressable>
       ) : null}
-      {!current ? <LocationCard state={pos.state} onLocate={pos.locate} bottom={focus ? panelH + 2 * PANEL_GAP : PANEL_GAP} /> : null}
+      {!current ? <LocationCard state={pos.state} onLocate={pos.locate} bottom={panelSpace + PANEL_GAP} onHeight={setCardH} /> : null}
 
       {panelOpen ? (
         <View style={[styles.panelWrap, compact && styles.panelWrapCompact]} onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))}>
@@ -423,9 +434,15 @@ function DayScore({ score, playsLeft, over, now }: { score: number; playsLeft: n
     <View style={styles.day}>
       <View style={styles.dayRow}>
         <CountUp value={score} format={formatScore} style={styles.score} duration={600} />
-        <Text style={styles.goal} numberOfLines={1}>
-          <Text style={{ color: aim.edge, fontWeight: '900' }}>{aim.label}</Text>
-          {over ? ` · new deal in ${formatDuration(nextDeal(now) - now)}` : next ? ` at ${formatScore(next.score)}` : ' reward'}
+        <Text style={styles.goal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          {over ? (
+            `New deal in ${formatDuration(nextDeal(now) - now)}`
+          ) : (
+            <>
+              <Text style={{ color: aim.edge, fontWeight: '900' }}>{aim.label}</Text>
+              {next ? ` at ${formatScore(next.score)}` : ' reward'}
+            </>
+          )}
         </Text>
         <View accessible accessibilityLabel={`${playsLeft} of ${STREET_PLAYS} plays left`}>
           <Pips total={STREET_PLAYS} left={playsLeft} color={colors.chips} />
@@ -488,10 +505,10 @@ const LOCATION_COPY: Record<StreetLocationState, { title: string; body: string; 
 };
 
 /** Over the map until the player's position is known: why, and the way to share it. */
-function LocationCard({ state, onLocate, bottom }: { state: StreetLocationState; onLocate: () => void; bottom: number }) {
+function LocationCard({ state, onLocate, bottom, onHeight }: { state: StreetLocationState; onLocate: () => void; bottom: number; onHeight: (height: number) => void }) {
   const copy = LOCATION_COPY[state];
   return (
-    <View style={[styles.locationCard, { bottom }]}>
+    <View style={[styles.locationCard, { bottom }]} onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
       <Text style={styles.locationTitle}>{copy.title}</Text>
       <Text style={styles.locationBody}>{copy.body}</Text>
       {copy.button ? <Button label={copy.button} onPress={onLocate} style={{ alignSelf: 'stretch' }} /> : null}
@@ -704,8 +721,8 @@ function StreetHelp() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg, alignItems: 'center' },
   stage: { flex: 1, overflow: 'hidden' },
-  top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: SCREEN_PAD, paddingBottom: 14, gap: 8 },
-  topCompact: { gap: 5, paddingBottom: 10 },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: SCREEN_PAD, paddingBottom: 14 },
+  topCompact: { paddingBottom: 10 },
   col: { paddingHorizontal: SCREEN_PAD, paddingTop: 6, gap: 8 },
   colCompact: { gap: 5, paddingTop: 4 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 },
@@ -717,7 +734,7 @@ const styles = StyleSheet.create({
   dayRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   score: { color: colors.text, fontSize: 20, fontWeight: '900', fontVariant: ['tabular-nums'], lineHeight: 24 },
   goal: { color: colors.textDim, fontSize: 12, flex: 1 },
-  // Covers the whole map (the header and score stay over it): the table sits below them.
+  // Covers the whole map (the top row stays over it): the table sits below that.
   table: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, paddingHorizontal: SCREEN_PAD },
   // Full bleed: the stage is the map's frame. Flex, not absolute: maplibre's web CSS makes its container position: relative.
   map: { flex: 1, borderRadius: 0, borderWidth: 0 },

@@ -110,14 +110,13 @@ export function streetBlock(data: GameData, day: string, cell: string): StreetBl
   return { cell, center: { lat: c.lat, lng: c.lng }, bounds: cellBounds(cell), find: streetFind(data, day, cell) };
 }
 
-/** The blocks around a point (the map's centre), nearest first. */
-export function blocksAround(data: GameData, day: string, at: Point, meters = 450): StreetBlock[] {
-  return coveringCells(bboxAround(at, meters), CELL_PRECISION)
-    .map((cell) => streetBlock(data, day, cell))
-    .map((b) => ({ b, d: metersToBlock(at, b.bounds) }))
-    .filter((x) => x.d <= meters)
-    .sort((x, y) => x.d - y.d)
-    .map((x) => x.b);
+/** The blocks a map `size` points big shows at `zoom`, centred on `at`: what fits the screen, whatever its shape and the latitude. */
+export function blocksInView(data: GameData, day: string, at: Point, size: { width: number; height: number }, zoom: number): StreetBlock[] {
+  // MapLibre's world is 512 points wide at zoom 0.
+  const meters = (40_075_017 * Math.cos((at.lat * Math.PI) / 180)) / (512 * 2 ** zoom);
+  const wide = bboxAround(at, (size.width / 2) * meters);
+  const tall = bboxAround(at, (size.height / 2) * meters);
+  return coveringCells({ minLng: wide.minLng, maxLng: wide.maxLng, minLat: tall.minLat, maxLat: tall.maxLat }, CELL_PRECISION).map((cell) => streetBlock(data, day, cell));
 }
 
 /** A player's two private cards for the day: theirs alone (by device), never the same card twice. */

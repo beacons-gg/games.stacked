@@ -1,4 +1,5 @@
 import { colors } from '@/theme';
+import { WORLD_CONFIG } from '@/world/config';
 import type { ViewStyle } from 'react-native';
 
 /** Shared by the native (world-map.tsx) and web (world-map.web.tsx) maps. */
@@ -22,6 +23,9 @@ export interface WorldMapProps {
   onMoved?: (center: { lat: number; lng: number }) => void;
   style?: ViewStyle;
 }
+
+/** The map style for the native map, written out once: given an object, it would be turned into a string on every render. */
+export const NATIVE_MAP_STYLE = typeof WORLD_CONFIG.mapStyle === 'string' ? WORLD_CONFIG.mapStyle : JSON.stringify(WORLD_CONFIG.mapStyle);
 
 export const pinColor = (pin: MapPin) =>
   pin.kind === 'me' ? colors.chips : pin.kind === 'cache' ? colors.mult : pin.kind === 'stack' ? colors.win : pin.kind === 'raid' ? colors.lose : colors.gold;

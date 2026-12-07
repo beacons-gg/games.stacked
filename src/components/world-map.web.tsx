@@ -9,7 +9,7 @@ import { ME_DOT, pinAnchor, pinColor, sortPins, type MapPin, type WorldMapProps 
 export { mePin } from './world-map-shared';
 export type { MapPin, WorldMapProps };
 
-/** The World map (web): maplibre-gl with the same open style as the native MapLibre map. */
+/** The World map (web): maplibre-gl in the same colours as the native MapLibre map. */
 export function WorldMap({ center, zoom = 13, pins = [], onPinPress, onMoved, style }: WorldMapProps) {
   const container = useRef<View>(null);
   const map = useRef<maplibregl.Map | null>(null);
