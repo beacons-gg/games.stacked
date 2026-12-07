@@ -89,7 +89,7 @@ src/
 └── theme/
 scripts/            The balance simulators (simulate.ts, street-sim.ts), operator tools (world/), asset generators
 tools/beacon-local/ The local Beacon server
-deploy/web/         The web build in Docker
+deploy/web/         The web build in Docker, and the site's landing page (landing/)
 ```
 
 ## Engine rules worth knowing

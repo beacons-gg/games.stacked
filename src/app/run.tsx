@@ -20,7 +20,7 @@ import { getChallenge } from '@/world';
 import { colors, formatScore } from '@/theme';
 import { CountUp } from '@/components/effects';
 import { SoundToggle } from '@/components/sound-toggle';
-import { goBack } from '@/utils/navigation';
+import { goBack, HOME } from '@/utils/navigation';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -291,7 +291,7 @@ export default function RunScreen() {
           run={run}
           end={game.runEnd}
           onAgain={game.restart}
-          onHome={() => router.replace('/')}
+          onHome={() => router.replace(HOME)}
           challenge={
             challenge ? (
               <ContributeAction def={challenge} run={run} onAgain={game.restart} />

@@ -43,4 +43,5 @@ RUN npx expo export --platform web --output-dir dist --clear
 FROM caddy:2.10.2-alpine
 COPY deploy/web/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv
+COPY deploy/web/landing /srv/landing
 EXPOSE 80 443
