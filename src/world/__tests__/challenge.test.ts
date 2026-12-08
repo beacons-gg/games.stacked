@@ -44,10 +44,12 @@ describe('challenge definitions', () => {
 
   it('say the goals and supplies they have', () => {
     for (const c of CHALLENGES) {
-      for (const t of c.rewards) {
-        expect(c.description).toContain(t.goal.toLocaleString('en-US'));
-        expect(c.description).toContain(`first ${t.supply}`);
-      }
+      const goals = c.rewards.map((t) => t.goal.toLocaleString('en-US'));
+      // Each goal in the description is followed by its own supply, before the next goal.
+      const parts = c.description.split(new RegExp(`(${[...goals].reverse().join('|')})`)).slice(1);
+      expect(parts.filter((_, i) => i % 2 === 0)).toEqual(goals);
+      c.rewards.forEach((t, i) => expect(parts[i * 2 + 1]).toMatch(new RegExp(`first ${t.supply}\\b`)));
+      for (const n of c.tagline.match(/\d+(,\d{3})+/g) ?? []) expect(goals).toContain(n);
     }
   });
 

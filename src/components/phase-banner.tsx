@@ -18,6 +18,8 @@ export function tierOffer(tier: RewardTier): string {
 export function PhaseBanner({ phase, progress, tiers }: { phase: ChallengePhase; progress: ChallengeProgress | null; tiers: RewardTier[] }) {
   const pct = Math.floor((progress?.fraction ?? 0) * 100);
   const nextLocked = progress?.tiers.find((t) => !t.reached)?.tier;
+  // Cards still to claim from the goals reached.
+  const unclaimed = progress?.tiers.some((t) => t.reached && t.left > 0);
   const { color, title, body } =
     phase.kind === 'upcoming'
       ? {
@@ -37,9 +39,19 @@ export function PhaseBanner({ phase, progress, tiers }: { phase: ChallengePhase;
               title: `GOAL REACHED · ${formatDuration(phase.endsInMs)} LEFT`,
               body: nextLocked
                 ? `Stretch goal: ${formatScore(nextLocked.goal)} unlocks ${tierOffer(nextLocked)}. ${pct}% there.`
-                : `Contributors can claim their cards, while they last. Still time to join: one run makes you eligible.`,
+                : unclaimed
+                  ? 'Contributors can claim their cards, while they last. Still time to join: one run makes you eligible.'
+                  : 'Every card has been claimed. You can still play and add to the total.',
             }
-          : { color: colors.textMute, title: 'ENDED', body: 'This challenge is over. Contributors can still claim the cards they unlocked, while they last.' };
+          : {
+              color: colors.textMute,
+              title: 'ENDED',
+              body: !progress?.goalReached
+                ? 'This challenge is over. The community didn’t reach the goal this time.'
+                : unclaimed
+                  ? 'This challenge is over. Contributors can still claim the cards they unlocked, while they last.'
+                  : 'This challenge is over, and every card it unlocked has been claimed.',
+            };
   return (
     <Panel style={[styles.banner, { borderColor: color }]}>
       <Text style={[styles.title, { color }]}>{title}</Text>

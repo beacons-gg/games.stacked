@@ -124,7 +124,7 @@ export default function ChallengeScreen() {
         haptic.big();
         playSound('upgrade');
         setWon({ did: wallet.account.did, cards });
-      } else setMessage('No rewards were left for you. The pool ran out.');
+      } else setMessage('Nothing new to claim: you already have your cards, or the last ones just went.');
     } catch (err) {
       failed(err);
     } finally {
@@ -234,7 +234,7 @@ export default function ChallengeScreen() {
           const card = { id: cardId(tier.card.rank, tier.card.suit), rank: tier.card.rank, suit: tier.card.suit, variant: tier.card.variant };
           const owned = !!t?.mine || !!wonNow?.some((c) => c.variant === tier.card.variant && c.rank === tier.card.rank && c.suit === tier.card.suit);
           // While there's one to win: what it would add to the collection.
-          const seal = t && !owned && (!t.reached || t.left > 0) ? sealOf(tier.card) : null;
+          const seal = t && !owned && (t.reached ? t.left > 0 : phase.kind !== 'ended') ? sealOf(tier.card) : null;
           return (
             <View key={tier.pool} style={styles.rewardRow}>
               <View>
@@ -251,13 +251,15 @@ export default function ChallengeScreen() {
                     ? '★ Yours, in your Arcade deck.'
                     : t?.reached
                       ? `Unlocked · ${t.left} of ${tier.supply} left`
-                      : `Locked until the community reaches ${formatScore(tier.goal)}`}
+                      : phase.kind === 'ended'
+                        ? `Not unlocked: the goal was ${formatScore(tier.goal)}`
+                        : `Locked until the community reaches ${formatScore(tier.goal)}`}
                 </Text>
               </View>
             </View>
           );
         })}
-        {progress?.goalReached && !sent.length && !progress.me?.collected.length ? <Text style={text.small}>Add a run to become eligible.</Text> : null}
+        {phase.kind === 'goal-reached' && progress && progress.rewardsLeft > 0 && !sent.length && !progress.me?.runs ? <Text style={text.small}>Add a run to become eligible.</Text> : null}
       </Panel>
 
       <Panel style={styles.gap}>

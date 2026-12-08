@@ -95,7 +95,11 @@ describe.skipIf(!SERVER)('challenge layer against a live Beacon server', async (
     const [sa, sb] = [await ops.collectReward(def, alice), await ops.collectReward(def, bob)];
     expect(sa.map((c) => c.variant)).toContain('holo');
     expect(sb.map((c) => c.variant)).toContain('holo');
+    // A lost reply: the claim went through but its card isn't on this device, so claiming again finds it.
+    mem.delete('stacked:collection');
     expect((await ops.collectReward(def, alice)).filter((c) => c.variant === 'holo')).toHaveLength(1); // still one each
+    // With nothing new to win, the cards already here don't count as won again.
+    expect(await ops.collectReward(def, alice)).toEqual([]);
 
     // A fresh device (empty local cache) rebuilds the collection from Beacon.
     mem.delete('stacked:collection');
