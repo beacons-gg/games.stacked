@@ -2,8 +2,8 @@
  * Operator tool: place a challenge's room on its Beacon host and seed its
  * reward pool with signed card items. Run once per challenge per host.
  *
- *   npm run world:place                       # great-shuffle on http://localhost:3001
- *   npm run world:place -- great-shuffle https://beacon.example.org
+ *   npm run world:place                       # the first challenge on http://localhost:3001
+ *   npm run world:place -- great-shuffle-2 https://beacon.example.org
  *
  * The operator identity mints the rewards, so clients can check a reward's
  * provenance. Its key is kept per server in tools/beacon-local/operator.<host>.local.json
@@ -15,13 +15,13 @@
 import { createClient, registryOf, selectCoveringServer } from '@beaconsgg/client-sdk';
 import { io } from 'socket.io-client';
 import { challengePlacement } from '../../src/beacon/placement';
-import { getChallenge, roomId, WORLD_CONFIG } from '../../src/world';
+import { CHALLENGES, roomId, WORLD_CONFIG } from '../../src/world';
 import { loadOperator } from './operator';
 
 async function main() {
-  const id = process.argv[2] ?? 'great-shuffle';
+  const id = process.argv[2] ?? CHALLENGES[0].id;
   const serverUrl = process.argv[3] ?? WORLD_CONFIG.servers[0];
-  const def = getChallenge(id);
+  const def = CHALLENGES.find((c) => c.id === id);
   if (!def) throw new Error(`No challenge "${id}"`);
 
   const { operator, keyFile } = await loadOperator(serverUrl);

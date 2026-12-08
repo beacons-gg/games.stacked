@@ -2,7 +2,7 @@ import { dailyPeriod, drawPack, getPack, utcPeriod } from '@/collection/packs';
 import { groupCollection, isWorldCard } from '@/collection/deck';
 import { DEFAULT_GAME_DATA as data, getVariant } from '@/game';
 import { ACHIEVEMENTS, DAILY_COUNT, DAILY_OBJECTIVES } from '@/progress/data';
-import { CHALLENGES, roomId } from '@/world';
+import { ALL_CHALLENGES, roomId } from '@/world';
 import { applyEvent, emptyProgress, pickDaily, type ObjectiveDefinition, type ObjectiveProgress, type ProgressEvent } from '@/progress/objectives';
 import { addDeviceCards, loadAllCards, loadContributions, type OwnedCard } from './collection';
 import { installId } from './daily';
@@ -90,7 +90,7 @@ export function loadBoard(now = Date.now()): Promise<Board> {
     const [cards, contributions] = await Promise.all([loadAllCards(), loadContributions()]);
     const ownedRarities = [...new Set(cards.flatMap((c) => (data.variants.some((v) => v.id === c.variant) ? [getVariant(data, c.variant).rarity] : [])))];
     // World cards from rooms that aren't challenges came from caches.
-    const challengeRooms = new Set(CHALLENGES.map((c) => roomId(c.room)));
+    const challengeRooms = new Set(ALL_CHALLENGES.map((c) => roomId(c.room)));
     const cachesClaimed = new Set(cards.filter((c) => isWorldCard(c) && c.room && !challengeRooms.has(c.room)).map((c) => c.room)).size;
     apply(s, { type: 'snapshot', ownedRarities, contributed: contributions.some((c) => c.status === 'confirmed'), cachesClaimed }, now);
     await writeJsonStrict(KEY, s);

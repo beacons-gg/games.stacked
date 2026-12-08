@@ -38,7 +38,7 @@ With no `EXPO_PUBLIC_BEACON_SERVERS` set, the app uses `http://localhost:3001`. 
 
 ```bash
 npm run world:place                                  # place The Great Shuffle and its rewards
-npm run world:simulate -- great-shuffle 40 2500      # other players contribute
+npm run world:simulate -- great-shuffle-2 40 7000    # other players contribute
 npx tsx scripts/world/place-caches.ts http://localhost:3001   # card caches
 BEACON_TEST_SERVER=http://localhost:3001 npm test    # include the live-server tests
 ```

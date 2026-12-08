@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityFeed } from './activity-feed';
 import { ChallengeProgress } from './challenge-progress';
 import { Badge, text } from './layout';
-import { tierCardName } from './phase-banner';
+import { tierOffer } from './phase-banner';
 import { Panel } from './ui';
 
 /** A challenge's status as a badge: "12D 1H LEFT", "GOAL REACHED", "STRETCH GOAL NEXT", "OPENS IN 12D 1H", "ENDED". */
@@ -32,7 +32,7 @@ export const ChallengeCard = memo(function ChallengeCard({ def, live, footer }: 
   ) : (
     <ChallengeFrame def={def} status={challengeStatus(challengePhase(def, null))}>
       <Text style={text.small}>
-        Goal {formatScore(def.rewards[0].goal)} · a {tierCardName(def.rewards[0])} for every contributor
+        Goal {formatScore(def.rewards[0].goal)} · {tierOffer(def.rewards[0])}
       </Text>
       {footer}
     </ChallengeFrame>

@@ -4,8 +4,8 @@
  * environment (eas.json build env is NOT applied to `eas update`; EXPO_PUBLIC_*
  * values are inlined from the EAS environment at bundling time).
  *
- *   npm run update:production -- "Fix scoring animation"   (beta testers, until launch)
- *   npm run update:testflight -- "…"   (after launch, once TestFlight builds use their own channel)
+ *   npm run update:production -- "Fix scoring animation"   (everyone: App Store players and testers)
+ *   npm run update:testflight -- "…"   (once TestFlight builds use their own channel)
  *
  * The release workflow (.github/workflows/release.yml) runs it for each `v*` tag, with the tag as
  * the message and EXPO_PUBLIC_RELEASE_TAG set, which `eas update` passes through into the bundle.
@@ -28,10 +28,10 @@ if (!environment || !message) {
   console.error(`Usage: node scripts/publish-update.mjs <${Object.keys(CHANNEL_ENV).join('|')}> "<message>"`);
   process.exit(1);
 }
-// Until the App Store launch, TestFlight builds come from the production profile and listen on
-// "production"; nothing listens on "testflight" yet, so an update there would reach no one.
+// Until the channels are split, TestFlight builds come from the production profile and listen on
+// "production", like the App Store's; nothing listens on "testflight" yet, so an update there would reach no one.
 if (channel === 'testflight' && process.env.STACKED_TESTFLIGHT_CHANNEL !== '1') {
-  console.error('✘ No build listens on "testflight" before launch: beta builds use "production". Use npm run update:production.');
+  console.error('✘ No build listens on "testflight" yet: beta builds use "production", and an update there reaches App Store players too (doc/releasing.md).');
   process.exit(1);
 }
 

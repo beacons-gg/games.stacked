@@ -24,8 +24,8 @@ places. It's both a game and an example of what can be built with Beacon. See
 
 ## Play
 
-STACKED is in beta on iOS, Android and the web. To play it now, run it from a checkout
-([Develop](#develop)): the Arcade needs nothing else.
+STACKED for iPhone is [available on the App Store](https://apps.apple.com/app/id6839084898), and you
+can [play it in your browser](https://stacked.beacons.gg/play). Android is in beta.
 
 ## How it plays
 
@@ -50,7 +50,7 @@ hand's value, and the cards you've selected scored step by step.
   phone, so it works on any street, and your location never leaves it.
 - **Community challenges.** Everyone plays the same seeded deck, so scores are comparable.
   Finished runs add to a live shared total, and when it reaches the goal everyone who took part
-  claims a card.
+  can claim a card, while they last.
 - **Stacks.** Drop a spare card on the map. Players nearby win a card from the stack by playing a
   short run.
 - **Card caches.** Real places hold a small supply of cards: one per player, while they last.

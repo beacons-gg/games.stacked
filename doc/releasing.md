@@ -25,8 +25,9 @@ A guard (`scripts/check-build-env.js`) fails any store build that would ship poi
 
 ## The beta
 
-During the beta, TestFlight builds use the `production` profile and channel. A separate
-`testflight` channel comes at the App Store launch, so beta updates don't reach store players.
+STACKED is in the App Store, and store players are on the `production` channel: **every `v*` tag
+reaches them**. TestFlight builds still use the same profile and channel. Still to do: move them to
+the `testflight` channel, so updates can be tried before store players get them.
 
 ```bash
 npx testflight          # eas build -p ios --submit; the first run asks for Apple credentials
@@ -90,7 +91,7 @@ node scripts/release/check-fingerprint.mjs production
 npm run update:production -- "Describe the change"
 ```
 
-At the App Store launch, beta builds move to `npx testflight --profile testflight` and beta fixes to
+Once the channels are split, beta builds move to `npx testflight --profile testflight` and beta fixes to
 `npm run update:testflight`, which refuses to publish until then.
 
 How players get an update:
@@ -114,8 +115,8 @@ The site's front page, `https://stacked.beacons.gg/`, is a landing page: plain H
 `deploy/web/landing`, added to the web image and served at `/` by its Caddyfile. The game starts at
 `/play`. Keep it on the same origin: a web player's identity and cards are in that origin's browser
 storage, and another domain would look like they were gone. `npm run web` doesn't serve the landing
-page; run the Docker build to see it. When the app is in the App Store, replace "iPhone app coming
-soon" on the page with the store link.
+page; run the Docker build to see it. Its App Store badge is Apple's
+artwork and follows [their guidelines](https://developer.apple.com/app-store/marketing/guidelines/).
 
 Every release tag also builds the web as a Docker image: the release workflow's `web` job builds
 `deploy/web/Dockerfile` (Caddy serving the landing page at `/` and the export, every other path
