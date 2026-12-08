@@ -47,7 +47,9 @@ export function ChallengeProgress({ live, phase, compact }: { live: LiveChalleng
       </View>
       {progress ? (
         <Text style={styles.meta}>
-          {progress.contributors} player{progress.contributors === 1 ? '' : 's'} · {progress.rewardsLeft} rewards left
+          {progress.contributors} player{progress.contributors === 1 ? '' : 's'}
+          {/* Over: some of these may never unlock. The rewards list says what's left of each. */}
+          {phase.kind === 'ended' ? '' : ` · ${progress.rewardsLeft} rewards left`}
         </Text>
       ) : null}
     </View>

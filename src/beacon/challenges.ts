@@ -3,6 +3,7 @@ import type { Room } from '@beaconsgg/protocol-types';
 import { ulid } from 'ulid';
 import {
   contributedBy,
+  loadCollection,
   loadContributions,
   saveContribution,
   storeOwnedCards,
@@ -138,8 +139,9 @@ function refusal(code: string, what: string, def: ChallengeDefinition): Error {
 
 /**
  * Collect this player's reward. An empty grant can also mean an earlier claim
- * went through but its reply was lost, so it then looks in the room for cards
- * this player already owns there.
+ * went through but its reply was lost, so it then looks in the room for this
+ * player's cards that aren't on this device yet. One that is (from an earlier
+ * goal) wasn't won by this claim.
  */
 export async function collectReward(def: ChallengeDefinition, wallet: Wallet): Promise<OwnedCard[]> {
   const { client, origin, id } = await locate(def);
@@ -153,7 +155,8 @@ export async function collectReward(def: ChallengeDefinition, wallet: Wallet): P
     return cards;
   }
   const room = roomId(def.room);
-  return (await syncCollection(wallet, [def])).filter((c) => c.room === room);
+  const had = new Set((await loadCollection()).map((c) => c.unique));
+  return (await syncCollection(wallet, [def])).filter((c) => c.room === room && !had.has(c.unique));
 }
 
 /**
