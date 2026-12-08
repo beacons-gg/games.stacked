@@ -1,8 +1,14 @@
+import { isApproximate } from '@/location/position';
 import { SPEED_WINDOW_MS, speedBetween, type StreetFix } from '@/world/street';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, Platform } from 'react-native';
+import { useOnForeground } from './use-foreground';
 
 export type StreetLocationState = 'idle' | 'starting' | 'watching' | 'denied' | 'off' | 'error';
+
+/** How to get precise location at first. iOS never asks again for it: only its settings can change it. */
+const ROUGH = Platform.OS === 'ios' ? 'settings' : 'ask';
 
 /**
  * Where the player is while Street Deal is open: a foreground-only watch that
@@ -16,6 +22,8 @@ export type StreetLocationState = 'idle' | 'starting' | 'watching' | 'denied' | 
 export function useStreetPosition(active: boolean) {
   const [fix, setFix] = useState<StreetFix | null>(null);
   const [state, setState] = useState<StreetLocationState>('idle');
+  /** Location is allowed, but only roughly: it can't tell one block from the next. 'settings': asking didn't change it. */
+  const [approximate, setApproximate] = useState<false | 'ask' | 'settings'>(false);
   const sub = useRef<Location.LocationSubscription | null>(null);
   /** The screen is showing: a watch that finishes starting after it closed is dropped. */
   const live = useRef(false);
@@ -45,9 +53,15 @@ export function useStreetPosition(active: boolean) {
       try {
         const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
         if (perm.status !== 'granted') return setState(ask ? 'denied' : 'idle');
+        setApproximate((was) => (!isApproximate(perm) ? false : was || ROUGH));
         if (!(await Location.hasServicesEnabledAsync())) return setState('off');
         setState('starting');
-        const s = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 4, timeInterval: 2000 }, onFix, () => setState('error'));
+        const s = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 4, timeInterval: 2000 }, onFix, () => {
+          // The watch is over: let TRY AGAIN start a new one.
+          sub.current?.remove();
+          sub.current = null;
+          setState('error');
+        });
         // The screen may have closed (or another start won) while the watch was starting.
         if (!live.current || sub.current) return s.remove();
         sub.current = s;
@@ -80,6 +94,31 @@ export function useStreetPosition(active: boolean) {
     };
   }, [active, start]);
 
+  /** The permission dialog is open: closing it also counts as coming back to the app, and `askPrecise` does that check. */
+  const asking = useRef(false);
+  /** Precise location may have been turned on or off, here or in settings. Turned on: watch again, since a running watch can stay rough. */
+  const recheck = async (stillRough: 'ask' | 'settings') => {
+    const perm = await Location.getForegroundPermissionsAsync().catch(() => null);
+    if (!perm || !live.current) return;
+    if (isApproximate(perm)) return setApproximate((was) => (was === 'settings' ? was : stillRough));
+    if (!approximate) return;
+    sub.current?.remove();
+    sub.current = null;
+    start(false);
+  };
+  useOnForeground(() => {
+    if (!asking.current) recheck(ROUGH);
+  });
+
+  /** Ask for precise location; once asking has changed nothing, open the settings instead. */
+  const askPrecise = async () => {
+    if (approximate === 'settings') return void Linking.openSettings().catch(() => {});
+    asking.current = true;
+    await Location.requestForegroundPermissionsAsync().catch(() => null);
+    await recheck('settings');
+    asking.current = false;
+  };
+
   /** Development builds: stand at this point, as if the GPS said so. */
   const walkTo = useCallback((p: { lat: number; lng: number }) => {
     walking.current = true;
@@ -87,5 +126,5 @@ export function useStreetPosition(active: boolean) {
     setState('watching');
   }, []);
 
-  return { fix, state, locate: () => start(true), walkTo: __DEV__ ? walkTo : undefined };
+  return { fix, state, approximate, askPrecise, locate: () => start(true), walkTo: __DEV__ ? walkTo : undefined };
 }

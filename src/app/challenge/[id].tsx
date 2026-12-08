@@ -6,6 +6,7 @@ import { ChallengeProgress } from '@/components/challenge-progress';
 import { IdentityPanel } from '@/components/identity-panel';
 import { PlayingCardView } from '@/components/playing-card';
 import { Screen, text } from '@/components/layout';
+import { useAgreeToTerms } from '@/components/terms';
 import { Button, Panel } from '@/components/ui';
 import { UpgradeChip } from '@/components/upgrade-card';
 import { cardFromId, cardId, cardLabel, DEFAULT_GAME_DATA, getUpgrade, getVariant, rankLabel, scoreHand, type Rank, type Suit } from '@/game';
@@ -55,6 +56,7 @@ export default function ChallengeScreen() {
   const { id, send } = useLocalSearchParams<{ id: string; send?: string }>();
   const def = getChallenge(id);
   const beacon = useBeacon();
+  const agreeToTerms = useAgreeToTerms();
   const myDid = beacon.wallet?.account.did ?? null;
   const live = useChallenge(def, myDid);
   const blocked = useBlockedPlayers();
@@ -97,6 +99,7 @@ export default function ChallengeScreen() {
   const contribute = async (c: Contribution) => {
     const wallet = beacon.requireWallet();
     if (!wallet) return setMessage('Create or unlock your Beacon identity first.');
+    if (!(await agreeToTerms())) return;
     setBusy(c.runId);
     setMessage(null);
     try {

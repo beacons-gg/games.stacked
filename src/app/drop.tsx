@@ -7,6 +7,7 @@
  * player. Each card dropped earns a mystery card (src/storage/shares.ts).
  */
 import { dropCard, type DropResult } from '@/beacon/stacks';
+import { useAgreeToTerms } from '@/components/terms';
 import { SessionExpiredError } from '@/beacon/trust';
 import { activeBacks, activeDeck, entryKey, groupCollection, inDeck, type CollectionEntry } from '@/collection/deck';
 import { LAST_SEAL } from '@/collection/seals';
@@ -66,6 +67,7 @@ function MysteryReveal({ card }: { card: OwnedCard }) {
 export default function DropScreen() {
   const params = useLocalSearchParams<{ card?: string; variant?: string; back?: string }>();
   const beacon = useBeacon();
+  const agreeToTerms = useAgreeToTerms();
   const [entries, setEntries] = useState<CollectionEntry[] | null>(null);
   const [deck, setDeck] = useState<DeckVariants>({});
   const [chosen, setChosen] = useState<string | null>(params.card && params.variant ? entryKey(params.card, params.variant, params.back) : null);
@@ -158,6 +160,7 @@ export default function DropScreen() {
     const wallet = beacon.requireWallet();
     if (!entry || !spot) return;
     if (!wallet) return setMessage('Create or unlock your Beacon identity first.');
+    if (!(await agreeToTerms())) return;
     setBusy('drop');
     setMessage(null);
     try {
