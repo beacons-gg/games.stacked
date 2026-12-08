@@ -15,6 +15,7 @@ import { Badge, Screen, SectionLabel, text } from '@/components/layout';
 import { RevealCard } from '@/components/pack';
 import { PlayerTag } from '@/components/avatar';
 import { UpgradeChip } from '@/components/upgrade-card';
+import { useAgreeToTerms } from '@/components/terms';
 import { Button, Panel, ProgressBar } from '@/components/ui';
 import { DEFAULT_GAME_DATA as data, getUpgrade } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
@@ -50,6 +51,7 @@ function RewardReveal({ card }: { card: OwnedCard }) {
 export default function RaidScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const beacon = useBeacon();
+  const agreeToTerms = useAgreeToTerms();
   const myDid = beacon.wallet?.account.did ?? null;
   const blocked = useBlockedPlayers();
   const [raid, setRaid] = useState<RaidView | null | 'gone' | 'offline'>(null);
@@ -148,8 +150,9 @@ export default function RaidScreen() {
   // Blocked players' hits are hidden (they still count), never your own.
   const hits = raid.hits.filter((h) => h.by === myDid || !blocked.includes(h.by));
 
-  /** One tap: check you're near the raid (once per visit), then start a raid run. */
+  /** One tap: check you're near the raid (once per visit), then start a raid run. Its score goes to the raid by itself, so the terms come first. */
   const play = async () => {
+    if (!(await agreeToTerms())) return;
     if (!near) {
       setBusy(true);
       setMessage(null);

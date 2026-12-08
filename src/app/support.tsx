@@ -3,7 +3,7 @@
  * build (https://stacked.beacons.gg/support, the App Store's support URL).
  */
 import { EmailSupportButton, SupportEmail } from '@/components/contact';
-import { InfoSection, P } from '@/components/info-section';
+import { InfoSection, LinkRow, P } from '@/components/info-section';
 import { Screen, text } from '@/components/layout';
 import { buildLabel } from '@/hooks/use-ota';
 import Constants from 'expo-constants';
@@ -72,7 +72,20 @@ export default function SupportScreen() {
           </Link>{' '}
           says what’s kept where.
         </P>
+        <P>
+          Uninstalled STACKED? Email <SupportEmail /> and ask us to delete your data. Include your identity’s ID if you have it, or the
+          name you played under. We may ask something to check it’s yours. We then clear your name and avatar, and remove the scores
+          and dropped cards you ask us to.
+        </P>
       </InfoSection>
+      <LinkRow>
+        <Link href="/terms" style={text.link}>
+          Terms of use
+        </Link>
+        <Link href="/privacy" style={text.link}>
+          Privacy policy
+        </Link>
+      </LinkRow>
     </Screen>
   );
 }

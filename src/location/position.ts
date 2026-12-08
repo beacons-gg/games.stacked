@@ -13,16 +13,20 @@ export type PositionResult =
   | { ok: true; position: Position }
   | { ok: false; reason: 'denied' | 'services-off' | 'unavailable'; message: string };
 
+/** The player allowed location, but only roughly (a few miles): Android's "Approximate", or iOS with Precise Location off. */
+export const isApproximate = (p: Location.LocationPermissionResponse) => p.status === 'granted' && (p.android?.accuracy === 'coarse' || p.ios?.accuracy === 'reduced');
+
 /**
  * One-shot location for Discover and cache claims. Asks for "while using the
  * app" permission only when called (never at launch, never in the background).
  * Indoors or on a cold GPS a fresh fix can fail, so it tries balanced, then
- * high accuracy, then a recent last-known position.
+ * high accuracy, then a recent last-known position. `ask: false` never shows
+ * a permission prompt.
  *
  * Client-reported location is a gameplay convenience, not proof of presence.
  */
-export async function getPosition(maxLastKnownAgeMs = 5 * 60_000): Promise<PositionResult> {
-  const { status } = await Location.requestForegroundPermissionsAsync();
+export async function getPosition({ ask = true } = {}): Promise<PositionResult> {
+  const { status } = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
   if (status !== 'granted') return { ok: false, reason: 'denied', message: 'Location permission was not granted.' };
   if (!(await Location.hasServicesEnabledAsync()))
     return { ok: false, reason: 'services-off', message: 'Location services are turned off.' };
@@ -41,7 +45,7 @@ export async function getPosition(maxLastKnownAgeMs = 5 * 60_000): Promise<Posit
       // try the next strategy
     }
   }
-  const last = await Location.getLastKnownPositionAsync({ maxAge: maxLastKnownAgeMs }).catch(() => null);
+  const last = await Location.getLastKnownPositionAsync({ maxAge: 5 * 60_000 }).catch(() => null);
   if (last) return { ok: true, position: toPosition(last, 'last-known') };
   return { ok: false, reason: 'unavailable', message: "Couldn't get a location fix. Try again outdoors." };
 }
@@ -53,9 +57,8 @@ export async function getPosition(maxLastKnownAgeMs = 5 * 60_000): Promise<Posit
  */
 export async function getPositionIfAllowed(): Promise<Position | null> {
   try {
-    const { status } = await Location.getForegroundPermissionsAsync();
-    if (status !== 'granted') return null;
-    const r = await getPosition();
+    // Not asking matters even when it's allowed: with only approximate location, Android would offer to make it precise.
+    const r = await getPosition({ ask: false });
     return r.ok ? r.position : null;
   } catch {
     return null;

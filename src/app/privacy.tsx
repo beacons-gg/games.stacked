@@ -9,7 +9,7 @@ import { InfoSection, LinkRow, P } from '@/components/info-section';
 import { Screen, text } from '@/components/layout';
 import { Link } from 'expo-router';
 
-const PRIVACY_UPDATED = '6 December 2026';
+const PRIVACY_UPDATED = '7 December 2026';
 
 export default function PrivacyScreen() {
   return (
@@ -110,7 +110,11 @@ export default function PrivacyScreen() {
         <P>
           Scores you added and cards you dropped stay in the game for other players, signed by your ID but with no name. To have
           them removed, or for a copy of what we hold or any other request about your data, email <SupportEmail /> with your
-          identity’s ID (on the Your identity screen).
+          identity’s ID (on the Your identity screen). If you’ve uninstalled STACKED,{' '}
+          <Link href="/support" style={text.link}>
+            Support
+          </Link>{' '}
+          says what to send instead.
         </P>
       </InfoSection>
 
@@ -122,6 +126,9 @@ export default function PrivacyScreen() {
         <P>When this policy changes, this page and its date change with it.</P>
       </InfoSection>
       <LinkRow>
+        <Link href="/terms" style={text.link}>
+          Terms of use
+        </Link>
         <Link href="/support" style={text.link}>
           Support
         </Link>

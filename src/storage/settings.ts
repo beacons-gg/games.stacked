@@ -7,10 +7,12 @@ export interface Settings {
   haptics: boolean;
   /** Local notifications (pack ready, new objectives, a dropped card won). null: never asked. */
   notifications: boolean | null;
+  /** The version of the terms of use the player agreed to (src/components/terms.tsx). 0: none yet. */
+  terms: number;
 }
 
 /** Sound starts off: players turn it on (Home or the run screen). Haptics start on. Notifications wait to be asked. */
-const DEFAULTS: Settings = { sound: false, haptics: true, notifications: null };
+const DEFAULTS: Settings = { sound: false, haptics: true, notifications: null, terms: 0 };
 let current: Settings = DEFAULTS;
 /** Changes made before the saved settings finished loading win over them. */
 let changedBeforeLoad: Partial<Settings> = {};

@@ -44,6 +44,9 @@ A player's identity is a Beacon account: a key, not a login (`src/beacon/identit
   (`src/beacon/moderation.ts`: the obscenity library's English set plus Dutch and hate terms), so
   a name set in another Beacon game is checked too. Other players' photos aren't shown, only their
   emoji avatars.
+- **Terms.** Before a player first does something others see (saves a name or avatar, drops a card, starts
+  or joins a raid, adds a run to a challenge), a sheet asks them to agree to the terms of use
+  (`src/components/terms.tsx`, also at `/terms`). Google Play requires it.
 - **Blocking and reporting.** Tapping another player's name opens their player screen. Block hides
   their name, avatar and feed lines on that device (`src/storage/blocked.ts`); their scores still
   count. Report sends a signed Beacon report (`src/beacon/reports.ts`, `client.report`) with a

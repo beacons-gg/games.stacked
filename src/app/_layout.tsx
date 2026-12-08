@@ -1,4 +1,5 @@
 import { text } from '@/components/layout';
+import { TermsProvider } from '@/components/terms';
 import { BeaconProvider, useBeacon } from '@/hooks/use-beacon';
 import { useNotifications } from '@/hooks/use-notifications';
 import { useShareWatch } from '@/hooks/use-share-watch';
@@ -72,7 +73,9 @@ export default function RootLayout() {
       <BeaconProvider>
         <ThemeProvider value={theme}>
           <StatusBar style="light" />
-          <AppOrDeleted />
+          <TermsProvider>
+            <AppOrDeleted />
+          </TermsProvider>
         </ThemeProvider>
       </BeaconProvider>
     </SafeAreaProvider>

@@ -10,6 +10,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { useAgreeToTerms } from './terms';
 import { Button } from './ui';
 
 type Stage = 'idle' | 'sending' | 'sent' | 'failed';
@@ -21,6 +22,7 @@ type Stage = 'idle' | 'sending' | 'sent' | 'failed';
  */
 export function ContributeAction({ def, run, onAgain }: { def: ChallengeDefinition; run: RunState; onAgain: () => void }) {
   const beacon = useBeacon();
+  const agreeToTerms = useAgreeToTerms();
   const [stage, setStage] = useState<Stage>('idle');
   const [problem, setProblem] = useState<string | null>(null);
   const score = Math.floor(run.totalScore);
@@ -38,6 +40,7 @@ export function ContributeAction({ def, run, onAgain }: { def: ChallengeDefiniti
   const contribute = async () => {
     const wallet = beacon.requireWallet();
     if (!wallet) return openChallenge(true);
+    if (!(await agreeToTerms())) return;
     setStage('sending');
     setProblem(null);
     try {

@@ -12,6 +12,7 @@ import { Avatar, PlayerTag } from '@/components/avatar';
 import { HelpButton, HelpPart } from '@/components/help';
 import { IdentityPanel } from '@/components/identity-panel';
 import { Screen, text } from '@/components/layout';
+import { useAgreeToTerms } from '@/components/terms';
 import { Button, Panel } from '@/components/ui';
 import { useBeacon } from '@/hooks/use-beacon';
 import { playerName, usePlayerProfile } from '@/hooks/use-profile';
@@ -112,6 +113,7 @@ const EMOJI = ['🦊', '🦉', '🐼', '🐯', '🦁', '🐸', '🐙', '🦄', '
 /** Who you are to other players: your name and avatar, saved to your Beacon profile on our servers. */
 function ProfilePanel({ did }: { did: string }) {
   const beacon = useBeacon();
+  const agreeToTerms = useAgreeToTerms();
   // On this screen, always re-check: another device or Beacon game may have changed it.
   const profile = usePlayerProfile(did, 0);
   const [editing, setEditing] = useState(false);
@@ -136,6 +138,7 @@ function ProfilePanel({ did }: { did: string }) {
     if (!wallet) return setProblem('Unlock your identity first.');
     const refused = nameProblem(name);
     if (refused) return setProblem(refused);
+    if (!(await agreeToTerms())) return;
     setSaving(true);
     setProblem(null);
     try {
@@ -492,6 +495,9 @@ export default function IdentityScreen() {
           {/* Stays mounted while unlocking ('working'), so the delete flow carries on after. */}
           {beacon.status === 'ready' || beacon.status === 'locked' || beacon.status === 'working' ? <DeletePanel /> : null}
           <LinkRow>
+            <Link href="/terms" style={text.link}>
+              Terms
+            </Link>
             <Link href="/privacy" style={text.link}>
               Privacy policy
             </Link>

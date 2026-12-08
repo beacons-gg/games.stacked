@@ -292,6 +292,9 @@ export default function Home() {
               ) : null}
             </View>
             <View style={styles.footerRow}>
+              <Link href="/terms" style={styles.footerLink}>
+                Terms
+              </Link>
               <Link href="/privacy" style={styles.footerLink}>
                 Privacy
               </Link>

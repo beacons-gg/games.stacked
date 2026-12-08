@@ -68,7 +68,7 @@ import {
 } from '@/world';
 import { decode } from '@beaconsgg/geo';
 import { router, useIsFocused } from 'expo-router';
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -390,7 +390,7 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
           <Text style={styles.locateIcon}>◎</Text>
         </Pressable>
       ) : null}
-      {!current ? <LocationCard state={pos.state} onLocate={pos.locate} bottom={panelSpace + PANEL_GAP} onHeight={setCardH} /> : null}
+      {!current ? <LocationCard state={pos.state} approximate={pos.approximate} onPrecise={pos.askPrecise} onLocate={pos.locate} bottom={panelSpace + PANEL_GAP} onHeight={setCardH} /> : null}
 
       {panelOpen ? (
         <View style={[styles.panelWrap, compact && styles.panelWrapCompact]} onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))}>
@@ -410,6 +410,7 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
             onClear={() => setPicked(null)}
             onWalk={walkTo && focus ? () => walkTo(focus.center) : undefined}
             onNotDriving={() => setAskDriving(true)}
+            precise={pos.approximate ? <Button label={pos.approximate === 'ask' ? 'TURN ON' : 'SETTINGS'} size="sm" variant="secondary" onPress={pos.askPrecise} /> : null}
           />
         </View>
       ) : null}
@@ -504,14 +505,23 @@ const LOCATION_COPY: Record<StreetLocationState, { title: string; body: string; 
   error: { title: 'Couldn’t find you', body: 'Try again, ideally outdoors.', button: 'TRY AGAIN' },
 };
 
+/** Only approximate location is allowed. Android then sends a position every ten minutes at best, so this can't wait for one. */
+const ROUGH_COPY = {
+  title: 'Precise location is off',
+  body: 'Street Deal needs it to tell one block from the next. It never leaves this phone.',
+  ask: 'TURN IT ON',
+  settings: 'OPEN SETTINGS',
+};
+
 /** Over the map until the player's position is known: why, and the way to share it. */
-function LocationCard({ state, onLocate, bottom, onHeight }: { state: StreetLocationState; onLocate: () => void; bottom: number; onHeight: (height: number) => void }) {
-  const copy = LOCATION_COPY[state];
+function LocationCard({ state, approximate, onPrecise, onLocate, bottom, onHeight }: { state: StreetLocationState; approximate: ReturnType<typeof useStreetPosition>['approximate']; onPrecise: () => void; onLocate: () => void; bottom: number; onHeight: (height: number) => void }) {
+  const rough = approximate && (state === 'starting' || state === 'watching');
+  const copy = rough ? { ...ROUGH_COPY, button: ROUGH_COPY[approximate] } : LOCATION_COPY[state];
   return (
     <View style={[styles.locationCard, { bottom }]} onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
       <Text style={styles.locationTitle}>{copy.title}</Text>
       <Text style={styles.locationBody}>{copy.body}</Text>
-      {copy.button ? <Button label={copy.button} onPress={onLocate} style={{ alignSelf: 'stretch' }} /> : null}
+      {copy.button ? <Button label={copy.button} onPress={rough ? onPrecise : onLocate} style={{ alignSelf: 'stretch' }} /> : null}
     </View>
   );
 }
@@ -519,15 +529,17 @@ function LocationCard({ state, onLocate, bottom, onHeight }: { state: StreetLoca
 /** The speed that pauses pickups, in the miles the app shows distances in. */
 const speedLimit = `${Math.round(STREET_MAX_SPEED_MPS * 2.23694)} mph`;
 
-/** Why the player's position can't pick anything up. */
-const positionNote = (problem: 'fuzzy' | 'moving', fix: StreetFix | null) =>
-  problem === 'fuzzy'
+/** Why the player's position can't pick anything up. `rough`: they allowed only approximate location. */
+const positionNote = (problem: 'fuzzy' | 'moving', fix: StreetFix | null, rough: boolean) =>
+  problem === 'fuzzy' && rough
+    ? 'Street Deal needs your precise location to tell blocks apart.'
+    : problem === 'fuzzy'
     ? `Your location is fuzzy (±${formatDistance(fix?.accuracy ?? 0)}). Step outside, or wait a moment.`
     : `Pickups pause above ${speedLimit}. Street Deal is for walking.`;
 
 /** The line under a block's name in the panel: why it can't be picked up, or what it holds and would make. */
-function blockDetail(focus: StreetMapBlock, pickup: PickupProblem | null, bestType: HandTypeId | null, fix: StreetFix | null): { text: string; gold?: boolean } {
-  if (pickup === 'fuzzy' || pickup === 'moving') return { text: positionNote(pickup, fix) };
+function blockDetail(focus: StreetMapBlock, pickup: PickupProblem | null, bestType: HandTypeId | null, fix: StreetFix | null, rough: boolean): { text: string; gold?: boolean } {
+  if (pickup === 'fuzzy' || pickup === 'moving') return { text: positionNote(pickup, fix, rough) };
   const find = focus.find;
   if (find.kind === 'special') return { text: pickup === 'held' ? 'You already hold this one.' : textGlyphs(getUpgrade(data, find.upgrade).description) };
   if (pickup === 'held') return { text: `You already hold ${textGlyphs(cardLabel(find.card))}.` };
@@ -557,6 +569,7 @@ function BlockPanel({
   onClear,
   onWalk,
   onNotDriving,
+  precise,
 }: {
   focus: StreetMapBlock | null;
   pickup: PickupProblem | null;
@@ -574,6 +587,8 @@ function BlockPanel({
   onClear: () => void;
   onWalk?: () => void;
   onNotDriving: () => void;
+  /** The button that turns on precise location, when the player allowed only approximate. */
+  precise: ReactNode;
 }) {
   if (!focus) {
     if (note === 'over') {
@@ -586,7 +601,8 @@ function BlockPanel({
     if (note === 'fuzzy' || note === 'moving')
       return (
         <View style={styles.panel}>
-          <Text style={[styles.panelNote, { flex: 1 }]}>{positionNote(note, fix)}</Text>
+          <Text style={[styles.panelNote, { flex: 1 }]}>{positionNote(note, fix, !!precise)}</Text>
+          {note === 'fuzzy' ? precise : null}
           {note === 'moving' ? <Button label="NOT DRIVING?" size="sm" variant="secondary" onPress={onNotDriving} /> : null}
         </View>
       );
@@ -606,7 +622,7 @@ function BlockPanel({
         ? `${formatDistance(distance)} ${compass(fix, focus.center)}`
         : 'Share your location to pick it up';
   const title = find.kind === 'special' ? `★ ${getUpgrade(data, find.upgrade).name}` : find.card.variant ? variantCardName(find.card.variant, find.card) : textGlyphs(cardLabel(find.card));
-  const detail = blockDetail(focus, pickup, bestType, fix);
+  const detail = blockDetail(focus, pickup, bestType, fix, !!precise);
   const action =
     pickup === null ? (
       <Button label="PICK UP" size="sm" onPress={onTake} />
@@ -614,6 +630,8 @@ function BlockPanel({
       <Button label="SWAP" size="sm" onPress={onSwap} />
     ) : pickup === 'moving' ? (
       <Button label="NOT DRIVING?" size="sm" variant="secondary" onPress={onNotDriving} />
+    ) : pickup === 'fuzzy' ? (
+      precise
     ) : pickup === 'out_of_reach' && onWalk ? (
       <Button label="DEV: GO" size="sm" variant="ghost" onPress={onWalk} />
     ) : null;

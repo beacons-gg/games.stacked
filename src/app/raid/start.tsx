@@ -4,6 +4,7 @@
  * starts, whether or not the House falls.
  */
 import { startRaid } from '@/beacon/raids';
+import { useAgreeToTerms } from '@/components/terms';
 import { SessionExpiredError } from '@/beacon/trust';
 import { IdentityPanel } from '@/components/identity-panel';
 import { PassProgress } from '@/components/raid-tile';
@@ -25,6 +26,7 @@ import { StyleSheet, Text } from 'react-native';
 
 export default function StartRaidScreen() {
   const beacon = useBeacon();
+  const agreeToTerms = useAgreeToTerms();
   const passes = useRaidPasses();
   const [spot, setSpot] = useState<{ lat: number; lng: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -60,6 +62,7 @@ export default function StartRaidScreen() {
     const wallet = beacon.requireWallet();
     if (!spot) return;
     if (!wallet) return setMessage('Create or unlock your Beacon identity first.');
+    if (!(await agreeToTerms())) return;
     setBusy('start');
     setMessage(null);
     try {
