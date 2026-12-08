@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { challengeRunOptions } from '../challenges/game-config';
 import { challengePolicy } from '../challenges/policy';
 import { contributionItem, parseCardItem, summarizeChallenge, type RoomItem } from '../challenges/progress';
-import { CHALLENGES, featuredChallenge, GREAT_SHUFFLE, HIGH_ROLLERS } from '../challenges/definitions';
+import { ALL_CHALLENGES, CHALLENGES, featuredChallenge, getChallenge, GREAT_SHUFFLE, HIGH_ROLLERS } from '../challenges/definitions';
 
-/** The real definition, with a fixed goal so these tests don't depend on balance data. */
-const def = { ...GREAT_SHUFFLE, rewards: [{ ...GREAT_SHUFFLE.rewards[0], goal: 100_000 }] };
+/** The real definition, with one fixed goal so these tests don't depend on balance data. */
+const def = { ...GREAT_SHUFFLE, rewards: [{ ...GREAT_SHUFFLE.rewards[0], pool: 'rewards', goal: 100_000 }] };
 
 const item = (unique: string, owner: string, score: number): RoomItem => ({
   unique,
@@ -22,7 +22,7 @@ const reward = (unique: string, owner?: string): RoomItem => ({
 
 describe('challenge definitions', () => {
   it('are valid against the game data', () => {
-    for (const c of CHALLENGES) {
+    for (const c of ALL_CHALLENGES) {
       const { seed, options } = challengeRunOptions(c);
       const run = createRun(data, seed, 0, options);
       expect(run.challenge?.id).toBe(c.id);
@@ -31,6 +31,23 @@ describe('challenge definitions', () => {
       expect(c.rewards.map((t) => t.goal)).toEqual([...c.rewards.map((t) => t.goal)].sort((a, b) => a - b));
       expect(new Set(c.rewards.map((t) => t.pool)).size).toBe(c.rewards.length);
       expect(Number.isNaN(Date.parse(c.endsAt))).toBe(false);
+    }
+  });
+
+  it('never share an id or a room, and keep the past ones off the lists', () => {
+    expect(new Set(ALL_CHALLENGES.map((c) => c.id)).size).toBe(ALL_CHALLENGES.length);
+    expect(new Set(ALL_CHALLENGES.map((c) => c.room.unique)).size).toBe(ALL_CHALLENGES.length);
+    // The beta's: hidden, but a link still opens one and its cards can be restored.
+    expect(CHALLENGES.map((c) => c.id)).not.toContain('great-shuffle');
+    expect(getChallenge('great-shuffle')?.room.unique).toBe('01M88N4WDYMQR058KX9GPD3SVD');
+  });
+
+  it('say the goals and supplies they have', () => {
+    for (const c of CHALLENGES) {
+      for (const t of c.rewards) {
+        expect(c.description).toContain(t.goal.toLocaleString('en-US'));
+        expect(c.description).toContain(`first ${t.supply}`);
+      }
     }
   });
 
@@ -66,7 +83,7 @@ describe('challenge policy', () => {
 describe('featuredChallenge', () => {
   it('shows the open one, else the next, else the latest ended', () => {
     expect(featuredChallenge(Date.parse('2026-12-01'))).toBe(GREAT_SHUFFLE);
-    expect(featuredChallenge(Date.parse('2026-12-20'))).toBe(HIGH_ROLLERS);
+    expect(featuredChallenge(Date.parse('2027-01-20'))).toBe(HIGH_ROLLERS);
     expect(featuredChallenge(Date.parse('2027-03-01'))).toBe(HIGH_ROLLERS);
     expect(featuredChallenge(Date.parse('2026-12-01'), [HIGH_ROLLERS])).toBe(HIGH_ROLLERS); // upcoming
   });
@@ -120,7 +137,7 @@ describe('summarizeChallenge', () => {
   it('tracks each tier: the stretch goal unlocks a second card per contributor', () => {
     const tierCard = (unique: string, owner?: string): RoomItem => ({ unique, owner: owner ?? null, birth: { ...HIGH_ROLLERS.rewards[1].card } });
     const state = {
-      contents: [item('a', 'alice', 40_000), item('b', 'bob', 25_000)],
+      contents: [item('a', 'alice', 600_000), item('b', 'bob', 450_000)],
       tier1: [reward('t1a', 'alice'), reward('t1b')],
       tier2: [tierCard('t2a'), tierCard('t2b')],
       contributors: { alice: ['a'], bob: ['b'] },
@@ -129,14 +146,14 @@ describe('summarizeChallenge', () => {
     const s = summarizeChallenge(HIGH_ROLLERS, state, 'alice');
     expect(s.goalReached).toBe(true);
     expect(s.allReached).toBe(true);
-    expect(s.goal).toBe(60_000);
+    expect(s.goal).toBe(1_000_000);
     expect(s.tiers.map((t) => [t.reached, t.left, !!t.mine, t.canCollect])).toEqual([
       [true, 1, true, false],
       [true, 2, false, true],
     ]);
     expect(s.me?.canCollect).toBe(true);
-    const early = summarizeChallenge(HIGH_ROLLERS, { contents: [item('a', 'alice', 35_000)], tier1: [], tier2: [] });
-    expect(early.goal).toBe(60_000); // first tier reached: the bar now aims at the stretch goal
+    const early = summarizeChallenge(HIGH_ROLLERS, { contents: [item('a', 'alice', 350_000)], tier1: [], tier2: [] });
+    expect(early.goal).toBe(1_000_000); // first tier reached: the bar now aims at the stretch goal
     expect(summarizeChallenge(HIGH_ROLLERS, { phase: 'upcoming' }).upcoming).toBe(true);
   });
 
@@ -163,7 +180,7 @@ describe('items', () => {
 
   it('builds a contribution from a finished run', () => {
     expect(contributionItem(def, { id: 'r1', totalScore: 1234.9 })).toEqual({
-      birth: { kind: 'run-score', challenge: 'great-shuffle', run: 'r1', score: 1234 },
+      birth: { kind: 'run-score', challenge: 'great-shuffle-2', run: 'r1', score: 1234 },
       match: { class: 'run-score', levels: { score: 1234 } },
     });
   });

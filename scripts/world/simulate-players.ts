@@ -3,16 +3,16 @@
  * demo world has activity and the goal can be reached. Every contribution is a
  * real signed op from a fresh identity, exactly like a player's.
  *
- *   npm run world:simulate -- great-shuffle 20 2500     # 20 players, ~2,500 each
+ *   npm run world:simulate -- great-shuffle-2 40 7000     # 40 players, ~7,000 each
  */
 import { createWallet, signItemProvenance, walletMinter } from '@beaconsgg/identity';
 import { ulid } from 'ulid';
 import { getBeacon, originForRoom } from '../../src/beacon/client';
-import { contributionItem, getChallenge, roomId } from '../../src/world';
+import { CHALLENGES, contributionItem, roomId } from '../../src/world';
 
 async function main() {
-  const [id = 'great-shuffle', countArg = '10', scoreArg = '2500'] = process.argv.slice(2);
-  const def = getChallenge(id);
+  const [id = CHALLENGES[0].id, countArg = '40', scoreArg = '7000'] = process.argv.slice(2);
+  const def = CHALLENGES.find((c) => c.id === id);
   if (!def) throw new Error(`No challenge "${id}"`);
   const { client, servers } = await getBeacon();
   const local = servers.every((sv) => /localhost|127\.0\.0\.1/.test(sv.origin));

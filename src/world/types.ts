@@ -61,7 +61,7 @@ export interface ChallengeDefinition {
 
   /**
    * 3. Reward claims, by community total, ascending. The first tier is the
-   * goal; any later ones are stretch goals. Every contributor can collect one
+   * goal; any later ones are stretch goals. Each contributor can collect one
    * card from each tier the community reaches (server-enforced), while supply lasts.
    */
   rewards: RewardTier[];

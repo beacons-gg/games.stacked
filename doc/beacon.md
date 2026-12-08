@@ -83,8 +83,8 @@ the room ops are in `src/beacon`. Every feature has integration tests against a 
 Everyone plays the same seeded deal, so scores are comparable. A finished run is saved on the
 device as a draft before it's sent, so it's never lost offline. Sending is safe to repeat: the
 signed item and its nonce are saved first, a retry re-reads the room, and a server refuses an item
-it already holds. When the total reaches a tier's goal, every contributor collects one card from
-that tier's pool.
+it already holds. When the total reaches a tier's goal, each contributor can collect one card from
+that tier's pool, while its supply lasts.
 
 ### Live rooms
 

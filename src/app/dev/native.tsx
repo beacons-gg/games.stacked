@@ -22,6 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 const home = GREAT_SHUFFLE.home;
+const link = `stacked://challenge/${GREAT_SHUFFLE.id}`;
 
 function Row({ name, result }: { name: string; result: string }) {
   const ok = result.startsWith('✔');
@@ -88,9 +89,9 @@ export default function NativeCheck() {
 
   const checkClipboard = async () => {
     try {
-      await Clipboard.setStringAsync('stacked://challenge/great-shuffle');
+      await Clipboard.setStringAsync(link);
       const back = await Clipboard.getStringAsync();
-      set('clipboard', back === 'stacked://challenge/great-shuffle' ? '✔ copied and read back' : `✘ read back "${back}"`);
+      set('clipboard', back === link ? '✔ copied and read back' : `✘ read back "${back}"`);
     } catch (err) {
       set('clipboard', `✘ ${String(err)}`);
     }

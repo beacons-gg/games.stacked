@@ -228,7 +228,7 @@ export default function ChallengeScreen() {
       ) : null}
 
       <Panel style={styles.gap}>
-        <Text style={text.kicker}>{def.rewards.length > 1 ? 'REWARDS · ONE OF EACH PER CONTRIBUTOR' : 'REWARD · ONE PER CONTRIBUTOR'}</Text>
+        <Text style={text.kicker}>{def.rewards.length > 1 ? 'REWARDS · ONE OF EACH PER PLAYER' : 'REWARD · ONE PER PLAYER'}</Text>
         {def.rewards.map((tier, i) => {
           const t = progress?.tiers[i];
           const card = { id: cardId(tier.card.rank, tier.card.suit), rank: tier.card.rank, suit: tier.card.suit, variant: tier.card.variant };
@@ -307,7 +307,8 @@ const styles = StyleSheet.create({
   contribScore: { color: colors.text, fontSize: 18, fontWeight: '900', fontVariant: ['tabular-nums'] },
   ok: { color: colors.win, fontWeight: '900' },
   owned: { color: colors.gold, fontWeight: '900', fontSize: 15 },
-  rewardRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  // The margin keeps a card's seal off the heading above it.
+  rewardRow: { flexDirection: 'row', gap: 12, alignItems: 'center', marginTop: 10 },
   rewardName: { color: colors.text, fontSize: 17, fontWeight: '900' },
   impact: { color: colors.textDim, fontSize: 14 },
   impactNum: { color: colors.gold, fontWeight: '900' },

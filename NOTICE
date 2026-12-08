@@ -45,4 +45,8 @@ License:
 The San Juan Islands card back is drawn from Natural Earth's 1:10m land layer
 (https://www.naturalearthdata.com), which is in the public domain.
 
+The App Store badge (deploy/web/landing/app-store-badge.svg) is Apple Inc.'s artwork, used under
+Apple's App Store Marketing Guidelines. This project's license doesn't cover it: don't reuse it for
+another app.
+
 The sound effects are synthesized by scripts/assets/make-sounds.py.

@@ -40,12 +40,17 @@ closing times, the deal and the reward tiers. The server enforces the times and 
 one, with its reward pools, once per server:
 
 ```bash
-npm run world:place -- great-shuffle https://beacon.example.org
-npm run world:place -- high-rollers https://beacon.example.org
+npm run world:place -- great-shuffle-2 https://beacon.example.org
+npm run world:place -- high-rollers-2 https://beacon.example.org
 ```
 
 Home shows the live challenge, or else the next one. To see one move without players:
-`npm run world:simulate -- great-shuffle 40 2500` (a local server only).
+`npm run world:simulate -- great-shuffle-2 40 7000` (a local server only).
+
+A placed room's goals, dates and supplies can't change. To reset a challenge or change it, give it a
+new `id` and a new room `unique` (any new ULID), place it, then release the app. Move the old
+definition to `src/world/challenges/past.ts` and leave its room on the server: the app stops listing
+it, but players can still restore the cards they claimed there.
 
 ## Card caches
 

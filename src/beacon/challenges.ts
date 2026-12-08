@@ -10,7 +10,7 @@ import {
   type OwnedCard,
 } from '@/storage/collection';
 import {
-  CHALLENGES,
+  ALL_CHALLENGES,
   contributionItem,
   poolItems,
   roomId,
@@ -161,23 +161,20 @@ export async function collectReward(def: ChallengeDefinition, wallet: Wallet): P
  * whose owner is this player. This is how a collection follows the player to
  * a new device (or identity); Beacon has no per-player inventory index.
  */
-export async function syncCollection(wallet: Wallet, defs: ChallengeDefinition[] = CHALLENGES): Promise<OwnedCard[]> {
-  const found: OwnedCard[] = [];
-  for (const def of defs) {
-    try {
-      const data = await readChallengeRoom(def);
-      if (!data) continue;
-      const placer = placerOf(data.room);
-      for (const r of def.rewards.flatMap((t) => poolItems(data.state, t.pool))) {
-        if (r.owner !== wallet.account.did || !isTrustedReward(r, placer)) continue;
-        const owned = ownedFrom(r, roomId(def.room), def.title);
-        if (owned) found.push(owned);
-      }
-    } catch {
-      // A host being down only hides its items for now (the cache keeps them for the same identity).
-    }
-  }
+export async function syncCollection(wallet: Wallet, defs: ChallengeDefinition[] = ALL_CHALLENGES): Promise<OwnedCard[]> {
+  const rooms = defs.map(async (def) => {
+    const data = await readChallengeRoom(def);
+    if (!data) return [];
+    const placer = placerOf(data.room);
+    return def.rewards
+      .flatMap((t) => poolItems(data.state, t.pool))
+      .filter((r) => r.owner === wallet.account.did && isTrustedReward(r, placer))
+      .map((r) => ownedFrom(r, roomId(def.room), def.title))
+      .filter((c): c is OwnedCard => !!c);
+  });
+  // A host being down only hides its items for now (the cache keeps them for the same identity).
+  const found = (await Promise.allSettled(rooms)).flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
   // A full restore also looks in the caches this device has claimed from.
-  if (defs === CHALLENGES) found.push(...(await cacheCardsFor(wallet.account.did)));
+  if (defs === ALL_CHALLENGES) found.push(...(await cacheCardsFor(wallet.account.did)));
   return storeOwnedCards(wallet.account.did, found);
 }
