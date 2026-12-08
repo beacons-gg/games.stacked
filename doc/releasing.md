@@ -41,7 +41,24 @@ npx eas-cli@latest build --profile production-apk --platform android
 ```
 
 Testers open the build's page on expo.dev and install it, then get updates like iOS testers.
-Build iOS and Android from the **same commit**, so both carry the same runtime version.
+Build iOS and Android from the **same commit**, so both carry the same code.
+
+## Google Play
+
+Google Play takes an app bundle (`.aab`), which the `production` profile builds:
+
+```bash
+npx eas-cli@latest build --profile production --platform android
+npx eas-cli@latest submit --profile production --platform android
+```
+
+`submit` uploads it to the internal testing track as a draft (`eas.json`): roll it out there in Play
+Console, try it, then promote it to production. It needs a Google service account key, kept with EAS
+(`npx eas-cli@latest credentials`).
+
+Play signs with the same key as the APKs, given to it under Play app signing before the first public
+release, so a phone with a sideloaded APK can update from Google Play and keep its cards. An update
+over the air reaches both: they're on the same channel with the same runtime version.
 
 ## Over-the-air updates
 
