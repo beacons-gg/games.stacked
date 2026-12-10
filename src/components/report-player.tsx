@@ -7,7 +7,7 @@ import { MAX_REPORT_NOTE, REPORT_REASONS, type ReportReason } from '@beaconsgg/p
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EmailSupportButton } from './contact';
-import { IdentityPanel } from './identity-panel';
+import { useJoinWorld } from './join-world';
 import { text } from './layout';
 import { Button } from './ui';
 
@@ -44,11 +44,12 @@ function problemText(problem: string): string {
 /**
  * Report a player to the people who run STACKED's servers: a reason, an
  * optional note, signed by the player's identity, into the servers'
- * moderation queue. Email instead when no server takes reports, or the
- * identity can't sign yet (the identity panel offers to unlock or create it).
+ * moderation queue (joining the World first, if the player hasn't). Email
+ * instead when no server takes reports.
  */
 export function ReportPlayer({ did, name }: { did: string; name: string }) {
   const beacon = useBeacon();
+  const joinWorld = useJoinWorld();
   // null until known; a failed lookup stays unknown, and sending tries again.
   const [takesReports, setTakesReports] = useState<boolean | null>(null);
   const [reason, setReason] = useState<ReportReason | null>(null);
@@ -78,8 +79,9 @@ export function ReportPlayer({ did, name }: { did: string; name: string }) {
   }
 
   const send = async () => {
-    const wallet = beacon.requireWallet();
-    if (!wallet || !reason) return;
+    if (!reason) return;
+    const wallet = await joinWorld('then send your report');
+    if (!wallet) return;
     setPhase('sending');
     try {
       const refused = await reportPlayer(wallet, did, reason, note);
@@ -92,7 +94,6 @@ export function ReportPlayer({ did, name }: { did: string; name: string }) {
     }
   };
 
-  const ready = beacon.status === 'ready';
   return (
     <>
       <Text style={text.small}>Why are you reporting {name}?</Text>
@@ -126,13 +127,10 @@ export function ReportPlayer({ did, name }: { did: string; name: string }) {
         placeholderTextColor={colors.textMute}
         accessibilityLabel="What happened"
       />
-      {ready ? (
-        <Button label={phase === 'sending' ? 'Sending…' : 'Send report'} variant="secondary" disabled={!reason || phase === 'sending'} onPress={send} />
-      ) : (
-        <IdentityPanel hideReady reason="A report is signed by your identity." />
-      )}
+      <Button label={phase === 'sending' ? 'Sending…' : 'Send report'} variant="secondary" disabled={!reason || phase === 'sending'} onPress={send} />
       {problem ? <Text style={text.bad}>{problemText(problem)}</Text> : null}
-      {!ready || problem === 'unreachable' ? email : null}
+      {/* A browser that can't keep an identity (not HTTPS) can still report by email. */}
+      {problem === 'unreachable' || beacon.status === 'unsupported' ? email : null}
     </>
   );
 }

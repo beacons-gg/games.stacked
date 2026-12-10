@@ -3,10 +3,9 @@ import { CardSeal } from '@/components/card-seal';
 import { PlayerTag } from '@/components/avatar';
 import { HelpButton, HelpPart } from '@/components/help';
 import { ChallengeProgress } from '@/components/challenge-progress';
-import { IdentityPanel } from '@/components/identity-panel';
 import { PlayingCardView } from '@/components/playing-card';
 import { Screen, text } from '@/components/layout';
-import { useAgreeToTerms } from '@/components/terms';
+import { useJoinWorld } from '@/components/join-world';
 import { Button, Panel } from '@/components/ui';
 import { UpgradeChip } from '@/components/upgrade-card';
 import { cardFromId, cardId, cardLabel, DEFAULT_GAME_DATA, getUpgrade, getVariant, rankLabel, scoreHand, type Rank, type Suit } from '@/game';
@@ -24,7 +23,7 @@ import { playSound } from '@/audio/sfx';
 import { PhaseBanner, tierCardName } from '@/components/phase-banner';
 import { openCard } from '@/utils/navigation';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 const data = DEFAULT_GAME_DATA;
@@ -40,23 +39,11 @@ function rewardExample(rank: Rank, suit: Suit, variant: string) {
   return { plain: scoreHand(data, pair(), ctx).score, withReward: scoreHand(data, pair(variant), ctx).score };
 }
 
-/** Sends one handed-off run, once, as soon as it can be sent (identity unlocked, challenge open). */
-function SendWhenReady({ run, ready, onSend }: { run: Contribution | undefined; ready: boolean; onSend: (c: Contribution) => void }) {
-  const done = useRef(false);
-  useEffect(() => {
-    if (done.current || !run || !ready) return;
-    done.current = true;
-    onSend(run);
-  }, [run, ready, onSend]);
-  return null;
-}
-
 export default function ChallengeScreen() {
-  // `send`: a run finished in a browser whose identity was locked; send it as soon as it's unlocked.
-  const { id, send } = useLocalSearchParams<{ id: string; send?: string }>();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const def = getChallenge(id);
   const beacon = useBeacon();
-  const agreeToTerms = useAgreeToTerms();
+  const joinWorld = useJoinWorld();
   const myDid = beacon.wallet?.account.did ?? null;
   const live = useChallenge(def, myDid);
   const blocked = useBlockedPlayers();
@@ -87,9 +74,7 @@ export default function ChallengeScreen() {
   const progress = live.progress;
   // Runs this device recorded: unsent ones can be sent by whoever is signed in; sent ones belong to their identity.
   const contributions = allContributions.filter((c) => c.status !== 'confirmed' || !myDid || contributedBy(c) === myDid);
-  const unsent = contributions.filter((c) => c.status !== 'confirmed');
   const sent = contributions.filter((c) => c.status === 'confirmed');
-  const needsIdentity = unsent.length > 0 || progress?.me?.canCollect || (progress?.goalReached && sent.length > 0);
 
   const failed = (err: unknown) => {
     if (err instanceof SessionExpiredError) beacon.sessionExpired();
@@ -97,9 +82,8 @@ export default function ChallengeScreen() {
   };
 
   const contribute = async (c: Contribution) => {
-    const wallet = beacon.requireWallet();
-    if (!wallet) return setMessage('Create or unlock your Beacon identity first.');
-    if (!(await agreeToTerms())) return;
+    const wallet = await joinWorld(`then add ${formatScore(c.score)}`);
+    if (!wallet) return;
     setBusy(c.runId);
     setMessage(null);
     try {
@@ -117,8 +101,8 @@ export default function ChallengeScreen() {
   };
 
   const claim = async () => {
-    const wallet = beacon.requireWallet();
-    if (!wallet) return setMessage('Create or unlock your Beacon identity first.');
+    const wallet = await joinWorld('then claim your reward');
+    if (!wallet) return;
     setBusy('claim');
     setMessage(null);
     try {
@@ -150,8 +134,6 @@ export default function ChallengeScreen() {
       intro={def.tagline}
       right={<ChallengeHelp def={def} host={live.hostLabel ?? def.room.host} example={example} />}
     >
-      {send ? <SendWhenReady run={unsent.find((c) => c.runId === send)} ready={beacon.status === 'ready' && !!progress?.open && !busy} onSend={contribute} /> : null}
-
       {live.state === 'live' ? <PhaseBanner phase={phase} progress={progress} tiers={def.rewards} /> : null}
 
       <Panel style={styles.gap}>
@@ -166,7 +148,7 @@ export default function ChallengeScreen() {
       </Panel>
 
       {/* The things to do sit right under the total, above the fold on a phone: claim first, then play. */}
-      {claimable ? <Button label={busy === 'claim' ? 'Claiming…' : 'CLAIM REWARD'} size="lg" disabled={!!busy || beacon.status !== 'ready'} onPress={claim} /> : null}
+      {claimable ? <Button label={busy === 'claim' ? 'Claiming…' : 'CLAIM REWARD'} size="lg" disabled={!!busy} onPress={claim} /> : null}
       <Button
         label={hasSavedRun ? 'CONTINUE' : 'PLAY CHALLENGE'}
         sublabel={
@@ -183,8 +165,6 @@ export default function ChallengeScreen() {
       />
       {message ? <Text style={styles.message}>{message}</Text> : null}
 
-      {needsIdentity ? <IdentityPanel reason="Contributing and claiming rewards are signed by your Beacon identity, so they count for you on every device." /> : null}
-
       {contributions.length ? (
         <Panel style={styles.gap}>
           <Text style={text.kicker}>YOUR RUNS</Text>
@@ -200,7 +180,7 @@ export default function ChallengeScreen() {
                   <Button
                     label={busy === c.runId ? 'Sending…' : c.status === 'sending' ? 'Retry' : 'Contribute'}
                     variant="secondary"
-                    disabled={!!busy || !progress?.open || beacon.status !== 'ready'}
+                    disabled={!!busy || !progress?.open}
                     onPress={() => contribute(c)}
                   />
                 )}

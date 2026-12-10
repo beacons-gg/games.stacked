@@ -1,8 +1,9 @@
-import type { PlayerProfile } from '@/beacon/profiles';
+import { cleanName, type PlayerProfile } from '@/beacon/profiles';
 import { playerName, useShownPlayer } from '@/hooks/use-profile';
 import { colors } from '@/theme';
+import { haptic } from '@/utils/haptics';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 
 /** A player's avatar: their photo, their emoji, or the first letter of their name. */
@@ -54,7 +55,41 @@ export function PlayerTag({ did, size = 18, style, you, link = true }: { did: st
   );
 }
 
+/** The emoji avatars a player can pick. */
+export const AVATAR_EMOJI = ['🦊', '🦉', '🐼', '🐯', '🦁', '🐸', '🐙', '🦄', '🐲', '🐺', '🦝', '🐧', '🦀', '🐝', '🦋', '🐢', '🍀', '🔥', '⭐', '🌙', '⚡', '🎲', '🃏', '👑', '💎', '🎯', '🚀', '🍕'];
+
+/** What a name and avatar being edited look like, before they're saved (`saved`: the profile as it is now). */
+export function draftProfile(name: string, avatar: string | null, saved: PlayerProfile | null | undefined): PlayerProfile {
+  return {
+    name: cleanName(name) || null,
+    emoji: avatar?.startsWith('emoji:') ? avatar.slice(6) : null,
+    imageUrl: avatar?.startsWith('image:') ? (saved?.imageUrl ?? null) : null,
+    avatar,
+    version: 0,
+  };
+}
+
+/** One avatar to pick, in a row or grid of them. */
+export function AvatarChoice({ selected, onPress, label, size = 42, children }: { selected: boolean; onPress: () => void; label: string; size?: number; children: ReactNode }) {
+  return (
+    <Pressable
+      onPress={() => {
+        haptic.select();
+        onPress();
+      }}
+      accessibilityRole="radio"
+      aria-checked={selected}
+      accessibilityLabel={label}
+      style={[styles.choice, { width: size, height: size, borderRadius: size / 2 }, selected && styles.choiceOn]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  choice: { borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgDeep },
+  choiceOn: { borderColor: colors.gold, borderWidth: 2, backgroundColor: colors.panelHi },
   circle: { backgroundColor: colors.bgDeep, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   initial: { color: colors.gold, fontWeight: '900' },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },

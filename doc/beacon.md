@@ -44,16 +44,21 @@ A player's identity is a Beacon account: a key, not a login (`src/beacon/identit
   (`src/beacon/moderation.ts`: the obscenity library's English set plus Dutch and hate terms), so
   a name set in another Beacon game is checked too. Other players' photos aren't shown, only their
   emoji avatars.
-- **Terms.** Before a player first does something others see (saves a name or avatar, drops a card, starts
-  or joins a raid, adds a run to a challenge), a sheet asks them to agree to the terms of use
-  (`src/components/terms.tsx`, also at `/terms`). Google Play requires it.
+- **Joining the World.** Every World action that's signed or that others see (start or join a raid,
+  add a run to a challenge or claim its reward, drop or take a card, claim a cache, report a player)
+  goes through `useJoinWorld()` (`src/components/join-world.tsx`). A player who agreed to the terms
+  and has an identity ready goes straight through. Otherwise one sheet asks for a name and avatar
+  (the generated name and an emoji are filled in, so one tap is enough), agreement to the terms of use
+  (`src/components/terms.tsx`, also at `/terms`; Google Play requires it) and, in a browser, a
+  passphrase, then shows the new recovery phrase once. A browser that knows the player only asks to
+  unlock. Then the action carries on by itself.
 - **Blocking and reporting.** Tapping another player's name opens their player screen. Block hides
   their name, avatar and feed lines on that device (`src/storage/blocked.ts`); their scores still
   count. Report sends a signed Beacon report (`src/beacon/reports.ts`, `client.report`) with a
   reason and an optional note to every server that lists the `reports` capability, into its
   Moderation → Reports queue, where an operator can block the account
-  ([own-world.md](own-world.md#blocking-an-account)). With no such server, or a browser identity
-  that's locked, Report emails support with the player's ID instead.
+  ([own-world.md](own-world.md#blocking-an-account)). With no such server, or none reachable,
+  Report emails support with the player's ID instead.
 
 ## Cards are signed items
 

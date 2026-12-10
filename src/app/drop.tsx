@@ -7,7 +7,7 @@
  * player. Each card dropped earns a mystery card (src/storage/shares.ts).
  */
 import { dropCard, type DropResult } from '@/beacon/stacks';
-import { useAgreeToTerms } from '@/components/terms';
+import { useJoinWorld } from '@/components/join-world';
 import { SessionExpiredError } from '@/beacon/trust';
 import { activeBacks, activeDeck, entryKey, groupCollection, inDeck, type CollectionEntry } from '@/collection/deck';
 import { LAST_SEAL } from '@/collection/seals';
@@ -16,7 +16,6 @@ import { CardWithBack } from '@/components/card-with-back';
 import { backName } from '@/cosmetics/catalog';
 import { openCard } from '@/utils/navigation';
 import { variantCardName } from '@/utils/names';
-import { IdentityPanel } from '@/components/identity-panel';
 import { Screen, SectionLabel, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
 import { WorldMap } from '@/components/world-map';
@@ -67,7 +66,7 @@ function MysteryReveal({ card }: { card: OwnedCard }) {
 export default function DropScreen() {
   const params = useLocalSearchParams<{ card?: string; variant?: string; back?: string }>();
   const beacon = useBeacon();
-  const agreeToTerms = useAgreeToTerms();
+  const joinWorld = useJoinWorld();
   const [entries, setEntries] = useState<CollectionEntry[] | null>(null);
   const [deck, setDeck] = useState<DeckVariants>({});
   const [chosen, setChosen] = useState<string | null>(params.card && params.variant ? entryKey(params.card, params.variant, params.back) : null);
@@ -100,9 +99,8 @@ export default function DropScreen() {
   }, []);
   useFocusEffect(
     useCallback(() => {
-      beacon.probe();
       loadCards();
-    }, [beacon, loadCards]),
+    }, [loadCards]),
   );
 
   if (done) {
@@ -157,10 +155,9 @@ export default function DropScreen() {
   };
 
   const drop = async () => {
-    const wallet = beacon.requireWallet();
     if (!entry || !spot) return;
-    if (!wallet) return setMessage('Create or unlock your Beacon identity first.');
-    if (!(await agreeToTerms())) return;
+    const wallet = await joinWorld('then drop your card');
+    if (!wallet) return;
     setBusy('drop');
     setMessage(null);
     try {
@@ -250,14 +247,13 @@ export default function DropScreen() {
 
       {entry ? (
         <>
-          <IdentityPanel hideReady reason="A dropped card is signed by your Beacon identity, so everyone can see it’s real." />
           {stackAt ? (
             <>
               <WorldMap center={stackAt} zoom={16} pins={[{ id: 'stack', lat: stackAt.lat, lng: stackAt.lng, label: 'Stack', kind: 'stack' }]} style={{ height: 180 }} />
               <Button
                 label={busy === 'drop' ? 'Dropping…' : 'DROP IT HERE'}
                 size="lg"
-                disabled={!!busy || beacon.status !== 'ready'}
+                disabled={!!busy}
                 onPress={drop}
               />
             </>

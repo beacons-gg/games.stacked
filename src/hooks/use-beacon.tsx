@@ -14,6 +14,7 @@ import { syncCollection } from '@/beacon/challenges';
 import { deleteIdentity, type DeleteResult } from '@/beacon/delete-identity';
 import { restartApp } from '@/utils/restart';
 import { getProfile } from '@/beacon/profiles';
+import { readJson, writeJson } from '@/storage/kv';
 import type { Wallet } from '@beaconsgg/identity';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
@@ -23,17 +24,18 @@ interface BeaconContextValue {
   wallet: Wallet | null;
   error: string | null;
   needsPassphrase: boolean;
-  /** Look up the identity (cheap on web; reads secure storage on native). Called lazily by World UI. */
-  probe: () => Promise<void>;
-  createNative: () => Promise<void>;
-  /** Web: returns the recovery phrase, shown to the player exactly once. */
-  createWithPassphrase: (passphrase: string) => Promise<string | null>;
-  unlock: (passphrase: string) => Promise<boolean>;
+  /** Look up the identity (cheap on web; reads secure storage on native). Called lazily by World UI. Resolves with it if it's ready. */
+  probe: () => Promise<Wallet | null>;
+  /** Each of these returns the wallet once it's ready, or null (the reason is in `error`). */
+  createNative: () => Promise<Wallet | null>;
+  /** Web: also returns the recovery phrase, shown to the player exactly once. */
+  createWithPassphrase: (passphrase: string) => Promise<{ mnemonic: string; wallet: Wallet } | null>;
+  unlock: (passphrase: string) => Promise<Wallet | null>;
   /**
    * Switch to the identity a recovery phrase belongs to, replacing the one on
    * this device (web: also needs a passphrase to encrypt it in this browser).
    */
-  restore: (mnemonic: string, passphrase?: string) => Promise<boolean>;
+  restore: (mnemonic: string, passphrase?: string) => Promise<Wallet | null>;
   /** Native: this device's recovery phrase for a backup; null on web (shown once, at creation). */
   revealPhrase: () => Promise<string | null>;
   /** The wallet if usable now; null (and status → locked) if its session is about to expire. */
@@ -43,6 +45,11 @@ interface BeaconContextValue {
   /** Delete this identity and everything with it (beacon/delete-identity.ts), then start the app again. */
   deleteIdentity: (evenIfNotCleared?: boolean) => Promise<DeleteResult>;
 }
+
+const LAST_DID_KEY = 'beacon-did';
+
+/** The identity this browser last used (public), or null: to greet a locked browser by name. */
+export const lastIdentityDid = () => readJson<string | null>(LAST_DID_KEY, null);
 
 const BeaconContext = createContext<BeaconContextValue | null>(null);
 
@@ -55,11 +62,14 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<BeaconContextValue['status']>('unknown');
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const probing = useRef<Promise<void> | null>(null);
+  const probing = useRef<Promise<Wallet | null> | null>(null);
 
   const ready = useCallback((w: Wallet) => {
     setWallet(w);
     setStatus('ready');
+    // Public: lets a locked browser say whose identity it's unlocking (the join-world sheet).
+    if (identityNeedsPassphrase) writeJson(LAST_DID_KEY, w.account.did);
+    return w;
   }, []);
 
   const statusRef = useRef(status);
@@ -93,11 +103,13 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
           }
           setWallet(r.wallet);
           setStatus(r.status);
+          return r.wallet;
         })
         .catch((err) => {
           probing.current = null; // try again next time rather than caching the failure
           setError(String(err));
           setStatus('none');
+          return null;
         });
     }
     return probing.current;
@@ -110,6 +122,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
       ready(w);
       syncCollection(w).catch(() => {});
       getProfile(w.account.did, 0); // they may already have a name and avatar from another device or game
+      return w;
     },
     [ready],
   );
@@ -135,29 +148,22 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
       error,
       needsPassphrase: identityNeedsPassphrase,
       probe,
-      createNative: () => run(async () => ready(await createNativeIdentity()), undefined),
+      createNative: () => run(async () => ready(await createNativeIdentity()), null),
       createWithPassphrase: (passphrase) =>
         run(async () => {
           const { mnemonic, wallet: w } = await createVaultIdentity(passphrase);
-          ready(w);
-          return mnemonic;
+          return { mnemonic, wallet: ready(w) };
         }, null),
       unlock: (passphrase) =>
         run(async () => {
           const { wallet: w, wrongPassphrase } = await unlockVaultIdentity(passphrase);
-          if (w) {
-            ready(w);
-            return true;
-          }
+          if (w) return ready(w);
           setStatus('locked');
           setError(wrongPassphrase ? 'Wrong passphrase.' : 'Could not unlock.');
-          return false;
-        }, false),
+          return null;
+        }, null),
       restore: (mnemonic, passphrase) =>
-        run(async () => {
-          restored(identityNeedsPassphrase ? await importVaultIdentity(mnemonic, passphrase ?? '') : await restoreNativeIdentity(mnemonic));
-          return true;
-        }, false),
+        run(async () => restored(identityNeedsPassphrase ? await importVaultIdentity(mnemonic, passphrase ?? '') : await restoreNativeIdentity(mnemonic)), null),
       revealPhrase: async () => (identityNeedsPassphrase ? null : revealNativePhrase()),
       requireWallet,
       // Native device keys don't expire, so there's nothing to unlock there.

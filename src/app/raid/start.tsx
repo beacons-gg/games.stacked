@@ -4,9 +4,8 @@
  * starts, whether or not the House falls.
  */
 import { startRaid } from '@/beacon/raids';
-import { useAgreeToTerms } from '@/components/terms';
 import { SessionExpiredError } from '@/beacon/trust';
-import { IdentityPanel } from '@/components/identity-panel';
+import { useJoinWorld } from '@/components/join-world';
 import { PassProgress } from '@/components/raid-tile';
 import { Screen, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
@@ -26,7 +25,7 @@ import { StyleSheet, Text } from 'react-native';
 
 export default function StartRaidScreen() {
   const beacon = useBeacon();
-  const agreeToTerms = useAgreeToTerms();
+  const joinWorld = useJoinWorld();
   const passes = useRaidPasses();
   const [spot, setSpot] = useState<{ lat: number; lng: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -40,13 +39,12 @@ export default function StartRaidScreen() {
   );
 
   useEffect(() => {
-    beacon.probe();
     let cancelled = false;
     getPositionIfAllowed().then((p) => !cancelled && p && setSpot((s) => s ?? { lat: p.lat, lng: p.lng }));
     return () => {
       cancelled = true;
     };
-  }, [beacon]);
+  }, []);
 
   const locate = async () => {
     setBusy('locate');
@@ -59,10 +57,9 @@ export default function StartRaidScreen() {
   };
 
   const start = async () => {
-    const wallet = beacon.requireWallet();
     if (!spot) return;
-    if (!wallet) return setMessage('Create or unlock your Beacon identity first.');
-    if (!(await agreeToTerms())) return;
+    const wallet = await joinWorld('then start the raid');
+    if (!wallet) return;
     setBusy('start');
     setMessage(null);
     try {
@@ -102,7 +99,6 @@ export default function StartRaidScreen() {
 
       {count > 0 ? (
         <>
-          <IdentityPanel hideReady reason="A raid is started with your Beacon identity, so players can see who opened it." />
           {at ? (
             <>
               <WorldMap center={at} zoom={16} pins={[{ id: 'raid', lat: at.lat, lng: at.lng, label: 'Raid', kind: 'raid' }]} style={{ height: 180 }} />
@@ -111,7 +107,7 @@ export default function StartRaidScreen() {
                 label={busy === 'start' ? 'Starting…' : 'START THE RAID'}
                 sublabel="uses 1 raid pass"
                 size="lg"
-                disabled={!!busy || beacon.status !== 'ready'}
+                disabled={!!busy}
                 onPress={start}
               />
             </>
