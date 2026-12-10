@@ -10,37 +10,30 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { useAgreeToTerms } from './terms';
+import { useJoinWorld } from './join-world';
 import { Button } from './ui';
 
 type Stage = 'idle' | 'sending' | 'sent' | 'failed';
 
 /**
  * The end of a challenge run: one tap adds the score to the community total,
- * right here. Only a browser whose identity is locked (or not made yet) goes
- * to the challenge screen first, which sends the run once it's unlocked.
+ * right here (joining the World first, the first time).
  */
 export function ContributeAction({ def, run, onAgain }: { def: ChallengeDefinition; run: RunState; onAgain: () => void }) {
   const beacon = useBeacon();
-  const agreeToTerms = useAgreeToTerms();
+  const joinWorld = useJoinWorld();
   const [stage, setStage] = useState<Stage>('idle');
   const [problem, setProblem] = useState<string | null>(null);
   const score = Math.floor(run.totalScore);
 
   useEffect(() => {
-    beacon.probe();
     // Already sent (the results were shown again): say so instead of offering it twice.
     loadContributions(def.id).then((all) => all.some((c) => c.runId === run.id && c.status === 'confirmed') && setStage('sent'));
-  }, [beacon, def.id, run.id]);
-
-  const openChallenge = (send?: boolean) =>
-    // Back to the challenge screen already in the stack (or open it), never a second copy.
-    router.dismissTo({ pathname: '/challenge/[id]', params: send ? { id: def.id, send: run.id } : { id: def.id } });
+  }, [def.id, run.id]);
 
   const contribute = async () => {
-    const wallet = beacon.requireWallet();
-    if (!wallet) return openChallenge(true);
-    if (!(await agreeToTerms())) return;
+    const wallet = await joinWorld(`then add ${formatScore(score)}`);
+    if (!wallet) return;
     setStage('sending');
     setProblem(null);
     try {
@@ -63,19 +56,20 @@ export function ContributeAction({ def, run, onAgain }: { def: ChallengeDefiniti
         <Text style={styles.ok}>
           ✓ Added {formatScore(score)} to {def.title}.
         </Text>
-        <Button label="SEE THE CHALLENGE" sublabel="community total and rewards" size="lg" onPress={() => openChallenge()} />
+        <Button label="SEE THE CHALLENGE" sublabel="community total and rewards" size="lg" onPress={() =>
+            // Back to the challenge screen already in the stack (or open it), never a second copy.
+            router.dismissTo({ pathname: '/challenge/[id]', params: { id: def.id } })
+          } />
         <Button label="Play the challenge again" variant="secondary" onPress={onAgain} />
       </Animated.View>
     );
   }
 
-  const first =
-    beacon.status === 'locked' ? 'unlock your Beacon identity first' : beacon.status === 'none' || beacon.status === 'unsupported' ? 'create a Beacon identity first' : null;
   return (
     <>
       <Button
         label={stage === 'sending' ? 'ADDING…' : stage === 'failed' ? 'TRY AGAIN' : `ADD ${formatScore(score)}`}
-        sublabel={stage === 'idle' ? (first ? `to ${def.title} · ${first}` : `to ${def.title}`) : undefined}
+        sublabel={stage === 'idle' ? `to ${def.title}` : undefined}
         size="lg"
         disabled={stage === 'sending'}
         onPress={contribute}

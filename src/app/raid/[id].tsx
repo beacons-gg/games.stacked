@@ -7,7 +7,6 @@
  */
 import { readRaid, sendPendingRaidScores, subscribeRaid } from '@/beacon/raids';
 import { HelpButton, HelpPart } from '@/components/help';
-import { IdentityPanel } from '@/components/identity-panel';
 import { mePin, WorldMap } from '@/components/world-map';
 import { AwayBadge } from '@/components/nearby-cards';
 import { usePlayerPosition } from '@/hooks/use-player-position';
@@ -15,7 +14,7 @@ import { Badge, Screen, SectionLabel, text } from '@/components/layout';
 import { RevealCard } from '@/components/pack';
 import { PlayerTag } from '@/components/avatar';
 import { UpgradeChip } from '@/components/upgrade-card';
-import { useAgreeToTerms } from '@/components/terms';
+import { useJoinWorld } from '@/components/join-world';
 import { Button, Panel, ProgressBar } from '@/components/ui';
 import { DEFAULT_GAME_DATA as data, getUpgrade } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
@@ -51,7 +50,7 @@ function RewardReveal({ card }: { card: OwnedCard }) {
 export default function RaidScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const beacon = useBeacon();
-  const agreeToTerms = useAgreeToTerms();
+  const joinWorld = useJoinWorld();
   const myDid = beacon.wallet?.account.did ?? null;
   const blocked = useBlockedPlayers();
   const [raid, setRaid] = useState<RaidView | null | 'gone' | 'offline'>(null);
@@ -150,9 +149,9 @@ export default function RaidScreen() {
   // Blocked players' hits are hidden (they still count), never your own.
   const hits = raid.hits.filter((h) => h.by === myDid || !blocked.includes(h.by));
 
-  /** One tap: check you're near the raid (once per visit), then start a raid run. Its score goes to the raid by itself, so the terms come first. */
+  /** One tap: check you're near the raid (once per visit), then start a raid run. Its score goes to the raid by itself, so joining the World comes first. */
   const play = async () => {
-    if (!(await agreeToTerms())) return;
+    if (!(await joinWorld(inParty ? 'then play again' : 'then into the raid'))) return;
     if (!near) {
       setBusy(true);
       setMessage(null);
@@ -206,11 +205,10 @@ export default function RaidScreen() {
             label={busy ? 'Checking where you are…' : inParty ? 'PLAY AGAIN' : 'JOIN THE RAID'}
             sublabel={!joinable ? 'the party is full' : `within ${formatDistance(PICKUP_RADIUS_M)} · one round · every hand counts`}
             size="lg"
-            disabled={busy || beacon.status !== 'ready' || !joinable}
+            disabled={busy || !joinable}
             onPress={play}
           />
           {message ? <Text style={styles.message}>{message}</Text> : null}
-          <IdentityPanel hideReady reason="Raid scores are signed by your Beacon identity, so the party knows who hit the House." />
         </>
       ) : message ? (
         <Text style={styles.message}>{message}</Text>

@@ -10,6 +10,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { useJoinWorld } from './join-world';
 import { Button } from './ui';
 
 const backToRaid = (id: string) =>
@@ -23,6 +24,7 @@ const backToRaid = (id: string) =>
  */
 export function RaidRunAction({ raidId, run, onAgain }: { raidId: string; run: RunState; onAgain: () => void }) {
   const beacon = useBeacon();
+  const joinWorld = useJoinWorld();
   const [stage, setStage] = useState<'sending' | 'sent' | 'failed'>('sending');
   const [problem, setProblem] = useState<string | null>(null);
   const score = Math.floor(run.roundScore);
@@ -32,7 +34,7 @@ export function RaidRunAction({ raidId, run, onAgain }: { raidId: string; run: R
     // Queued when the run ended (src/hooks/use-game.ts); again here in case that write hasn't landed.
     await queueRaidScore(raidId, run.id, score).catch(() => {});
     const wallet = beacon.requireWallet();
-    if (!wallet) return 'Unlock your Beacon identity on the raid screen: your score is kept and goes to the raid then.';
+    if (!wallet) return 'Your identity is locked. Tap TRY AGAIN to unlock it: your score is kept until then.';
     const failure = await sendPendingRaidScores(wallet, { raidId, runId: run.id });
     if (!failure) return null;
     if (failure instanceof SessionExpiredError) beacon.sessionExpired();
@@ -51,7 +53,9 @@ export function RaidRunAction({ raidId, run, onAgain }: { raidId: string; run: R
     setStage(failure ? 'failed' : 'sent');
   }, []);
 
-  const retry = () => {
+  const retry = async () => {
+    // A browser session that expired during the run: unlock (the join-world sheet), then send.
+    if (!(await joinWorld('then send your score'))) return;
     setStage('sending');
     setProblem(null);
     attempt().then(show);

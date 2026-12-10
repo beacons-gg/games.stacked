@@ -11,7 +11,7 @@ import { SessionExpiredError } from '@/beacon/trust';
 import { describeSeal } from '@/collection/seals';
 import { CardSeal } from '@/components/card-seal';
 import { HelpButton, HelpPart } from '@/components/help';
-import { IdentityPanel } from '@/components/identity-panel';
+import { useJoinWorld } from '@/components/join-world';
 import { PlayingCardView } from '@/components/playing-card';
 import { Screen, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
@@ -37,6 +37,7 @@ type Proof = { kind: 'gps'; distance: number } | { kind: 'qr' } | null;
 export default function CacheScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const beacon = useBeacon();
+  const joinWorld = useJoinWorld();
   const myDid = beacon.wallet?.account.did ?? null;
   const [cache, setCache] = useState<CacheView | null | 'missing' | 'offline'>(null);
   const [distance, setDistance] = useState<number | null>(null);
@@ -137,8 +138,8 @@ export default function CacheScreen() {
 
   /** One tap: check you're within reach (unless the code was scanned), then claim. */
   const claim = async () => {
-    const wallet = beacon.requireWallet();
-    if (!wallet) return setMessage('Create or unlock your Beacon identity first.');
+    const wallet = await joinWorld('then claim your card');
+    if (!wallet) return;
     if (!proof && !(await checkDistance())) return;
     setBusy('claim');
     setMessage(null);
@@ -200,13 +201,11 @@ export default function CacheScreen() {
             label={busy === 'locate' ? 'CHECKING YOU’RE NEARBY…' : busy === 'claim' ? 'CLAIMING…' : 'CLAIM MY CARD'}
             sublabel={proof ? undefined : `within ${formatDistance(CLAIM_RADIUS_M)} of the cache`}
             size="lg"
-            disabled={!!busy || beacon.status !== 'ready'}
+            disabled={!!busy}
             onPress={claim}
           />
           {!proof ? <Button label="Not here? Scan its code" variant="ghost" disabled={!!busy} onPress={startScan} /> : null}
           {distance !== null && !proof ? <Text style={styles.small}>Last check: {formatDistance(distance)} away.</Text> : null}
-          {/* Stays mounted once ready (renders nothing) so a new identity's recovery phrase is still shown. */}
-          <IdentityPanel hideReady reason="Your card is signed over to your Beacon identity, so it follows you to every device." />
         </>
       ) : null}
 

@@ -1,7 +1,8 @@
 /**
  * STACKED's terms of use. A route, so it's the same page in the app and on the
- * web build (https://stacked.beacons.gg/terms). Players agree to them once, in
- * the app (src/components/terms.tsx, which also holds the text).
+ * web build (https://stacked.beacons.gg/terms). Players agree to them once, when
+ * they join the World (src/components/join-world.tsx; the text is in
+ * src/components/terms.tsx).
  */
 import { SupportEmail } from '@/components/contact';
 import { InfoSection, LinkRow, P } from '@/components/info-section';

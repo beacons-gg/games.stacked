@@ -7,7 +7,7 @@
 import { announcePlaying, readStack, subscribeStack, takeCard } from '@/beacon/stacks';
 import { SessionExpiredError } from '@/beacon/trust';
 import { playSound } from '@/audio/sfx';
-import { IdentityPanel } from '@/components/identity-panel';
+import { useJoinWorld } from '@/components/join-world';
 import { Badge, Screen, SectionLabel, text } from '@/components/layout';
 import { CardSeal, SEAL_HELP } from '@/components/card-seal';
 import { CardWithBack } from '@/components/card-with-back';
@@ -37,6 +37,7 @@ const nameOf = (c: StackCard) => `${variantCardName(c.card.variant, c.card)} · 
 export default function StackScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const beacon = useBeacon();
+  const joinWorld = useJoinWorld();
   const myDid = beacon.wallet?.account.did ?? null;
   const [stack, setStack] = useState<StackView | null | 'gone' | 'offline'>(null);
   const [won, setWon] = useState(false);
@@ -143,9 +144,9 @@ export default function StackScreen() {
 
   const take = async () => {
     const card = stack.cards.find((c) => c.unique === picked);
-    const wallet = beacon.requireWallet();
     if (!card) return;
-    if (!wallet) return setMessage('Unlock your Beacon identity first.');
+    const wallet = await joinWorld('then take your card');
+    if (!wallet) return;
     setBusy('take');
     setMessage(null);
     try {
@@ -204,10 +205,9 @@ export default function StackScreen() {
             <Button
               label={busy === 'take' ? 'Taking…' : picked ? 'TAKE THIS CARD' : 'Pick a card'}
               size="lg"
-              disabled={!picked || !!busy || beacon.status !== 'ready'}
+              disabled={!picked || !!busy}
               onPress={take}
             />
-            <IdentityPanel hideReady reason="Taking a card is signed by your Beacon identity." />
           </Panel>
         </>
       ) : (

@@ -7,16 +7,17 @@
 import { syncCollection } from '@/beacon/challenges';
 import { SessionExpiredError } from '@/beacon/trust';
 import { phraseAccountDid } from '@/beacon/phrase';
-import { cleanName, MAX_NAME_LENGTH, nameProblem, publishProfile } from '@/beacon/profiles';
-import { Avatar, PlayerTag } from '@/components/avatar';
+import { MAX_NAME_LENGTH, nameProblem, publishProfile } from '@/beacon/profiles';
+import { Avatar, AvatarChoice, AVATAR_EMOJI, draftProfile, PlayerTag } from '@/components/avatar';
 import { HelpButton, HelpPart } from '@/components/help';
-import { IdentityPanel } from '@/components/identity-panel';
+import { NO_SECURE_STORAGE, PhraseWords, useJoinWorld } from '@/components/join-world';
 import { Screen, text } from '@/components/layout';
-import { useAgreeToTerms } from '@/components/terms';
+import { hasAgreed } from '@/components/terms';
 import { Button, Panel } from '@/components/ui';
 import { useBeacon } from '@/hooks/use-beacon';
 import { playerName, usePlayerProfile } from '@/hooks/use-profile';
 import { unblockPlayer, useBlockedPlayers } from '@/storage/blocked';
+import { loadSettings } from '@/storage/settings';
 import { haptic } from '@/utils/haptics';
 import { colors, titleStyle, radius, monoFont } from '@/theme';
 import { playerNickname } from '@/world';
@@ -25,23 +26,10 @@ import { SupportEmail } from '@/components/contact';
 import { LinkRow } from '@/components/info-section';
 import * as Clipboard from 'expo-clipboard';
 import { Link } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 const shortDid = (did: string) => `${did.slice(0, 14)}…${did.slice(-6)}`;
-
-function PhraseWords({ phrase }: { phrase: string }) {
-  return (
-    <View style={styles.words}>
-      {phrase.split(' ').map((w, i) => (
-        <Text key={i} style={styles.word} selectable>
-          <Text style={styles.wordNum}>{i + 1}. </Text>
-          {w}
-        </Text>
-      ))}
-    </View>
-  );
-}
 
 /** World cards live with the identity on Beacon: fetch them again if this device is missing any. */
 function WorldCardsPanel() {
@@ -108,12 +96,11 @@ function BackupPanel() {
   );
 }
 
-const EMOJI = ['🦊', '🦉', '🐼', '🐯', '🦁', '🐸', '🐙', '🦄', '🐲', '🐺', '🦝', '🐧', '🦀', '🐝', '🦋', '🐢', '🍀', '🔥', '⭐', '🌙', '⚡', '🎲', '🃏', '👑', '💎', '🎯', '🚀', '🍕'];
 
 /** Who you are to other players: your name and avatar, saved to your Beacon profile on our servers. */
 function ProfilePanel({ did }: { did: string }) {
   const beacon = useBeacon();
-  const agreeToTerms = useAgreeToTerms();
+  const joinWorld = useJoinWorld();
   // On this screen, always re-check: another device or Beacon game may have changed it.
   const profile = usePlayerProfile(did, 0);
   const [editing, setEditing] = useState(false);
@@ -125,7 +112,9 @@ function ProfilePanel({ did }: { did: string }) {
   const [copied, setCopied] = useState(false);
   const nickname = playerNickname(did);
 
-  const edit = () => {
+  const edit = async () => {
+    // The first time, the join-world sheet asks for the name and avatar along with the terms.
+    if (!hasAgreed(await loadSettings())) return joinWorld();
     setName(profile?.name ?? '');
     setAvatar(profile?.avatar ?? null);
     setNote(null);
@@ -138,7 +127,6 @@ function ProfilePanel({ did }: { did: string }) {
     if (!wallet) return setProblem('Unlock your identity first.');
     const refused = nameProblem(name);
     if (refused) return setProblem(refused);
-    if (!(await agreeToTerms())) return;
     setSaving(true);
     setProblem(null);
     try {
@@ -157,9 +145,7 @@ function ProfilePanel({ did }: { did: string }) {
     }
   };
 
-  const preview = editing
-    ? { name: cleanName(name) || null, emoji: avatar?.startsWith('emoji:') ? avatar.slice(6) : null, imageUrl: avatar?.startsWith('image:') ? (profile?.imageUrl ?? null) : null, avatar, version: 0 }
-    : profile;
+  const preview = editing ? draftProfile(name, avatar, profile) : profile;
 
   return (
     <Panel style={styles.gap}>
@@ -201,17 +187,17 @@ function ProfilePanel({ did }: { did: string }) {
           <Text style={styles.label}>AVATAR</Text>
           <View style={styles.emojiGrid}>
             {profile?.avatar?.startsWith('image:') ? (
-              <EmojiChoice selected={avatar === profile.avatar} onPress={() => setAvatar(profile.avatar)} label="Your photo">
+              <AvatarChoice selected={avatar === profile.avatar} onPress={() => setAvatar(profile.avatar)} label="Your photo">
                 <Avatar did={did} profile={profile} size={30} />
-              </EmojiChoice>
+              </AvatarChoice>
             ) : null}
-            <EmojiChoice selected={avatar === null} onPress={() => setAvatar(null)} label="No avatar">
+            <AvatarChoice selected={avatar === null} onPress={() => setAvatar(null)} label="No avatar">
               <Text style={styles.initial}>{Array.from(playerName(did, preview))[0]?.toUpperCase()}</Text>
-            </EmojiChoice>
-            {EMOJI.map((e) => (
-              <EmojiChoice key={e} selected={avatar === `emoji:${e}`} onPress={() => setAvatar(`emoji:${e}`)} label={e}>
+            </AvatarChoice>
+            {AVATAR_EMOJI.map((e) => (
+              <AvatarChoice key={e} selected={avatar === `emoji:${e}`} onPress={() => setAvatar(`emoji:${e}`)} label={e}>
                 <Text style={styles.emoji}>{e}</Text>
-              </EmojiChoice>
+              </AvatarChoice>
             ))}
           </View>
           <Text style={text.small}>Other players see your name and avatar in community challenges and raids.</Text>
@@ -237,23 +223,6 @@ function ProfilePanel({ did }: { did: string }) {
         }}
       />
     </Panel>
-  );
-}
-
-function EmojiChoice({ selected, onPress, label, children }: { selected: boolean; onPress: () => void; label: string; children: ReactNode }) {
-  return (
-    <Pressable
-      onPress={() => {
-        haptic.select();
-        onPress();
-      }}
-      accessibilityRole="radio"
-      aria-checked={selected}
-      accessibilityLabel={label}
-      style={[styles.choice, selected && styles.choiceOn]}
-    >
-      {children}
-    </Pressable>
   );
 }
 
@@ -353,6 +322,26 @@ function SwitchPanel() {
       {problem ? <Text style={styles.err}>{problem}</Text> : null}
       {beacon.error && !problem ? <Text style={styles.err}>{beacon.error}</Text> : null}
       {done ? <Text style={styles.ok}>{done}</Text> : null}
+    </Panel>
+  );
+}
+
+/** No identity here yet, or a locked browser: the join-world sheet makes or unlocks it. */
+function JoinPanel() {
+  const beacon = useBeacon();
+  const joinWorld = useJoinWorld();
+  const locked = beacon.status === 'locked';
+  return (
+    <Panel style={styles.gap}>
+      <Text style={text.kicker}>{locked ? 'LOCKED' : 'NO IDENTITY YET'}</Text>
+      <Text style={styles.p}>
+        {beacon.status === 'unsupported'
+          ? NO_SECURE_STORAGE
+          : locked
+            ? 'Enter your passphrase to use your identity in this browser.'
+            : `Pick a name and avatar to join the World.${beacon.needsPassphrase ? ' Already have an identity? Bring it with its recovery phrase.' : ''}`}
+      </Text>
+      {beacon.status === 'unsupported' ? null : <Button label={locked ? 'UNLOCK' : 'JOIN THE WORLD'} onPress={() => joinWorld()} />}
     </Panel>
   );
 }
@@ -475,12 +464,7 @@ export default function IdentityScreen() {
   return (
     <Screen kicker="BEACON" title="Your identity" intro="How other players see you, and the key that owns your cards." right={<IdentityHelp needsPassphrase={beacon.needsPassphrase} />}>
 
-          {beacon.status === 'unknown' ? (
-            <Text style={styles.p}>…</Text>
-          ) : (
-            // Stays mounted when an identity is created here, so its new recovery phrase is shown.
-            <IdentityPanel hideReady reason="Create one, or restore yours with a recovery phrase." />
-          )}
+          {beacon.status === 'unknown' ? <Text style={styles.p}>…</Text> : beacon.status === 'ready' || beacon.status === 'working' ? null : <JoinPanel />}
 
           {/* Kept mounted while a switch is in progress ('working'), so its result is shown. */}
           {did && (beacon.status === 'ready' || beacon.status === 'working') ? (
@@ -517,8 +501,6 @@ const styles = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   label: { color: colors.textMute, fontSize: 11, fontWeight: '900', letterSpacing: 1.2, marginTop: 4 },
   emojiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  choice: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgDeep },
-  choiceOn: { borderColor: colors.gold, borderWidth: 2 },
   emoji: { fontSize: 22 },
   initial: { color: colors.gold, fontSize: 18, fontWeight: '900' },
   name: { color: colors.gold, fontWeight: '900' },
@@ -526,9 +508,6 @@ const styles = StyleSheet.create({
   warn: { color: colors.gold, fontSize: 13, lineHeight: 19 },
   ok: { color: colors.win, fontSize: 13, fontWeight: '700' },
   err: { color: colors.lose, fontSize: 13 },
-  words: { flexDirection: 'row', flexWrap: 'wrap', padding: 10, borderRadius: radius, backgroundColor: colors.bgDeep },
-  word: { width: '33.33%', paddingVertical: 5, color: colors.text, fontSize: 15, fontFamily: monoFont },
-  wordNum: { color: colors.textMute, fontSize: 12 },
   input: {
     borderWidth: 1,
     borderColor: colors.line,
