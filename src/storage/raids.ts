@@ -27,6 +27,8 @@ interface State {
   joined: Record<string, number>;
   /** Raid-run scores not yet confirmed by the raid, by run id. */
   pending: Record<string, { raidId: string; score: number }>;
+  /** When `wins` or `passes` last changed (a backup keeps the latest of any device). */
+  changedAt?: number;
 }
 
 const EMPTY: State = { wins: 0, passes: 0, attempts: {}, joined: {}, pending: {} };
@@ -54,6 +56,26 @@ async function update(fn: (s: State, now: number) => State, now = Date.now()): P
   });
 }
 
+export interface RaidPasses {
+  /** When they last changed: 1 for passes from before the time was kept. */
+  at: number;
+  wins: number;
+  passes: number;
+}
+
+const passesOf = (s: State): RaidPasses | null => (s.changedAt || s.wins || s.passes ? { at: s.changedAt ?? 1, wins: s.wins, passes: s.passes } : null);
+
+/** Raid passes and progress, for the backup; null when there was never any. */
+export const loadRaidPasses = async (): Promise<RaidPasses | null> => passesOf(await loadRaids());
+
+/** Change raid passes in one step (merging a backup in), keeping the time they come with. */
+export async function replaceRaidPasses(change: (p: RaidPasses | null) => RaidPasses | null): Promise<void> {
+  await update((s) => {
+    const p = change(passesOf(s));
+    return p ? { ...s, wins: p.wins, passes: p.passes, changedAt: p.at } : s;
+  });
+}
+
 /**
  * A full run was won (Arcade or a community challenge; not a stack's or a
  * raid's short run). Returns true when it completed a pass. At the pass
@@ -62,11 +84,11 @@ async function update(fn: (s: State, now: number) => State, now = Date.now()): P
 export async function recordWinForPass(now = Date.now()): Promise<boolean> {
   let earned = false;
   await update((s) => {
-    if (s.passes >= RAID_PASS_MAX) return { ...s, wins: Math.min(WINS_PER_PASS, s.wins + 1) };
+    if (s.passes >= RAID_PASS_MAX) return { ...s, wins: Math.min(WINS_PER_PASS, s.wins + 1), changedAt: now };
     const wins = s.wins + 1;
-    if (wins < WINS_PER_PASS) return { ...s, wins };
+    if (wins < WINS_PER_PASS) return { ...s, wins, changedAt: now };
     earned = true;
-    return { ...s, wins: 0, passes: s.passes + 1 };
+    return { ...s, wins: 0, passes: s.passes + 1, changedAt: now };
   }, now);
   return earned;
 }
@@ -77,7 +99,7 @@ export function spendPass(raidId: string, now = Date.now()): Promise<State> {
     if (s.passes <= 0) throw new Error('No raid pass to use.');
     // A full bar (wins earned at the pass limit) is a pass waiting for a free slot: it takes the spent one's place.
     const refill = s.wins >= WINS_PER_PASS;
-    return { ...s, passes: refill ? s.passes : s.passes - 1, wins: refill ? 0 : s.wins, joined: { ...s.joined, [raidId]: now } };
+    return { ...s, passes: refill ? s.passes : s.passes - 1, wins: refill ? 0 : s.wins, changedAt: now, joined: { ...s.joined, [raidId]: now } };
   }, now);
 }
 

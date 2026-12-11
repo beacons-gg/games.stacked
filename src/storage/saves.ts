@@ -1,5 +1,5 @@
 import { DEFAULT_GAME_DATA, withKnownVariants, type HandTypeId, type RunState } from '@/game';
-import { readJson, remove, writeJson } from './kv';
+import { readJson, remove, serialQueue, writeJson } from './kv';
 
 const PROFILE_KEY = 'profile';
 
@@ -45,10 +45,15 @@ export async function loadProfile(): Promise<Profile> {
   return { ...EMPTY_PROFILE, ...(await readJson<Partial<Profile>>(PROFILE_KEY, {})) };
 }
 
-export async function updateProfile(change: (p: Profile) => Profile): Promise<Profile> {
-  const next = change(await loadProfile());
-  await writeJson(PROFILE_KEY, next);
-  return next;
+/** Every change goes through one queue, so a run ending while a backup merges in is never lost. */
+const profileWrites = serialQueue();
+
+export function updateProfile(change: (p: Profile) => Profile): Promise<Profile> {
+  return profileWrites(async () => {
+    const next = change(await loadProfile());
+    await writeJson(PROFILE_KEY, next);
+    return next;
+  });
 }
 
 const union = (a: string[], b: readonly string[]) => [...new Set([...a, ...b])];

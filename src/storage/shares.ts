@@ -169,6 +169,11 @@ export async function checkShares(read: StackReader, { now = Date.now(), force =
   });
 }
 
+/** Change the whole list in one step (merging a backup in), in the same queue as every change. */
+export function replaceShares(change: (shares: Share[]) => Share[]): Promise<void> {
+  return serial(async () => save(change(await loadShares())));
+}
+
 /** The player has seen their won cards. */
 export function markSharesSeen(): Promise<void> {
   return serial(async () => {

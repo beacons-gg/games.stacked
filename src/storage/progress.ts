@@ -24,10 +24,11 @@ const ALL = [...DAILY_OBJECTIVES, ...ACHIEVEMENTS];
 const def = (id: string) => ALL.find((d) => d.id === id);
 
 const serial = serialQueue();
+const readState = () => readJson<State>(KEY, { daily: null, achievements: {} });
 
 /** Load, making sure today's daily objectives are picked. */
 async function load(now: number): Promise<State> {
-  const state = await readJson<State>(KEY, { daily: null, achievements: {} });
+  const state = await readState();
   const period = dailyPeriod(now);
   const d = state.daily;
   if (d && !d.local && d.period === utcPeriod(now)) {
@@ -71,6 +72,19 @@ function apply(s: State, e: ProgressEvent, now: number): ObjectiveDefinition[] {
   for (const id of s.daily!.ids) if (def(id)) step(def(id)!, s.daily!.progress);
   for (const d of ACHIEVEMENTS) step(d, s.achievements);
   return completed;
+}
+
+/** Achievements as stored, for the backup. */
+export async function loadAchievements(): Promise<Record<string, ObjectiveProgress>> {
+  return (await readState()).achievements;
+}
+
+/** Change every achievement in one step (merging a backup in), in the same queue as every change. */
+export function replaceAchievements(change: (all: Record<string, ObjectiveProgress>) => Record<string, ObjectiveProgress>): Promise<void> {
+  return serial(async () => {
+    const s = await readState();
+    await writeJsonStrict(KEY, { ...s, achievements: change(s.achievements) });
+  });
 }
 
 /** Record a game event. Returns the objectives it just completed (for a toast). Never throws into gameplay. */
