@@ -6,16 +6,18 @@ import {
   probeIdentity,
   restoreNativeIdentity,
   revealNativePhrase,
-  sessionExpiring,
   unlockVaultIdentity,
   type IdentityStatus,
 } from '@/beacon/identity';
 import { syncCollection } from '@/beacon/challenges';
+import { sessionExpiring } from '@/beacon/session';
 import { deleteIdentity, type DeleteResult } from '@/beacon/delete-identity';
 import { restartApp } from '@/utils/restart';
+import { startBackup, syncBackup } from '@/backup/sync';
 import { getProfile } from '@/beacon/profiles';
 import { readJson, writeJson } from '@/storage/kv';
 import type { Wallet } from '@beaconsgg/identity';
+import { AppState } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 interface BeaconContextValue {
@@ -70,6 +72,13 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
     // Public: lets a locked browser say whose identity it's unlocking (the join-world sheet).
     if (identityNeedsPassphrase) writeJson(LAST_DID_KEY, w.account.did);
     return w;
+  }, []);
+
+  // The backup follows the identity: synced once it's ready, stopped while it's locked.
+  useEffect(() => startBackup(wallet), [wallet]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => state === 'background' && syncBackup({ onlyIfChanged: true }));
+    return () => sub.remove();
   }, []);
 
   const statusRef = useRef(status);

@@ -9,8 +9,7 @@ import { loadProfile, updateProfile } from '@/storage/saves';
 import { getSettings, loadSettings, updateSettings } from '@/storage/settings';
 import { loadShares, replaceShares, type Share } from '@/storage/shares';
 import { loadStreetBest, replaceStreetBest } from '@/storage/street';
-import { canonicalJson } from '@beaconsgg/protocol-types';
-import { mergeParts, mergeSaves } from './merge';
+import { mergeParts, mergeSaves, same } from './merge';
 import { EMPTY_SAVE, type Achievement, type SaveParts, type SaveV1 } from './save';
 
 /** Where each part of a save lives on the phone: read it, and change it inside its store's own queue. */
@@ -67,7 +66,6 @@ export async function readLocalSave(): Promise<SaveV1> {
   return mergeSaves(save, EMPTY_SAVE);
 }
 
-const same = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
 
 /**
  * Merge a save (another device's, or the last one synced) into what this phone

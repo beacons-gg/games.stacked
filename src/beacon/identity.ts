@@ -23,8 +23,6 @@ import { normalizePhrase } from './phrase';
 export type IdentityStatus = 'none' | 'locked' | 'ready' | 'unsupported';
 
 const VAULT_KEY = 'stacked.beacon.vault';
-/** Re-unlock this long before the session key expires, instead of hitting `badsig`. */
-const EXPIRY_MARGIN_MS = 10 * 60 * 1000;
 
 const vault = () => passphraseVault({ store: platformKeyStore, key: VAULT_KEY });
 
@@ -78,10 +76,4 @@ export function revealNativePhrase(): Promise<string | null> {
  */
 export function deleteLocalIdentity(): Promise<void> {
   return usesPassphraseVault ? vault().forget() : deleteWallet(platformKeyStore);
-}
-
-/** True when a session key is about to expire and the player must unlock again. */
-export function sessionExpiring(wallet: Wallet, now = Date.now()): boolean {
-  const expires = wallet.auth.expires ? Date.parse(wallet.auth.expires) : null;
-  return expires !== null && expires - now < EXPIRY_MARGIN_MS;
 }

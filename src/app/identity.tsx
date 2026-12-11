@@ -14,7 +14,11 @@ import { NO_SECURE_STORAGE, PhraseWords, useJoinWorld } from '@/components/join-
 import { Screen, text } from '@/components/layout';
 import { hasAgreed } from '@/components/terms';
 import { Button, Panel } from '@/components/ui';
+import { answerBackup, setBackupOn, syncBackup, type BackupAnswer, type BackupStatus } from '@/backup/sync';
+import { useBackupStatus } from '@/hooks/use-backup';
 import { useBeacon } from '@/hooks/use-beacon';
+import { loadAllCards } from '@/storage/collection';
+import { formatAgo } from '@/world/challenges/activity';
 import { playerName, usePlayerProfile } from '@/hooks/use-profile';
 import { unblockPlayer, useBlockedPlayers } from '@/storage/blocked';
 import { loadSettings } from '@/storage/settings';
@@ -31,39 +35,126 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 const shortDid = (did: string) => `${did.slice(0, 14)}…${did.slice(-6)}`;
 
-/** World cards live with the identity on Beacon: fetch them again if this device is missing any. */
-function WorldCardsPanel() {
+/** What the backup says now, and the question it asks when it needs the player. */
+function backupLine(b: BackupStatus, now: number): { text: string; bad?: boolean; answers?: { label: string; answer: BackupAnswer | 'off' }[] } {
+  if (b.syncing) return { text: 'Backing up…' };
+  const last = b.savedAt ? ` Last backed up ${formatAgo(now - b.savedAt)}.` : '';
+  switch (b.state) {
+    case 'off':
+      return { text: 'Backup is off. Cards from packs and stacks stay on this device only.' };
+    case 'unavailable':
+      return { text: 'Backup isn’t available yet: our server doesn’t keep backups.' };
+    case 'waiting':
+      return { text: 'Backup is on. It starts with your first cards.' };
+    case 'saved':
+      return { text: `Cards backed up ${formatAgo(now - (b.savedAt ?? now))}.` };
+    case 'pending':
+      return { text: `Backup waiting for the server.${last}` };
+    case 'unknown':
+      return { text: 'A server with your backup didn’t answer. Try again before you start over.', bad: true };
+    case 'newer':
+      return { text: 'Your backup is from a newer STACKED. Update the app to load it.', bad: true };
+    case 'deleted':
+      return {
+        text: 'Your backup was deleted on another device. The cards here are kept.',
+        bad: true,
+        answers: [
+          { label: 'Back up this device’s cards', answer: 'back-up-again' },
+          { label: 'Turn backup off', answer: 'off' },
+        ],
+      };
+    case 'revoked':
+      return {
+        text: 'Your last backup is from a device you removed. Use it?',
+        bad: true,
+        answers: [
+          { label: 'Use it', answer: 'use-revoked' },
+          { label: 'Start fresh', answer: 'start-fresh' },
+        ],
+      };
+    case 'unreadable':
+      return {
+        text: 'A backup from a device you removed can’t be read, and is in the way.',
+        bad: true,
+        answers: [{ label: 'Back up without it', answer: 'skip-unreadable' }],
+      };
+  }
+}
+
+/** Cards from packs and stacks are backed up with the identity; World cards live with it on Beacon. Both come back here. */
+function CardsPanel() {
   const beacon = useBeacon();
+  const backup = useBackupStatus();
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  // A backup newer than `now` reads as just now.
+  const line = backupLine(backup, now);
+
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const done = await fn();
+      if (typeof done === 'string') setNote({ ok: true, text: done });
+    } catch (err) {
+      if (err instanceof SessionExpiredError) beacon.sessionExpired();
+      setNote({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Panel style={styles.gap}>
-      <Text style={text.kicker}>YOUR WORLD CARDS</Text>
-      <Text style={styles.p}>Cards from challenges, caches and raids are kept with your identity, so they follow you to every device.</Text>
+      <Text style={text.kicker}>YOUR CARDS</Text>
+      <Text style={styles.p}>
+        Cards from packs and stacks, your deck and your progress are backed up with your identity, encrypted so only you can read
+        them. Cards from challenges, caches and raids are kept with your identity on Beacon.
+      </Text>
+      <Text style={line.bad ? styles.warn : styles.p}>{line.text}</Text>
+      {line.answers?.map((a) => (
+        <Button
+          key={a.answer}
+          label={a.label}
+          variant="secondary"
+          disabled={busy || backup.syncing}
+          onPress={() =>
+            act(() => (a.answer === 'off' ? setBackupOn(false) : answerBackup(a.answer)))
+          }
+        />
+      ))}
       <Button
-        label={busy ? 'Restoring…' : 'Restore my World cards'}
+        label={busy ? 'Restoring…' : 'Restore my cards'}
         variant="secondary"
         disabled={busy || !beacon.wallet}
-        onPress={async () => {
-          setBusy(true);
-          setNote(null);
-          try {
-            const cards = await syncCollection(beacon.wallet!);
-            setNote({ ok: true, text: `Your collection has ${plural(cards.length, 'card', 'cards')}.` });
-          } catch (err) {
-            if (err instanceof SessionExpiredError) beacon.sessionExpired();
-            setNote({ ok: false, text: err instanceof Error ? err.message : String(err) });
-          } finally {
-            setBusy(false);
-          }
-        }}
+        onPress={() =>
+          act(async () => {
+            await Promise.all([syncCollection(beacon.wallet!), syncBackup()]);
+            return `Your collection has ${plural((await loadAllCards()).length, 'card', 'cards')}.`;
+          })
+        }
       />
+      {backup.state === 'unavailable' ? null : (
+        <Button
+          label={backup.state === 'off' ? 'Turn backup on' : 'Turn backup off'}
+          variant="ghost"
+          disabled={busy || backup.syncing}
+          onPress={() =>
+            act(() => setBackupOn(backup.state === 'off'))
+          }
+        />
+      )}
       {note ? <Text style={note.ok ? styles.ok : styles.err}>{note.text}</Text> : null}
     </Panel>
   );
 }
 
-function BackupPanel() {
+function PhrasePanel() {
   const beacon = useBeacon();
   const [phrase, setPhrase] = useState<string | null>(null);
   if (beacon.needsPassphrase) {
@@ -376,8 +467,8 @@ function DeletePanel() {
   const where = beacon.needsPassphrase ? 'this browser' : 'this phone';
   const canForce = step === 'unreachable' || step === 'locked';
   const error = {
-    unreachable: `Couldn’t reach every server to clear your name and avatar. Try again, or delete from ${where} only. Servers that were reached already show you without a name: if you cancel, set it again above.`,
-    locked: `Unlock your identity above first, so your name and avatar can be cleared from our servers. Or delete from ${where} only.`,
+    unreachable: `Couldn’t reach every server to delete your backup and clear your name and avatar. Try again, or delete from ${where} only. Servers that were reached already show you without a name: if you cancel, set it again above.`,
+    locked: `Unlock your identity above first, so your backup and your name and avatar can be cleared from our servers. Or delete from ${where} only.`,
     failed: `Couldn’t delete everything on ${where}. Try again.`,
   }[step as string];
 
@@ -397,13 +488,13 @@ function DeletePanel() {
       <Text style={text.kicker}>DELETE YOUR IDENTITY</Text>
       {step === 'idle' ? (
         <>
-          <Text style={text.body}>Remove your name and avatar from our servers, and your identity, cards and progress from {where}.</Text>
+          <Text style={text.body}>Remove your name, avatar and backup from our servers, and your identity, cards and progress from {where}.</Text>
           <Button label="Delete my identity" variant="danger" onPress={() => setStep('confirm')} />
         </>
       ) : (
         <>
           <Text style={text.body}>
-            This deletes your name and avatar on our servers, and your identity, cards, progress and settings on {where}.
+            This deletes your name, avatar and card backup on our servers, and your identity, cards, progress and settings on {where}.
           </Text>
           <Text style={text.body}>
             Cards you dropped in stacks and scores you added to challenges and raids stay in the game for other players, signed by
@@ -470,8 +561,8 @@ export default function IdentityScreen() {
           {did && (beacon.status === 'ready' || beacon.status === 'working') ? (
             <>
               <ProfilePanel did={did} />
-              <BackupPanel />
-              <WorldCardsPanel />
+              <PhrasePanel />
+              <CardsPanel />
               <SwitchPanel />
             </>
           ) : null}

@@ -30,6 +30,17 @@ export async function writeJson(key: string, value: unknown): Promise<void> {
 export async function writeJsonStrict(key: string, value: unknown): Promise<void> {
   if (closed) throw new Error('Storage is closed: STACKED is starting again.');
   await AsyncStorage.setItem(PREFIX + key, JSON.stringify(value));
+  writeListeners.forEach((l) => l(key));
+}
+
+const writeListeners = new Set<(key: string) => void>();
+
+/** Told the key of every record written, after it's stored: the backup notices the player changed something. */
+export function subscribeWrites(listener: (key: string) => void): () => void {
+  writeListeners.add(listener);
+  return () => {
+    writeListeners.delete(listener);
+  };
 }
 
 /**
@@ -42,6 +53,20 @@ export function serialQueue(): <T>(fn: () => Promise<T>) => Promise<T> {
     const next = queue.then(fn, fn);
     queue = next.catch(() => {});
     return next;
+  };
+}
+
+/**
+ * Plain text records under `prefix`, for a library that keeps its own (the
+ * backup SDK's). Wiped with the rest, and not told to write listeners.
+ */
+export function textStore(prefix: string) {
+  return {
+    getItem: (key: string) => AsyncStorage.getItem(PREFIX + prefix + key),
+    setItem: async (key: string, value: string) => {
+      if (closed) throw new Error('Storage is closed: STACKED is starting again.');
+      await AsyncStorage.setItem(PREFIX + prefix + key, value);
+    },
   };
 }
 
