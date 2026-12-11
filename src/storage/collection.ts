@@ -18,8 +18,13 @@ export function subscribeCards(listener: () => void): () => void {
 }
 const cardsChanged = () => cardListeners.forEach((l) => l());
 
-/** A change to the held cards, in the queue, then the listeners told. */
-const cardWrites = <T>(fn: () => Promise<T>): Promise<T> => cardQueue(fn).finally(cardsChanged);
+/** A change to the held cards, in the queue: the copies held counted, then the listeners told. */
+const cardWrites = <T>(fn: () => Promise<T>): Promise<T> =>
+  cardQueue(async () => {
+    const result = await fn();
+    await noteCopies([...(await loadDeviceCards()), ...(await loadStackCards())]);
+    return result;
+  }).finally(cardsChanged);
 
 /** A card as a signed Beacon item. */
 export interface SignedCardItem {
@@ -78,6 +83,7 @@ export async function addOwnedCards(cards: OwnedCard[]): Promise<OwnedCard[]> {
   const known = new Set(current.map((c) => c.unique));
   const next = [...current, ...cards.filter((c) => !known.has(c.unique))];
   await writeJson(KEY, next);
+  await noteCopies(next);
   cardsChanged();
   return next;
 }
@@ -95,6 +101,7 @@ export async function storeOwnedCards(did: string, cards: OwnedCard[]): Promise<
   if (owner !== did) await writeJson(OWNER_KEY, did);
   if (owner !== null && owner !== did) {
     await writeJson(KEY, cards);
+    await noteCopies(cards);
     cardsChanged();
     return cards;
   }
@@ -267,6 +274,7 @@ export function replaceHeldCards(change: (held: HeldCards) => HeldCards): Promis
 export async function loadAllCards(): Promise<OwnedCard[]> {
   const [world, device, stack] = await Promise.all([loadCollection(), loadDeviceCards(), loadStackCards()]);
   const all = [...world, ...device, ...stack];
+  // Cards arriving are counted as they're stored; this catches those held from before that.
   noteCopies(all);
   return all;
 }
@@ -320,7 +328,7 @@ export async function loadGivenSeals(cards: readonly (SealCard & { unique: strin
   return givenSeals(await loadHoldings(cards.map((c) => c.unique)), cards);
 }
 
-/** Add the cards held now to the lifetime count (called whenever the collection is read). */
+/** Add cards held to the lifetime count: when they arrive, and whenever the collection is read. */
 async function noteCopies(cards: readonly OwnedCard[]): Promise<void> {
   const all = await loadLedger();
   let changed = false;

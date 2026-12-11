@@ -3,7 +3,8 @@ import { cellsWithinRadius } from '@beaconsgg/geo';
 import { signItemProvenance, signRoomProvenance, walletMinter, type Wallet } from '@beaconsgg/identity';
 import type { Room } from '@beaconsgg/protocol-types';
 import { ulid } from 'ulid';
-import { addStackCard, removeCard, type OwnedCard, type SignedCardItem } from '@/storage/collection';
+import { backingUp, syncBackup } from '@/backup/sync';
+import { addStackCard, loadHeldCards, removeCard, type OwnedCard, type SignedCardItem } from '@/storage/collection';
 import {
   cardBirth,
   checkStackItem,
@@ -77,6 +78,9 @@ export function itemForDrop(card: OwnedCard, wallet: Wallet): SignedCardItem {
   return { unique, birth, mintedBy: signItemProvenance({ unique, birth }, walletMinter(wallet)), match: { class: 'card' } };
 }
 
+/** How long a drop waits for the backup to catch up before it goes ahead with what this phone knows. */
+const CATCH_UP_MS = 4000;
+
 export interface DropResult {
   stackId: string;
   /** This player placed a new stack (there was none with room in their cell). */
@@ -93,6 +97,9 @@ export interface DropResult {
  */
 export async function dropCard(wallet: Wallet, position: { lat: number; lng: number }, card: OwnedCard, playingSec?: number): Promise<DropResult> {
   if (!card.origin || card.origin === 'world') throw new Error('Challenge and cache rewards stay in your collection.');
+  // Another of the player's devices may have dropped this copy: catch up with the backup first, when a server answers soon.
+  if (backingUp()) await Promise.race([syncBackup(), new Promise((r) => setTimeout(r, CATCH_UP_MS))]);
+  if (!(card.unique in (await loadHeldCards()).cards)) throw new Error('This card was already dropped from another of your devices.');
   const { client, servers } = await getBeacon();
   const cell = stackCell(position);
   const location = stackLocation(cell);

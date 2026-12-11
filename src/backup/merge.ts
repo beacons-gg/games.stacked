@@ -35,6 +35,9 @@ export const mergeParts: { [K in keyof SaveParts]: (a: SaveParts[K], b: SavePart
   terms: Math.max,
 };
 
+/** Equal data: the same canonical JSON, as the save is encoded. */
+export const same = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
+
 /** Two saves merged part by part. Merged with an empty save, a save comes back in its fixed form (lists sorted). */
 export function mergeSaves(a: SaveV1, b: SaveV1): SaveV1 {
   const parts = Object.fromEntries(Object.entries(mergeParts).map(([k, merge]) => [k, (merge as (x: unknown, y: unknown) => unknown)(a[k as keyof SaveParts], b[k as keyof SaveParts])]));

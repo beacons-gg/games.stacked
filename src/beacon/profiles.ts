@@ -1,7 +1,8 @@
-import { mediaUrl, registryOf } from '@beaconsgg/client-sdk';
+import { mediaUrl, registryOf, type ProfileUpdate } from '@beaconsgg/client-sdk';
 import { acceptProfile, bestVerifiedProfile, type Wallet } from '@beaconsgg/identity';
 import type { ProfileDoc } from '@beaconsgg/protocol-types';
 import { readJson, serialQueue, writeJson } from '@/storage/kv';
+import { WORLD_CONFIG } from '@/world/config';
 import { getBeacon } from './client';
 import { isAcceptableEmoji, isOffensive } from './moderation';
 
@@ -28,7 +29,7 @@ export interface PlayerProfile {
 /** How long a cached profile is trusted before it's fetched again. */
 const OTHERS_MAX_AGE = 6 * 60 * 60 * 1000;
 const KEEP = 300;
-const STORE_KEY = 'profiles';
+export const STORE_KEY = 'profiles';
 export const MAX_NAME_LENGTH = 24;
 
 interface Cached {
@@ -164,14 +165,14 @@ export async function getProfile(did: string, maxAgeMs = OTHERS_MAX_AGE, own = f
   return p;
 }
 
-const OWN_KEY = 'own-profile';
+export const OWN_KEY = 'own-profile';
 const holds = serialQueue();
 
 /**
  * The newest signed copy of the player's own profile this device has seen, or
  * null. Passed to every change, so a server holding an older copy can't undo one.
  */
-async function heldProfile(did: string): Promise<ProfileDoc | null> {
+export async function heldProfile(did: string): Promise<ProfileDoc | null> {
   return bestVerifiedProfile(did, [await readJson<unknown>(OWN_KEY, null)], 0);
 }
 
@@ -184,6 +185,13 @@ function holdProfile(doc: ProfileDoc | null): Promise<void> {
   });
 }
 
+/** Fetch the player's own profile now and hold it, for a change that must start from the newest. Throws when no server answers. */
+export async function fetchOwnProfile(did: string): Promise<ProfileDoc | null> {
+  const { client, origins } = await world();
+  await holdProfile(await client.fetchBestProfile(origins, did));
+  return heldProfile(did);
+}
+
 export interface PublishResult {
   /** How many of the World's servers took the change, of `servers`. */
   saved: number;
@@ -194,20 +202,15 @@ export interface PublishResult {
   profile: PlayerProfile | null;
 }
 
+type ProfileChange = Pick<ProfileUpdate, 'displayName' | 'avatar' | 'appData' | 'revokeDevices' | 'addDevices'>;
+
 /**
- * Sign and publish the player's name and avatar to every server we know, with
- * the SDK's updateProfile: it starts from the newest copy anywhere, so devices,
+ * Change the player's profile on every server we know, with the SDK's
+ * updateProfile: it starts from the newest copy anywhere, so devices,
  * revocations, handles, services, app data servers and fields other Beacon
  * games added all carry forward.
  */
-export async function publishProfile(
-  wallet: Wallet,
-  change: { name: string; avatar: string | null },
-  /** This device is going away (the identity is deleted here): list it as revoked, not authorized. */
-  retireDevice = false,
-): Promise<PublishResult> {
-  const refused = nameProblem(change.name);
-  if (refused) throw new Error(refused);
+async function updateOwnProfile(wallet: Wallet, change: ProfileChange): Promise<PublishResult> {
   const did = wallet.account.did;
   const [{ client, origins, imageUrlFor }, held] = await Promise.all([world(), heldProfile(did)]);
   // Upgrading from a build that held no signed copy: at least pass the version it last saw.
@@ -217,16 +220,38 @@ export async function publishProfile(
     origins,
     profile: held,
     above: held ? undefined : cachedProfile(did)?.version,
-    // null clears a name or avatar.
-    displayName: cleanName(change.name) || null,
-    avatar: change.avatar,
-    revokeDevices: retireDevice ? [wallet.device.did] : undefined,
     // A phone's device key doesn't expire and belongs in the profile; a browser session never does.
-    addDevices: !retireDevice && !wallet.auth.expires ? [{ did: wallet.device.did, auth: wallet.auth }] : undefined,
+    addDevices: !change.revokeDevices && !wallet.auth.expires ? [{ did: wallet.device.did, auth: wallet.auth }] : undefined,
+    ...change,
   });
   await holdProfile(r.profile);
   const saved = r.servers.filter((s) => s.ok && origins.includes(s.origin)).length;
   const profile = r.profile && readProfile(r.profile, imageUrlFor);
   if (saved && profile) remember(did, profile);
   return { saved, servers: origins.length, status: r.status, profile };
+}
+
+/** Sign and publish the player's name and avatar. */
+export async function publishProfile(
+  wallet: Wallet,
+  change: { name: string; avatar: string | null },
+  /** This device is going away (the identity is deleted here): list it as revoked, and STACKED's backup servers with it. */
+  retireDevice = false,
+): Promise<PublishResult> {
+  const refused = nameProblem(change.name);
+  if (refused) throw new Error(refused);
+  return updateOwnProfile(wallet, {
+    // null clears a name or avatar.
+    displayName: cleanName(change.name) || null,
+    avatar: change.avatar,
+    ...(retireDevice && { revokeDevices: [wallet.device.did], appData: { game: WORLD_CONFIG.game, servers: null } }),
+  });
+}
+
+/**
+ * Name the servers that keep the player's STACKED backup in their profile (`[]`:
+ * backup is off), so their other devices find it. Only the account root can read the list.
+ */
+export function publishBackupServers(wallet: Wallet, servers: readonly string[]): Promise<PublishResult> {
+  return updateOwnProfile(wallet, { appData: { game: WORLD_CONFIG.game, servers } });
 }
