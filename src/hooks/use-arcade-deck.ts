@@ -1,10 +1,10 @@
 import { activeBacks, activeDeck, swapCopy, toggleCopy, type DeckCopy, type SlotChange } from '@/collection/deck';
 import { DEFAULT_GAME_DATA as data, type DeckVariants, type PlayingCard } from '@/game';
-import { frameOfCard, loadAllCards, loadCopiesEver, type OwnedCard } from '@/storage/collection';
-import { loadDeck, loadDeckBacks, saveDeckAndBacks } from '@/storage/deck';
+import { frameOfCard, loadAllCards, loadCopiesEver, subscribeCards, type OwnedCard } from '@/storage/collection';
+import { loadDeck, loadDeckBacks, saveDeckAndBacks, subscribeDeckReplaced } from '@/storage/deck';
 import { haptic } from '@/utils/haptics';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 /**
  * The player's Arcade deck for a screen that edits it (the Collection, Card
@@ -20,17 +20,22 @@ export function useArcadeDeck({ onSwapped }: { onSwapped?: (copy: DeckCopy) => v
   const [copiesEver, setCopiesEver] = useState<Record<string, number>>({});
   const [incoming, setIncoming] = useState<DeckCopy | null>(null);
 
-  useFocusEffect(
-    useCallback(() => {
-      Promise.all([loadDeck(), loadAllCards(), loadDeckBacks()]).then(([saved, cards, savedBacks]) => {
-        const d = activeDeck(data, saved, cards);
-        setOwned(cards);
-        setDeck(d);
-        setBacks(activeBacks(data, d, savedBacks, cards));
-        loadCopiesEver().then(setCopiesEver);
-      });
-    }, []),
-  );
+  const load = useCallback(() => {
+    Promise.all([loadDeck(), loadAllCards(), loadDeckBacks()]).then(([saved, cards, savedBacks]) => {
+      const d = activeDeck(data, saved, cards);
+      setOwned(cards);
+      setDeck(d);
+      setBacks(activeBacks(data, d, savedBacks, cards));
+      loadCopiesEver().then(setCopiesEver);
+    });
+  }, []);
+  useFocusEffect(load);
+  // Cards can arrive while the screen is open (a Dealer copy, a backup), and a backup can bring
+  // another phone's deck: show them, and build the next edit on them.
+  useEffect(() => {
+    const stops = [subscribeCards(load), subscribeDeckReplaced(load)];
+    return () => stops.forEach((stop) => stop());
+  }, [load]);
 
   const save = (next: DeckVariants, nextBacks: Record<string, string>) => {
     setDeck(next);

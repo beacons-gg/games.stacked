@@ -47,6 +47,14 @@ export function setNotDrivingToday(now = Date.now()): Promise<void> {
   return writeJson(NOT_DRIVING_KEY, streetDay(now));
 }
 
+/** The best day's score. */
+export const loadStreetBest = (): Promise<number> => readJson<number>(BEST_KEY, 0);
+
+/** Change the best day's score (merging a backup in), in the same queue as keeping a day's card. */
+export function replaceStreetBest(change: (best: number) => number): Promise<void> {
+  return writes(async () => writeJson(BEST_KEY, change(await loadStreetBest())));
+}
+
 export function saveStreet(session: StreetSession): Promise<void> {
   return writes(() => writeJsonStrict(KEY, session));
 }
@@ -64,7 +72,7 @@ export function keepStreetCard(session: StreetSession, cardId: string, now = Dat
     const reward = rewards.find((r) => r.card.id === cardId);
     if (!reward) throw new Error(`${cardId} isn't in the day's best hand`);
     const unique = `street:${session.day}`;
-    const [device, best] = await Promise.all([loadDeviceCards(), readJson<number>(BEST_KEY, 0)]);
+    const [device, best] = await Promise.all([loadDeviceCards(), loadStreetBest()]);
     const already = device.find((c) => c.unique === unique);
     const card: OwnedCard = already ?? {
       unique,

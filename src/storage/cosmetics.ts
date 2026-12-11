@@ -24,9 +24,17 @@ const giftCard = (card: { rank: Rank; suit: Suit; variant: string }, now: number
   acquiredAt: now,
 });
 
+/** Whether the first-drop gift was given (on this phone, or another of the player's). */
+export const firstDropGiftGiven = (): Promise<boolean> => readJson<boolean>(GIFT_KEY, false);
+
+/** Mark the gift given (from a backup). It's never taken back. */
+export async function replaceFirstDropGift(change: (given: boolean) => boolean): Promise<void> {
+  if (change(await firstDropGiftGiven())) await writeJson(GIFT_KEY, true);
+}
+
 /** After a drop: the first one earns an Art Deco copy of that card. Returns it, or null if already given. */
 export async function giftFirstDrop(card: { rank: Rank; suit: Suit; variant: string }, now = Date.now()): Promise<OwnedCard | null> {
-  if (await readJson<boolean>(GIFT_KEY, false)) return null;
+  if (await firstDropGiftGiven()) return null;
   const gift = giftCard(card, now);
   await addDeviceCards([gift]);
   await writeJson(GIFT_KEY, true);
@@ -38,7 +46,7 @@ export async function giftFirstDrop(card: { rank: Rank; suit: Suit; variant: str
  * one of their own cards (the oldest), as soon as they have one.
  */
 export async function giftLegacyDeco(now = Date.now()): Promise<OwnedCard | null> {
-  if (await readJson<boolean>(GIFT_KEY, false)) return null;
+  if (await firstDropGiftGiven()) return null;
   if (!(await readJson<string[]>(LEGACY_KEY, [])).includes('back-deco')) return null;
   const oldest = [...(await loadAllCards())].sort((a, b) => a.acquiredAt - b.acquiredAt)[0];
   return oldest ? giftFirstDrop(oldest, now) : null;
