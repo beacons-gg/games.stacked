@@ -9,17 +9,17 @@ export const OWN_PROFILE_MAX_AGE = 10 * 60 * 1000;
 /**
  * A player's public profile, from the cache at once and refreshed from the
  * servers in the background: undefined until the first lookup finishes, null
- * if they have none.
+ * if they have none. `own`: the player's own (see getProfile).
  */
-export function usePlayerProfile(did: string | null | undefined, maxAgeMs?: number): PlayerProfile | null | undefined {
+export function usePlayerProfile(did: string | null | undefined, maxAgeMs?: number, own = false): PlayerProfile | null | undefined {
   const profile = useSyncExternalStore(
     subscribeProfiles,
     () => (did ? cachedProfile(did) : undefined),
     () => undefined,
   );
   useEffect(() => {
-    if (did) getProfile(did, maxAgeMs);
-  }, [did, maxAgeMs]);
+    if (did) getProfile(did, maxAgeMs, own);
+  }, [did, maxAgeMs, own]);
   return profile;
 }
 

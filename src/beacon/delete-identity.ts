@@ -23,7 +23,7 @@ export type DeleteResult = 'deleted' | 'unreachable' | 'locked';
 export async function deleteIdentity(wallet: Wallet | null, evenIfNotCleared = false): Promise<DeleteResult> {
   if (wallet) {
     const r = await publishProfile(wallet, { name: '', avatar: null }, true).catch(() => null);
-    if (!evenIfNotCleared && (!r || r.saved < r.servers)) return 'unreachable';
+    if (!evenIfNotCleared && r?.status !== 'published') return 'unreachable';
   } else if (!evenIfNotCleared) return 'locked';
   await wipeAndClose();
   await clearNotifications().catch(() => {});

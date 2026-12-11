@@ -18,7 +18,8 @@ services:
       retries: 30
 
   server:
-    image: ghcr.io/beacons-gg/beacon-server:latest
+    # The release vnbm.beacons.gg runs: move both together.
+    image: ghcr.io/beacons-gg/beacon-server:v1.8.0
     depends_on:
       db:
         condition: service_healthy
@@ -31,6 +32,8 @@ services:
       BEACON_NAME: STACKED local test server
       # Lets the web build (any origin) call this server. Never use "*" in production.
       BEACON_CORS_ORIGINS: "*"
+      # Players' private saves (card backup), as on vnbm.beacons.gg.
+      BEACON_APPDATA: "on"
     healthcheck:
       test: node -e "fetch('http://127.0.0.1:3001/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
       interval: 3s
