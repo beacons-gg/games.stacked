@@ -2,7 +2,7 @@
 
 STACKED's World runs on [Beacon](https://beacons.gg), an open server network for games played at
 real places. There is no STACKED backend: Beacon servers hold the shared rooms and enforce their
-policies, and the app does the rest. Checked against Beacon 1.2.0 servers and the 1.2.0 packages
+policies, and the app does the rest. Checked against Beacon 1.8.0 servers and the 1.11.0 packages
 (`@beaconsgg/client-sdk`, `identity`, `protocol-types` and `geo`).
 
 ## Principles

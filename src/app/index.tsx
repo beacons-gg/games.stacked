@@ -87,7 +87,7 @@ function HowToPlay() {
  * says so.
  */
 function ProfileChip({ did, status }: { did: string | null; status: string }) {
-  const profile = usePlayerProfile(did, OWN_PROFILE_MAX_AGE);
+  const profile = usePlayerProfile(did, OWN_PROFILE_MAX_AGE, true);
   const named = !!profile?.name;
   const label = did ? (named || profile === undefined ? playerName(did, profile) : 'Pick your name') : status === 'locked' ? 'Unlock' : 'Your identity';
   return (

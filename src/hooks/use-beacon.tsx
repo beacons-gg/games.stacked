@@ -121,7 +121,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
     (w: Wallet) => {
       ready(w);
       syncCollection(w).catch(() => {});
-      getProfile(w.account.did, 0); // they may already have a name and avatar from another device or game
+      getProfile(w.account.did, 0, true); // they may already have a name and avatar from another device or game
       return w;
     },
     [ready],

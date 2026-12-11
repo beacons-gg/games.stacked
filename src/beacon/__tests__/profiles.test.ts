@@ -3,7 +3,8 @@
  * verify, carry forward what other devices and games put there, and build on
  * the newest copy.
  */
-import { authorizeDevice, buildProfile, createDevice, createWallet, verifyProfile, type Wallet } from '@beaconsgg/identity';
+import { authorizeDevice, buildProfile, createDevice, createWallet, profileAppDataServers, verifyProfile, type Wallet } from '@beaconsgg/identity';
+import { createClient } from '@beaconsgg/client-sdk';
 import type { ProfileDoc } from '@beaconsgg/protocol-types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,24 +17,35 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
-/** Two servers that keep the highest version they're sent, like Beacon's. */
-const stores: Record<string, Map<string, ProfileDoc>> = { 'https://a.test': new Map(), 'https://b.test': new Map() };
+/**
+ * Servers that keep the highest version they're sent, like Beacon's: the World's two, and
+ * c.test, which only keeps saves (another game's, or the player's card backup elsewhere).
+ */
+const stores: Record<string, Map<string, ProfileDoc>> = { 'https://a.test': new Map(), 'https://b.test': new Map(), 'https://c.test': new Map() };
+const WORLD = ['https://a.test', 'https://b.test'];
 let down = new Set<string>();
-const client = {
-  fetchBestProfile: async (origins: readonly string[], did: string) => {
-    const copies = origins.filter((o) => !down.has(o)).map((o) => stores[o].get(did)).filter((d): d is ProfileDoc => !!d && verifyProfile(d));
-    return copies.sort((x, y) => y.version - x.version)[0] ?? null;
-  },
-  publishProfile: async (origin: string, doc: ProfileDoc) => {
-    if (down.has(origin)) throw new Error('NetworkError');
-    const held = stores[origin].get(doc.id);
-    if (held && held.version >= doc.version) return { ok: false, error: 'stale' };
-    stores[origin].set(doc.id, doc);
-    return { ok: true };
-  },
+
+const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+/** The two profile routes, on the real SDK client: what it reads, merges and signs is the SDK's own. */
+const wire = async (url: string, init: { method?: string; body?: string } = {}) => {
+  const { origin, pathname } = new URL(url);
+  if (down.has(origin)) throw new Error('NetworkError');
+  const store = stores[origin];
+  if (init.method === 'POST' && pathname === '/profiles') {
+    const doc = JSON.parse(init.body!) as ProfileDoc;
+    if (!verifyProfile(doc)) return reply(400, { ok: false, error: 'invalid', message: 'bad signature' });
+    const held = store.get(doc.id);
+    if (held && held.version >= doc.version) return reply(409, { ok: false, error: 'stale', message: 'older', version: held.version });
+    store.set(doc.id, doc);
+    return reply(200, { ok: true });
+  }
+  const held = store.get(decodeURIComponent(pathname.replace('/profiles/', '')));
+  return held ? reply(200, held) : reply(404, { ok: false, error: 'unknownProfile', message: 'none' });
 };
+const client = createClient({ game: 'stacked', fetch: wire });
 vi.mock('../client', () => ({
-  getBeacon: async () => ({ client, servers: Object.keys(stores).map((origin) => ({ origin, descriptor: null, verified: true })) }),
+  getBeacon: async () => ({ client, servers: WORLD.map((origin) => ({ origin, descriptor: null, verified: true })) }),
 }));
 
 const { cleanName, getProfile, publishProfile, readProfile } = await import('../profiles');
@@ -93,8 +105,8 @@ describe('profiles', () => {
     const w = createWallet();
     const r = await publishProfile(w, { name: 'Zoe', avatar: 'emoji:🦊' });
     expect(r).toMatchObject({ saved: 2, servers: 2, profile: { name: 'Zoe', emoji: '🦊', version: 1 } });
-    for (const s of Object.values(stores)) {
-      const doc = s.get(w.account.did)!;
+    for (const origin of WORLD) {
+      const doc = stores[origin].get(w.account.did)!;
       expect(verifyProfile(doc)).toBe(true);
       // A phone's own device is listed (it doesn't expire).
       expect(doc.devices.map((d) => d.key)).toEqual([w.device.did]);
@@ -127,6 +139,58 @@ describe('profiles', () => {
     expect(doc.services).toEqual([{ type: 'mailbox', endpoint: 'a.test' }]);
     // The other device stays; a browser session is never listed.
     expect(doc.devices.map((d) => d.key)).toEqual([other.did]);
+  });
+
+  it('keeps the app data servers another game chose, and reaches them too', async () => {
+    const w = createWallet();
+    const chosen = buildProfile(w.account, { version: 3, devices: [], displayName: 'Zoe', appData: { game: 'elsewhere', servers: ['https://c.test'] } });
+    stores['https://a.test'].set(w.account.did, chosen);
+    const r = await publishProfile(w, { name: 'Zoe 2', avatar: null });
+    expect(r).toMatchObject({ saved: 2, servers: 2, status: 'published' });
+    for (const s of Object.values(stores)) {
+      const doc = s.get(w.account.did)!;
+      expect(doc.version).toBe(4);
+      expect(profileAppDataServers(w.account, doc, 'elsewhere')).toEqual(['https://c.test']);
+    }
+    // A saves server that misses a change (a device retired, say) isn't "everywhere".
+    down = new Set(['https://c.test']);
+    expect(await publishProfile(w, { name: '', avatar: null }, true)).toMatchObject({ saved: 2, servers: 2, status: 'partial' });
+  });
+
+  it('fetching your own profile holds its signed copy: a change while only an old server answers keeps it', async () => {
+    const w = createWallet();
+    stores['https://a.test'].set(w.account.did, buildProfile(w.account, { version: 5, devices: [], displayName: 'Zoe', handles: ['zoe@a.test'] }));
+    stores['https://b.test'].set(w.account.did, buildProfile(w.account, { version: 3, devices: [], displayName: 'Old Zoe' }));
+    await getProfile(w.account.did, 0, true);
+    down = new Set(['https://a.test']);
+    await publishProfile(w, { name: 'New Zoe', avatar: null });
+    const doc = stores['https://b.test'].get(w.account.did)!;
+    expect(doc).toMatchObject({ version: 6, displayName: 'New Zoe', handles: ['zoe@a.test'] });
+  });
+
+  it('a build that never held the signed copy still beats a server with an old one', async () => {
+    const w = createWallet();
+    stores['https://a.test'].set(w.account.did, buildProfile(w.account, { version: 5, devices: [], displayName: 'Zoe' }));
+    stores['https://b.test'].set(w.account.did, buildProfile(w.account, { version: 3, devices: [], displayName: 'Old Zoe' }));
+    // Seen at version 5 (the profile cache), then only b.test answers.
+    expect(await getProfile(w.account.did, 0)).toMatchObject({ version: 5 });
+    down = new Set(['https://a.test']);
+    const r = await publishProfile(w, { name: 'New Zoe', avatar: null });
+    expect(r.profile).toMatchObject({ name: 'New Zoe' });
+    expect(stores['https://b.test'].get(w.account.did)!.version).toBeGreaterThan(5);
+  });
+
+  it('a server that missed a change can’t undo it: the copy held here is newer', async () => {
+    const w = createWallet();
+    await publishProfile(w, { name: 'Zoe', avatar: null });
+    down = new Set(['https://b.test']);
+    await publishProfile(w, { name: 'Zoe 2', avatar: null });
+    // a.test loses its copy, and only b.test (still on version 1) answers.
+    stores['https://a.test'].clear();
+    down = new Set(['https://a.test']);
+    const r = await publishProfile(w, { name: 'Zoe 3', avatar: null });
+    expect(r.profile).toMatchObject({ name: 'Zoe 3', version: 3 });
+    expect(stores['https://b.test'].get(w.account.did)!.version).toBe(3);
   });
 
   it('clears the name and avatar when they are left empty', async () => {

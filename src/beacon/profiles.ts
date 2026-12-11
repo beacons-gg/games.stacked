@@ -1,7 +1,7 @@
 import { mediaUrl, registryOf } from '@beaconsgg/client-sdk';
-import { authorizationFromProfileEntry, buildProfile, type Wallet } from '@beaconsgg/identity';
+import { acceptProfile, bestVerifiedProfile, type Wallet } from '@beaconsgg/identity';
 import type { ProfileDoc } from '@beaconsgg/protocol-types';
-import { readJson, writeJson } from '@/storage/kv';
+import { readJson, serialQueue, writeJson } from '@/storage/kv';
 import { getBeacon } from './client';
 import { isAcceptableEmoji, isOffensive } from './moderation';
 
@@ -131,25 +131,28 @@ export function readProfile(doc: ProfileDoc, imageUrlFor: (id: string) => string
   return screen({ name: name || null, emoji: emoji || null, imageUrl: image, avatar: kept, version: doc.version })!;
 }
 
-async function fetchBest(did: string): Promise<{ doc: ProfileDoc | null; origins: string[]; imageUrlFor: (id: string) => string | null }> {
+/** The World's servers, and how to turn an `image:` avatar into a download URL on them. */
+async function world() {
   const { client, servers } = await getBeacon();
-  const origins = servers.map((s) => s.origin);
-  const doc = await client.fetchBestProfile(origins, did);
-  return { doc, origins, imageUrlFor: (id) => mediaUrl(id, registryOf(servers), { allowKeyRefused: true }) };
+  const imageUrlFor = (id: string) => mediaUrl(id, registryOf(servers), { allowKeyRefused: true });
+  return { client, origins: servers.map((s) => s.origin), imageUrlFor };
 }
 
 /**
  * A player's profile: from the cache if it's fresh enough, otherwise fetched
- * from every server (the newest copy that verifies). Never throws.
+ * from every server (the newest copy that verifies). Never throws. `own`: the
+ * player's own profile, whose signed copy is also held for their next change.
  */
-export async function getProfile(did: string, maxAgeMs = OTHERS_MAX_AGE): Promise<PlayerProfile | null> {
+export async function getProfile(did: string, maxAgeMs = OTHERS_MAX_AGE, own = false): Promise<PlayerProfile | null> {
   await loadStore();
   const hit = cached(did);
   if (hit && Date.now() - hit.fetchedAt < maxAgeMs) return hit.profile;
   const running = inflight.get(did);
   if (running) return running;
-  const p = fetchBest(did)
-    .then(({ doc, imageUrlFor }) => {
+  const p = world()
+    .then(async ({ client, origins, imageUrlFor }) => {
+      const doc = await client.fetchBestProfile(origins, did);
+      if (own) await holdProfile(doc);
       const profile = doc ? readProfile(doc, imageUrlFor) : null;
       remember(did, profile);
       return profile;
@@ -161,16 +164,41 @@ export async function getProfile(did: string, maxAgeMs = OTHERS_MAX_AGE): Promis
   return p;
 }
 
+const OWN_KEY = 'own-profile';
+const holds = serialQueue();
+
+/**
+ * The newest signed copy of the player's own profile this device has seen, or
+ * null. Passed to every change, so a server holding an older copy can't undo one.
+ */
+async function heldProfile(did: string): Promise<ProfileDoc | null> {
+  return bestVerifiedProfile(did, [await readJson<unknown>(OWN_KEY, null)], 0);
+}
+
+/** Keep `doc` as the player's own, unless the copy held for that account is as new. */
+function holdProfile(doc: ProfileDoc | null): Promise<void> {
+  return holds(async () => {
+    if (!doc) return;
+    const held = (await heldProfile(doc.id)) ?? undefined;
+    if (acceptProfile(held, doc, 0).ok) await writeJson(OWN_KEY, doc);
+  });
+}
+
 export interface PublishResult {
+  /** How many of the World's servers took the change, of `servers`. */
   saved: number;
   servers: number;
-  profile: PlayerProfile;
+  /** `published`: every server took it, including those that keep the player's saves outside the World's list. */
+  status: 'published' | 'partial' | 'failed';
+  /** The newest profile there is after the change, or null when no server has one. */
+  profile: PlayerProfile | null;
 }
 
 /**
- * Sign and publish the player's name and avatar to every server we know.
- * Builds on the best published copy, so devices, revocations, handles,
- * services and fields other Beacon games added all carry forward.
+ * Sign and publish the player's name and avatar to every server we know, with
+ * the SDK's updateProfile: it starts from the newest copy anywhere, so devices,
+ * revocations, handles, services, app data servers and fields other Beacon
+ * games added all carry forward.
  */
 export async function publishProfile(
   wallet: Wallet,
@@ -181,41 +209,24 @@ export async function publishProfile(
   const refused = nameProblem(change.name);
   if (refused) throw new Error(refused);
   const did = wallet.account.did;
-  const { client, servers } = await getBeacon();
-  const origins = servers.map((s) => s.origin);
-  const imageUrlFor = (id: string) => mediaUrl(id, registryOf(servers), { allowKeyRefused: true });
-
-  const attempt = async (): Promise<{ saved: number; stale: boolean; doc: ProfileDoc }> => {
-    const best = await client.fetchBestProfile(origins, did);
-    const now = Date.now();
-    const devices = (best?.devices ?? [])
-      .filter((d) => !d.auth.expires || Date.parse(d.auth.expires) > now)
-      .map((d) => ({ did: d.key, auth: authorizationFromProfileEntry(did, d) }));
+  const [{ client, origins, imageUrlFor }, held] = await Promise.all([world(), heldProfile(did)]);
+  // Upgrading from a build that held no signed copy: at least pass the version it last saw.
+  if (!held) await loadStore();
+  const r = await client.updateProfile({
+    wallet,
+    origins,
+    profile: held,
+    above: held ? undefined : cachedProfile(did)?.version,
+    // null clears a name or avatar.
+    displayName: cleanName(change.name) || null,
+    avatar: change.avatar,
+    revokeDevices: retireDevice ? [wallet.device.did] : undefined,
     // A phone's device key doesn't expire and belongs in the profile; a browser session never does.
-    if (!retireDevice && !wallet.auth.expires && !devices.some((d) => d.did === wallet.device.did)) devices.push({ did: wallet.device.did, auth: wallet.auth });
-    const name = cleanName(change.name);
-    const revoked = retireDevice ? [...new Set([...(best?.revoked ?? []), wallet.device.did])] : best?.revoked;
-    const doc = buildProfile(wallet.account, {
-      version: Math.max(best?.version ?? 0, cachedProfile(did)?.version ?? 0) + 1,
-      devices: retireDevice ? devices.filter((d) => d.did !== wallet.device.did) : devices,
-      revoked,
-      handles: best?.handles,
-      services: best?.services,
-      // Left out, a name or avatar is cleared (buildProfile owns both fields).
-      displayName: name || undefined,
-      avatar: change.avatar ?? undefined,
-      supersedes: best,
-    });
-    const results = await Promise.allSettled(origins.map((o) => client.publishProfile(o, doc)));
-    const ok = results.filter((r) => r.status === 'fulfilled' && r.value.ok).length;
-    const stale = results.some((r) => r.status === 'fulfilled' && r.value.error === 'stale');
-    return { saved: ok, stale, doc };
-  };
-
-  let r = await attempt();
-  // Another device published a newer version in between: build on that one instead.
-  if (r.stale) r = await attempt();
-  const profile = readProfile(r.doc, imageUrlFor);
-  if (r.saved) remember(did, profile);
-  return { saved: r.saved, servers: origins.length, profile };
+    addDevices: !retireDevice && !wallet.auth.expires ? [{ did: wallet.device.did, auth: wallet.auth }] : undefined,
+  });
+  await holdProfile(r.profile);
+  const saved = r.servers.filter((s) => s.ok && origins.includes(s.origin)).length;
+  const profile = r.profile && readProfile(r.profile, imageUrlFor);
+  if (saved && profile) remember(did, profile);
+  return { saved, servers: origins.length, status: r.status, profile };
 }

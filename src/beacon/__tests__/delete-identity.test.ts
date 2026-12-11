@@ -2,7 +2,7 @@ import { createWallet } from '@beaconsgg/identity';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const calls: string[] = [];
-let publish: () => Promise<{ saved: number; servers: number }>;
+let publish: () => Promise<{ status: string }>;
 let deleteKeys: () => Promise<void>;
 vi.mock('../profiles', () => ({
   publishProfile: async (_w: unknown, change: { name: string; avatar: string | null }, retireDevice: boolean) => {
@@ -20,7 +20,7 @@ const cleared = 'publish:{"name":"","avatar":null}:true';
 describe('deleteIdentity', () => {
   beforeEach(() => {
     calls.length = 0;
-    publish = async () => ({ saved: 2, servers: 2 });
+    publish = async () => ({ status: 'published' });
     deleteKeys = async () => void calls.push('keys');
   });
 
@@ -30,7 +30,7 @@ describe('deleteIdentity', () => {
   });
 
   it('deletes nothing when a server keeps the old profile, unless told to go ahead', async () => {
-    publish = async () => ({ saved: 1, servers: 2 });
+    publish = async () => ({ status: 'partial' });
     expect(await deleteIdentity(createWallet())).toBe('unreachable');
     expect(calls).toEqual([cleared]);
     publish = async () => {
