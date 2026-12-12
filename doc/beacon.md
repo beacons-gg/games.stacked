@@ -33,8 +33,8 @@ A player's identity is a Beacon account: a key, not a login (`src/beacon/identit
 - **Names and avatars** live in the player's Beacon profile (`src/beacon/profiles.ts`), which any
   Beacon game can set. STACKED reads the newest copy that verifies from every server, and cleans
   names of control and bidirectional characters before showing them.
-- **Deleting.** The Identity screen's Delete my identity (`src/beacon/delete-identity.ts`) clears the
-  name and avatar on every server and lists the device as revoked, deletes everything STACKED keeps
+- **Deleting.** The Identity screen's Delete my identity (`src/beacon/delete-identity.ts`) deletes
+  the card backup on every server that keeps it, clears the name and avatar on every server and lists the device as revoked, deletes everything STACKED keeps
   on the device and then the keys (or a browser's encrypted phrase), and restarts the app as on a
   first launch. An identity is
   a key, not an account, so there's no account record to remove. Cards it dropped and scores it
@@ -99,11 +99,43 @@ that tier's pool, while its supply lasts.
 Screens that show a room follow it over Beacon's live channel and re-read it on every change and
 on reconnect, without polling.
 
-### Restoring cards
+### Backup
 
-Beacon has no list of what a player owns, so "Restore my World cards" (on the Identity screen) reads the rooms the game knows
-about: the challenges, and the caches this device claimed from. Cards from packs, objectives and
-stacks are kept on the device.
+Cards from packs, objectives and stacks, and the rest of what a player built up, are backed up with
+Beacon app data (`src/backup/`): one save, `main`, that the SDK encrypts on the device with the
+identity's key, so no server can read it.
+
+- **What's in it** (`src/backup/save.ts`): the cards held on the device and which ones left it, the
+  copies ever collected, the caches claimed from, the deck, the cards dropped, achievements, Arcade
+  bests, raid passes, the Street Deal best, blocked players and the terms version. Only STACKED's
+  own data. Settings and the last map area stay on the device.
+- **Merging** (`src/backup/merge.ts`): two devices' saves merge the same in any order. A card dropped
+  on one device leaves the others, and comes back only when it's won back; the drop is noted by the
+  copy's own `acquiredAt`, so device clocks are never compared. Anything else that changes carries
+  the time it changed, and the newer change wins. Counts take the higher device's.
+- **When it syncs** (`src/backup/sync.ts`): once the identity is ready, 3 minutes after a change,
+  and when the app goes to the background. A sync with nothing new writes nothing, and the Arcade
+  never waits on it. The first backup waits for the first cards, so a silent identity puts nothing on
+  a server. Before a device or stack card is dropped, the app catches up for up to 4 seconds, so a
+  card already dropped on another device isn't dropped twice.
+- **Servers** (`src/backup/servers.ts`): the World's servers that offer `appdata`, at most two. The
+  profile names them (`appData`, readable only with the account root), so the player's other
+  devices find them.
+- **On or off.** Backup is on by default. Turning it off on the Identity screen publishes the empty
+  list first, so no device writes again, then deletes the backup on the server, so an old one can
+  never come back. The cards on every device are kept. A device that sees the list emptied turns
+  off too and deletes what it backed up. Turning it on again starts from the cards on the device.
+- **Restoring.** "Restore my cards" on the Identity screen reads the World cards from the rooms the
+  game knows about (the challenges, and the caches claimed from: Beacon has no list of what a player
+  owns) and syncs the backup. A restored identity merges the cards on the device into its backup.
+- **What the player is asked**, on the Identity screen, never as a pop-up: a backup deleted on
+  another device (the cards on this device are kept: back them up again, or turn backup off), a
+  backup from a device the player removed (use it, or start fresh; nothing from a removed device
+  merges otherwise, as it may be a thief's), a server that didn't answer, and a backup from a newer
+  STACKED (update to load it).
+- **Not covered.** Two devices dropping the same card within one sync, or offline, can both get
+  through, as with a changed app ([What Beacon can't check](#what-beacon-cant-check)). Anyone with the
+  recovery phrase can open the backup.
 
 ## What Beacon can't check
 

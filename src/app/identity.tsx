@@ -56,7 +56,7 @@ function backupLine(b: BackupStatus, now: number): { text: string; bad?: boolean
       return { text: 'Your backup is from a newer STACKED. Update the app to load it.', bad: true };
     case 'deleted':
       return {
-        text: 'Your backup was deleted on another device. The cards here are kept.',
+        text: 'Your backup was deleted on another device. The cards on this device are kept: back them up again, or turn backup off.',
         bad: true,
         answers: [
           { label: 'Back up this device’s cards', answer: 'back-up-again' },
@@ -87,6 +87,7 @@ function CardsPanel() {
   const backup = useBackupStatus();
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmOff, setConfirmOff] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000);
@@ -123,9 +124,11 @@ function CardsPanel() {
           label={a.label}
           variant="secondary"
           disabled={busy || backup.syncing}
-          onPress={() =>
-            act(() => (a.answer === 'off' ? setBackupOn(false) : answerBackup(a.answer)))
-          }
+          onPress={() => {
+            const answer = a.answer;
+            if (answer === 'off') setConfirmOff(true);
+            else act(() => answerBackup(answer));
+          }}
         />
       ))}
       <Button
@@ -139,14 +142,28 @@ function CardsPanel() {
           })
         }
       />
-      {backup.state === 'unavailable' ? null : (
+      {backup.state === 'unavailable' ? null : confirmOff && backup.state !== 'off' ? (
+        <>
+          <Text style={styles.warn}>
+            Turning backup off deletes your backup from our server, for all your devices. The cards on your devices are kept.
+          </Text>
+          <Button
+            label="Turn off and delete"
+            variant="danger"
+            disabled={busy}
+            onPress={() => {
+              setConfirmOff(false);
+              act(() => setBackupOn(false));
+            }}
+          />
+          <Button label="Cancel" variant="ghost" onPress={() => setConfirmOff(false)} />
+        </>
+      ) : (
         <Button
           label={backup.state === 'off' ? 'Turn backup on' : 'Turn backup off'}
           variant="ghost"
           disabled={busy || backup.syncing}
-          onPress={() =>
-            act(() => setBackupOn(backup.state === 'off'))
-          }
+          onPress={() => (backup.state === 'off' ? act(() => setBackupOn(true)) : setConfirmOff(true))}
         />
       )}
       {note ? <Text style={note.ok ? styles.ok : styles.err}>{note.text}</Text> : null}

@@ -9,7 +9,7 @@ import { InfoSection, LinkRow, P } from '@/components/info-section';
 import { Screen, text } from '@/components/layout';
 import { Link } from 'expo-router';
 
-const PRIVACY_UPDATED = '7 December 2026';
+const PRIVACY_UPDATED = '11 December 2026';
 
 export default function PrivacyScreen() {
   return (
@@ -42,8 +42,11 @@ export default function PrivacyScreen() {
           with your passphrase. They never leave the device unless you copy the phrase yourself.
         </P>
         <P>
-          Your cards, deck, progress, objectives, settings and the players you blocked, and the rough area (about 100 m) where you
-          last looked for things nearby, so the map opens there.
+          Your settings, and the rough area (about 100 m) where you last looked for things nearby, so the map opens there.
+        </P>
+        <P>
+          With backup off: your cards, deck, progress and the players you blocked too. With backup on (it is unless you turn it off),
+          they’re also kept in your backup, below.
         </P>
       </InfoSection>
 
@@ -61,6 +64,14 @@ export default function PrivacyScreen() {
           not your position. When you drop a card in a new stack or start a raid, it’s placed, publicly, at the centre of your map
           square (about 150 m across). Checking that you’re close enough to a cache, stack or raid happens on your device.
           Street Deal sends nothing: the day’s cards and which blocks you can reach are worked out on your device.
+        </P>
+        <P>
+          Your backup, unless you turn it off on the Your identity screen: the cards you got from packs and stacks, the cards you
+          dropped, your deck, progress and achievements, Arcade bests, raid passes, the caches you claimed from, the players you
+          blocked and the version of the terms you agreed to. It’s encrypted on your device with your identity’s key before it’s sent, so we can’t read it. Our
+          servers see your ID, that it’s STACKED’s, its size and when it was saved. It brings your cards back when you restore your
+          identity on a new device, and keeps your devices in step. Anyone who has your recovery phrase can open it, so keep the
+          phrase safe. A backup no device opens for two years is deleted.
         </P>
         <P>
           Like any internet service, our servers see your IP address when you connect. We use it to run the service and stop abuse,
@@ -104,8 +115,12 @@ export default function PrivacyScreen() {
 
       <InfoSection title="DELETING YOUR DATA">
         <P>
-          Delete my identity, on the Your identity screen, clears your name and avatar on our servers and deletes your identity and
-          everything STACKED keeps on your device.
+          Delete my identity, on the Your identity screen, deletes your backup, clears your name and avatar on our servers and
+          deletes your identity and everything STACKED keeps on your device.
+        </P>
+        <P>
+          Turning backup off, on the same screen, deletes your backup from our servers, for all your devices. The cards on your
+          devices are kept.
         </P>
         <P>
           Scores you added and cards you dropped stay in the game for other players, signed by your ID but with no name. To have

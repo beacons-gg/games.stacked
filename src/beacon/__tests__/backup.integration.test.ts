@@ -27,8 +27,11 @@ if (SERVER) process.env.EXPO_PUBLIC_BEACON_SERVERS = SERVER;
 
 /** The saves written to the server (`appdata.put`), counted. */
 let writes = 0;
+/** No server answers. */
+let offline = false;
 const realFetch = globalThis.fetch;
 globalThis.fetch = (input, init) => {
+  if (offline) return Promise.reject(new TypeError('Network request failed'));
   if (new URL(String(input instanceof Request ? input.url : input)).pathname === '/appdata') writes++;
   return realFetch(input, init);
 };
@@ -118,5 +121,52 @@ describe.skipIf(!SERVER)('card backup against a live Beacon server', () => {
   it('deletes the backups, and the other phone hears it was deleted', async () => {
     expect(await on(a, () => a.sync.deleteBackups(walletA))).toBe(true);
     expect((await on(b, () => b.sync.syncBackup())).state).toBe('deleted');
+  });
+});
+
+describe.skipIf(!SERVER)('turning card backup off against a live Beacon server', () => {
+  const phrase = createRecoveryPhrase();
+  const walletC = walletFromMnemonic(phrase);
+  const walletD = walletFromMnemonic(phrase);
+
+  it('deletes the backup, turns it off on the other phone too, and keeps the cards on both', async () => {
+    const d = await phone();
+    const c = await phone();
+    await on(c, async () => {
+      await c.collection.addDeviceCards([card('c-1')]);
+      c.sync.startBackup(walletC);
+      expect((await c.sync.syncBackup({ onlyIfChanged: true })).state).toBe('saved');
+    });
+    await on(d, async () => {
+      d.sync.startBackup(walletD);
+      expect((await d.sync.syncBackup({ onlyIfChanged: true })).state).toBe('saved');
+    });
+
+    // A backup synced by an older STACKED didn't note where it went.
+    const state = JSON.parse(c.disk.get('stacked:backup')!);
+    delete state.servers;
+    c.disk.set('stacked:backup', JSON.stringify(state));
+
+    // Offline: nothing is turned off, and the player hears why.
+    offline = true;
+    try {
+      await expect(on(c, () => c.sync.setBackupOn(false))).rejects.toThrow(/Couldn’t reach our server/);
+    } finally {
+      offline = false;
+    }
+    expect(c.sync.getBackupStatus().state).not.toBe('off');
+
+    expect(await on(c, () => c.sync.setBackupOn(false))).toMatchObject({ state: 'off' });
+    const { client, servers } = await on(c, () => c.beacon.getBeacon());
+    const check = await client.checkAppData(servers[0], walletC, ['main']);
+    // Only the record that it was deleted is left, so no device can load the old backup.
+    expect(check).toMatchObject({ saves: [{ header: { name: 'main', deleted: true } }] });
+
+    expect((await on(d, () => d.sync.syncBackup())).state).toBe('off');
+    expect(uniques(await on(d, () => d.collection.loadDeviceCards()))).toEqual(['c-1']);
+    expect(uniques(await on(c, () => c.collection.loadDeviceCards()))).toEqual(['c-1']);
+
+    // On again: a new backup, from the cards on the phone, not the old one.
+    expect((await on(c, () => c.sync.setBackupOn(true))).state).toBe('saved');
   });
 });
