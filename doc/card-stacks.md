@@ -168,8 +168,6 @@ native build) and isn't built yet.
 
 ## Not built yet
 
-- **Cards won from stacks live only on the phone** that won them. They come back after a reinstall
-  only once card backup exists.
 - **Packs anyone can re-check** (pack number and DID signed into `birth`): not built.
 - **Tilting with the phone's motion:** needs `expo-sensors` and a native build.
 - **Play effects, themed card art from media storage, a store:** the catalogue has room for them.

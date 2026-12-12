@@ -1,14 +1,16 @@
-import type { AppDataBase, AppDataStore, AppDataSyncResult } from '@beaconsgg/client-sdk';
+import type { AppDataBase, AppDataStore, AppDataSyncResult, ServerEntry } from '@beaconsgg/client-sdk';
 import type { Wallet } from '@beaconsgg/identity';
-import { getBeacon } from '@/beacon/client';
+import type { ProfileDoc } from '@beaconsgg/protocol-types';
+import { getBeacon, type BeaconClient } from '@/beacon/client';
 import { sessionExpiring } from '@/beacon/session';
+import { SessionExpiredError, sessionExpired } from '@/beacon/trust';
 import { fetchOwnProfile, heldProfile, OWN_KEY, publishBackupServers, STORE_KEY } from '@/beacon/profiles';
 import { readJson, remove, serialQueue, subscribeWrites, textStore, writeJsonStrict } from '@/storage/kv';
 import { WORLD_CONFIG } from '@/world/config';
 import { mergeIntoLocal, readLocalSave } from './local';
 import { mergeSaves, same } from './merge';
 import { NewerSaveError, SAVE_NAME, saveCodec, type SaveV1 } from './save';
-import { backupEntries, CHOICE_KEY, defaultBackupServers, loadBackupChoice, profileBackupServers, resolveBackupServers, saveBackupChoice } from './servers';
+import { backupEntries, CHOICE_KEY, type BackupChoice, defaultBackupServers, loadBackupChoice, profileBackupServers, resolveBackupServers, saveBackupChoice } from './servers';
 
 /**
  * Backing the player's cards up with Beacon app data (doc/beacon.md, "Backup").
@@ -28,6 +30,8 @@ interface Synced {
   did: string;
   base: AppDataBase | null;
   data: SaveV1 | null;
+  /** Where it was synced: deleted from there when backup is turned off. */
+  servers?: string[];
   /** When a server last took this phone's save. */
   savedAt: number | null;
 }
@@ -111,7 +115,7 @@ export function syncBackup(options: { onlyIfChanged?: boolean; answer?: Answer }
     runSync(options).catch((err: unknown) => {
       // Offline, or a server refused: tried again later. Anything else shows in the logs too.
       console.warn('Backup sync failed', err);
-      setStatus({ state: 'pending' });
+      if (backingUp()) setStatus({ state: 'pending' });
       syncIn(RETRY_MS, false);
     }),
   ).then(() => {
@@ -126,23 +130,32 @@ async function runSync({ onlyIfChanged = false, answer }: { onlyIfChanged?: bool
   dirty = false;
   const did = w.account.did;
 
-  const [synced, phone] = await Promise.all([loadSynced(did), readLocalSave()]);
+  const [synced, phone, choice] = await Promise.all([loadSynced(did), readLocalSave(), loadBackupChoice(did)]);
+  // A choice made here shows at once, even while no server answers.
+  const choseOff = choice?.servers.length === 0;
+  if (choice && (!choice.published || choseOff)) setStatus({ state: choseOff ? 'off' : 'pending' });
+  // Off, with nothing left to delete: only a full sync looks at whether it was turned on elsewhere.
+  if (onlyIfChanged && choseOff && !synced.base) return;
   // Joined with the last save synced, so a store write that failed halfway can't look like a deletion.
   const local = synced.data ? mergeSaves(phone, synced.data) : phone;
   const keep = !!synced.base || worthKeeping(local) || !!answer;
   if (onlyIfChanged && (!keep || (synced.base && same(local, synced.data)))) return;
 
   const { client, servers: world } = await getBeacon();
-
-  const choice = await loadBackupChoice(did);
-  // Until a list is published, start from the newest profile: another device may have chosen.
-  const held = choice?.published ? await heldProfile(did) : await fetchOwnProfile(did);
+  // Start from the newest profile until this phone's list is published, while backup is off, and
+  // before a save is written from scratch: another device may have chosen, or turned backup off or on.
+  const fresh = !choice?.published || choseOff || (!synced.base && keep) || !!answer;
+  const held = fresh ? await fetchOwnProfile(did) : await heldProfile(did);
+  const inProfile = profileBackupServers(w, held);
   const defaults = defaultBackupServers(world);
-  const chosen = resolveBackupServers(choice, profileBackupServers(w, held), defaults);
+  const chosen = resolveBackupServers(choice, inProfile, defaults);
   if (!chosen.publish && (!choice || !same(choice.servers, chosen.servers))) await saveBackupChoice({ did, servers: chosen.servers, published: true });
   if (chosen.servers.length === 0) {
-    if (chosen.publish && !(await publishChoice(w, chosen.servers))) syncIn(RETRY_MS, false);
-    setStatus({ state: defaults.length ? 'off' : 'unavailable' });
+    // Turned off, maybe on another device: what this phone backed up is deleted too, in case a
+    // deletion there missed it, and a backup turned on again starts from the cards here.
+    const off = choseOff || inProfile?.length === 0;
+    if (off && synced.base) await deleteSave(w, client, backupOrigins(w, world, synced, choice, held), held, synced.base);
+    setStatus({ state: off || defaults.length ? 'off' : 'unavailable', savedAt: null });
     return;
   }
 
@@ -174,12 +187,19 @@ async function runSync({ onlyIfChanged = false, answer }: { onlyIfChanged?: bool
     return;
   }
   revoked = null;
-  // The player changed the list on another device: take it over.
-  if (r.listed && !same(r.listed, chosen.servers)) await saveBackupChoice({ did, servers: r.listed, published: true });
-  await settle(r, synced, phone);
+  await settle(r, synced, phone, chosen.servers);
+  // The player changed the list on another device: take it over (unless this phone's own change isn't published yet).
+  if (!chosen.publish && r.listed && !same(r.listed, chosen.servers)) {
+    await saveBackupChoice({ did, servers: r.listed, published: true });
+    if (r.listed.length === 0) {
+      // Turned off there: off here too, and what this phone backed up is deleted.
+      await deleteSave(w, client, backupOrigins(w, world, { ...synced, servers: chosen.servers }, choice, held), held, r.base);
+      setStatus({ state: 'off', savedAt: null });
+    }
+  }
 }
 
-async function settle(r: AppDataSyncResult<SaveV1>, synced: Synced, phone: SaveV1): Promise<void> {
+async function settle(r: AppDataSyncResult<SaveV1>, synced: Synced, phone: SaveV1, servers: string[]): Promise<void> {
   switch (r.status) {
     case 'synced':
     case 'partial':
@@ -192,7 +212,7 @@ async function settle(r: AppDataSyncResult<SaveV1>, synced: Synced, phone: SaveV
       // Into the stores first, then what was synced: if a store write fails, the next sync still holds everything.
       if (r.data && !same(r.data, phone)) await mergeIntoLocal(r.data);
       const savedAt = r.status === 'unsaved' ? synced.savedAt : Date.now();
-      await writeJsonStrict(STATE_KEY, { did: synced.did, base: r.base, data: r.data, savedAt } satisfies Synced);
+      await writeJsonStrict(STATE_KEY, { did: synced.did, base: r.base, data: r.data, savedAt, servers } satisfies Synced);
       setStatus({ state: r.status === 'unsaved' ? 'pending' : 'saved', savedAt });
       if (r.status !== 'synced') retryLater(r);
       return;
@@ -229,12 +249,56 @@ async function publishChoice(w: Wallet, servers: string[]): Promise<boolean> {
 
 // ── The player's answers ──────────────────────────────────────────────────
 
-/** Turn backup on (the default servers) or off, here and on the player's other devices. */
+const UNREACHABLE = 'Couldn’t reach our server. Try again.';
+
+/**
+ * Turn backup on (the default servers) or off, here and on the player's other
+ * devices. Off is published first, so no device writes again, then the backup
+ * is deleted, so an old one can never come back; the cards on the player's
+ * devices are kept. Throws when a server didn't answer: off stays off, and the
+ * next sync deletes what's left.
+ */
 export async function setBackupOn(on: boolean): Promise<BackupStatus> {
-  if (!wallet) return status;
-  const { servers: world } = await getBeacon();
-  await saveBackupChoice({ did: wallet.account.did, servers: on ? defaultBackupServers(world) : [], published: false });
+  const w = wallet;
+  if (!w) return status;
+  if (sessionExpiring(w)) throw sessionExpired();
+  const unreachable = (err: unknown) => Promise.reject(err instanceof SessionExpiredError ? err : new Error(UNREACHABLE));
+  const did = w.account.did;
+  // In the sync queue, so a sync running now can't write over the change.
+  await syncs(async () => {
+    const { client, servers: world } = await getBeacon();
+    const [choice, held, synced] = await Promise.all([loadBackupChoice(did), fetchOwnProfile(did).catch(unreachable), loadSynced(did)]);
+    // Every server it may be on, before the list is emptied.
+    const from = backupOrigins(w, world, synced, choice, held);
+    if (!on) {
+      if (!(await publishChoice(w, []))) throw new Error(UNREACHABLE);
+      setStatus({ state: 'off', savedAt: null });
+      await deleteSave(w, client, from, held, synced.base).catch((err: unknown) => {
+        syncIn(RETRY_MS, false);
+        return unreachable(err);
+      });
+      return;
+    }
+    // Still off everywhere: anything left of an old backup goes first.
+    if (!profileBackupServers(w, held)?.length) await deleteSave(w, client, from, held, synced.base).catch(unreachable);
+    await saveBackupChoice({ did, servers: defaultBackupServers(world), published: false });
+  });
   return syncBackup();
+}
+
+/** Every server this identity's backup may be on: where this phone synced, its choice, the profile's list and the default ones. */
+function backupOrigins(w: Wallet, world: ServerEntry[], synced: Synced, choice: BackupChoice | null, held: ProfileDoc | null): string[] {
+  return [...new Set([...(synced.servers ?? []), ...(choice?.servers ?? []), ...(profileBackupServers(w, held) ?? []), ...defaultBackupServers(world)])];
+}
+
+/** The backup deleted on `from`, and forgotten here. Throws unless every server deleted it. */
+async function deleteSave(w: Wallet, client: BeaconClient, from: string[], held: ProfileDoc | null, base: AppDataBase | null): Promise<void> {
+  if (from.length) {
+    const { servers: world } = await getBeacon();
+    const r = await client.deleteAppData({ servers: backupEntries(world, from), wallet: w, name: SAVE_NAME, base, store: sdkStore, profile: held });
+    if (!r.ok) throw new Error('The backup wasn’t deleted on every server.');
+  }
+  await remove(STATE_KEY);
 }
 
 /**
@@ -270,8 +334,8 @@ export function deleteBackups(w: Wallet): Promise<boolean> {
   return syncs(async () => {
     const did = w.account.did;
     const { client, servers: world } = await getBeacon();
-    const [choice, held] = await Promise.all([loadBackupChoice(did), heldProfile(did)]);
-    const origins = [...new Set([...(profileBackupServers(w, held) ?? []), ...(choice?.servers ?? [])])];
+    const [choice, held, synced] = await Promise.all([loadBackupChoice(did), heldProfile(did), loadSynced(did)]);
+    const origins = [...new Set([...(profileBackupServers(w, held) ?? []), ...(choice?.servers ?? []), ...(synced.servers ?? [])])];
     if (origins.length === 0) return true;
     const r = await client.deleteAllAppData({ servers: backupEntries(world, origins), wallet: w, game: WORLD_CONFIG.game });
     // This phone deleted it: if the identity stays after all, its next sync backs up again rather than finding it deleted.
