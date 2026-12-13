@@ -1,6 +1,7 @@
 /**
  * Play, the first tab: the Arcade under its marquee; then today's pack and
- * objectives as two arches; then what's near you (a live raid, Street Deal).
+ * objectives as two arches; then the month's community challenge; then what's
+ * near you (a live raid, Street Deal).
  * Each shows its state as an indicator, so a returning player sees what's
  * waiting without opening anything.
  */
@@ -12,6 +13,7 @@ import { Badge, Screen, SectionLabel, text } from '@/components/layout';
 import { LiveRaid } from '@/components/raid-tile';
 import { StreetTile } from '@/components/street-tile';
 import { Button, Diamond, Panel } from '@/components/ui';
+import { MonthChallenge } from '@/components/world-card';
 import { DEFAULT_GAME_DATA as data } from '@/game';
 import { useNow } from '@/hooks/use-now';
 import { useUpdateReady } from '@/hooks/use-ota';
@@ -21,7 +23,7 @@ import { loadBoard } from '@/storage/progress';
 import { loadProfile, loadRun, type Profile } from '@/storage/saves';
 import { colors, formatScore, titleStyle } from '@/theme';
 import { plural } from '@/utils/names';
-import { formatDuration, formatDurationShort } from '@/world';
+import { featuredChallenge, formatDuration, formatDurationShort } from '@/world';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -75,6 +77,9 @@ export default function Play() {
   useEffect(() => {
     if (stale) loadToday();
   }, [stale, loadToday]);
+
+  // The open challenge, else the next: it changes over by itself as one closes.
+  const challenge = featuredChallenge(now);
 
   const update = useUpdateReady();
   const played = profile && profile.runs > 0 ? profile : null;
@@ -148,6 +153,8 @@ export default function Play() {
           {today?.toClaim ? <Badge label="CLAIM" /> : null}
         </Arch>
       </View>
+
+      <MonthChallenge key={challenge.id} def={challenge} now={now} />
 
       <SectionLabel>NEAR YOU</SectionLabel>
       <LiveRaid />

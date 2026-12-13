@@ -53,12 +53,27 @@ const SETTLE_MS = 400;
 /** How many of each kind show before "more". */
 const NEAREST = 3;
 
+/** How long the World stays after you leave it: through the tab switch's fade. */
+const LEAVE_MS = 300;
+
 /**
  * The World tab, mounted only while it's shown: its live rooms and the map
  * stop when you leave it, and it starts again from your area when you return.
  */
 export default function WorldTab() {
-  return useIsFocused() ? <World /> : null;
+  const focused = useIsFocused();
+  const [was, setWas] = useState(focused);
+  const [leaving, setLeaving] = useState(false);
+  if (was !== focused) {
+    setWas(focused);
+    setLeaving(!focused);
+  }
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(() => setLeaving(false), LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [leaving]);
+  return focused || leaving ? <World /> : null;
 }
 
 function World() {

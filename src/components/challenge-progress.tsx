@@ -1,7 +1,8 @@
 import type { LiveChallenge } from '@/hooks/use-challenge';
 import { colors, formatScore } from '@/theme';
+import { plural } from '@/utils/names';
 import type { ChallengePhase } from '@/world';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { pop } from './motion';
@@ -10,8 +11,9 @@ import { pop } from './motion';
  * The shared total, live. Pulses whenever someone, anywhere, contributes.
  * The status (open, goal reached, upcoming, ended) is the caller's badge or
  * banner; LIVE here means scores are coming in, so only while it's open.
+ * `aside`: said at the end of the players line, in place of rewards left.
  */
-export function ChallengeProgress({ live, phase, compact }: { live: LiveChallenge; phase: ChallengePhase; compact?: boolean }) {
+export function ChallengeProgress({ live, phase, compact, aside }: { live: LiveChallenge; phase: ChallengePhase; compact?: boolean; aside?: ReactNode }) {
   const taking = phase.kind === 'open' || phase.kind === 'goal-reached';
   const { progress, state, pulse } = live;
   const fraction = progress?.fraction ?? 0;
@@ -46,11 +48,14 @@ export function ChallengeProgress({ live, phase, compact }: { live: LiveChalleng
         />
       </View>
       {progress ? (
-        <Text style={styles.meta}>
-          {progress.contributors} player{progress.contributors === 1 ? '' : 's'}
-          {/* Over: some of these may never unlock. The rewards list says what's left of each. */}
-          {phase.kind === 'ended' ? '' : ` · ${progress.rewardsLeft} rewards left`}
-        </Text>
+        <View style={styles.metaRow}>
+          <Text style={styles.meta}>
+            {plural(progress.contributors, 'player', 'players')}
+            {/* Over: some of these may never unlock. The rewards list says what's left of each. */}
+            {aside || phase.kind === 'ended' ? '' : ` · ${progress.rewardsLeft} rewards left`}
+          </Text>
+          {aside}
+        </View>
       ) : null}
     </View>
   );
@@ -64,6 +69,7 @@ const styles = StyleSheet.create({
   live: { fontSize: 11, fontWeight: '900', letterSpacing: 1 },
   track: { height: 10, borderRadius: 5, backgroundColor: colors.bgDeep, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 5 },
+  metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   meta: { color: colors.textDim, fontSize: 12, fontWeight: '700' },
   offline: { color: colors.textMute, fontSize: 13, lineHeight: 19 },
 });
