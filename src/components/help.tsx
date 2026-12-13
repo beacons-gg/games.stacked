@@ -1,28 +1,22 @@
 import { colors } from '@/theme';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { P } from './info-section';
-import { text } from './layout';
+import { IconButton, text } from './layout';
 import { Sheet } from './sheet';
 
 /**
  * A "?" that opens the details only a few players want, so a screen can
  * stay short: for a Screen's `right`.
  */
-export function HelpButton({ title, children }: { title: string; children: ReactNode }) {
+export function HelpButton({ title, small, children }: { title: string; small?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return (
     <>
-      <Pressable
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel={`Help: ${title}`}
-        hitSlop={10}
-        style={({ pressed }) => [styles.button, pressed && { opacity: 0.6 }]}
-      >
+      <IconButton label={`Help: ${title}`} onPress={() => setOpen(true)} small={small}>
         <Text style={styles.mark}>?</Text>
-      </Pressable>
+      </IconButton>
       <Sheet visible={open} onClose={close}>
         <Text style={text.title} accessibilityRole="header">
           {title}
@@ -44,7 +38,6 @@ export function HelpPart({ title, children }: { title: string; children: ReactNo
 }
 
 const styles = StyleSheet.create({
-  button: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   mark: { color: colors.gold, fontSize: 16, fontWeight: '900' },
   part: { gap: 4 },
 });

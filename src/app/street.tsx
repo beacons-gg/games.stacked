@@ -715,7 +715,7 @@ function SwapSheet({
 
 function StreetHelp() {
   return (
-    <HelpButton title="Street Deal">
+    <HelpButton title="Street Deal" small>
       <HelpPart title="THE DEAL">
         {`Every block on the map holds a card today, the same for everyone. About 1 block in ${Math.round(1 / SPECIAL_CHANCE)} holds a ★ bonus card, and a few cards are shiny variants. The streets are dealt again at midnight.`}
       </HelpPart>
