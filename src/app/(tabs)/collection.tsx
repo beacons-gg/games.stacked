@@ -140,6 +140,7 @@ export default function Collection() {
 
   return (
     <Screen
+      tab
       kicker="YOUR CARDS"
       title="Collection"
       right={<CollectionHelp />}

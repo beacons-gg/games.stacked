@@ -11,7 +11,7 @@ export interface Settings {
   terms: number;
 }
 
-/** Sound starts off: players turn it on (Home or the run screen). Haptics start on. Notifications wait to be asked. */
+/** Sound starts off: players turn it on (the You tab or the run screen). Haptics start on. Notifications wait to be asked. */
 const DEFAULTS: Settings = { sound: false, haptics: true, notifications: null, terms: 0 };
 let current: Settings = DEFAULTS;
 /** Changes made before the saved settings finished loading win over them. */

@@ -1,0 +1,90 @@
+/** The app's line icons: thin gilt strokes, drawn on a 24 grid, in the colour they're given. */
+import type { ReactNode } from 'react';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+
+const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinejoin: 'round' } as const;
+
+const glyphs = {
+  /** Three fanned cards: the Play tab. */
+  play: (
+    <G {...line}>
+      <Rect x={3} y={6.5} width={8} height={12} rx={1} transform="rotate(-14 7 12.5)" />
+      <Rect x={8} y={4.5} width={8} height={12} rx={1} />
+      <Rect x={13} y={6.5} width={8} height={12} rx={1} transform="rotate(14 17 12.5)" />
+    </G>
+  ),
+  /** A card with a diamond: the Cards tab. */
+  cards: (
+    <G {...line}>
+      <Rect x={5} y={3} width={14} height={18} rx={1.2} />
+      <Rect x={7.5} y={5.5} width={9} height={13} rx={0.6} opacity={0.6} />
+      <Path d="M12 8.5l2.4 3.5-2.4 3.5-2.4-3.5z" fill="currentColor" />
+    </G>
+  ),
+  /** A compass: the World tab. */
+  world: (
+    <G {...line}>
+      <Circle cx={12} cy={12} r={9} />
+      <Path d="M12 3.8l2.2 8.2L12 20.2 9.8 12z" fill="currentColor" stroke="none" />
+      <Path d="M3.8 12l8.2-1.6L20.2 12 12 13.6z" opacity={0.7} />
+    </G>
+  ),
+  /** A player in an octagon: the You tab. */
+  you: (
+    <G {...line}>
+      <Path d="M8.5 2.5h7l5 5v9l-5 5h-7l-5-5v-9z" />
+      <Circle cx={12} cy={10} r={3} />
+      <Path d="M7 17.5c1.2-2.3 2.9-3.4 5-3.4s3.8 1.1 5 3.4" />
+    </G>
+  ),
+  /** A card going out: cards you shared. */
+  share: (
+    <G {...line}>
+      <Rect x={4} y={5} width={10} height={14} rx={1} />
+      <Path d="M13 12h8M18 9l3 3-3 3" strokeLinecap="round" />
+    </G>
+  ),
+  /** A shield with a tick: card backup. */
+  shield: (
+    <G {...line}>
+      <Path d="M12 2.5l8 3v6c0 5-3.4 9-8 10.5C7.4 20.5 4 16.5 4 11.5v-6z" />
+      <Path d="M8.5 12l2.5 2.5 4.5-5" />
+    </G>
+  ),
+  /** A key: the recovery phrase. */
+  key: (
+    <G {...line}>
+      <Circle cx={8} cy={12} r={4} />
+      <Path d="M12 12h9M18 12v3M21 12v2.5" />
+    </G>
+  ),
+  sound: (
+    <G {...line}>
+      <Path d="M4 9h4l5-4v14l-5-4H4z" />
+      <Path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" strokeLinecap="round" />
+    </G>
+  ),
+  bell: (
+    <G {...line}>
+      <Path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z" />
+      <Path d="M10 20a2 2 0 0 0 4 0" />
+    </G>
+  ),
+  /** An open book: how to play. */
+  book: (
+    <G {...line}>
+      <Path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1z" />
+      <Path d="M12 6v14" />
+    </G>
+  ),
+} satisfies Record<string, ReactNode>;
+
+export type DecoIconName = keyof typeof glyphs;
+
+export function DecoIcon({ name, size = 24, color }: { name: DecoIconName; size?: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" color={color}>
+      {glyphs[name]}
+    </Svg>
+  );
+}

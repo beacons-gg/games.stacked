@@ -14,7 +14,7 @@ import { LAST_SEAL } from '@/collection/seals';
 import { CardSeal } from '@/components/card-seal';
 import { CardWithBack } from '@/components/card-with-back';
 import { backName } from '@/cosmetics/catalog';
-import { openCard } from '@/utils/navigation';
+import { openCard, useOpenOnce } from '@/utils/navigation';
 import { variantCardName } from '@/utils/names';
 import { Screen, SectionLabel, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
@@ -64,6 +64,7 @@ function MysteryReveal({ card }: { card: OwnedCard }) {
 }
 
 export default function DropScreen() {
+  const open = useOpenOnce();
   const params = useLocalSearchParams<{ card?: string; variant?: string; back?: string }>();
   const beacon = useBeacon();
   const joinWorld = useJoinWorld();
@@ -116,7 +117,7 @@ export default function DropScreen() {
             <Text style={text.small}>You’ve dropped this card before, so no mystery card this time.</Text>
           ) : null}
           {done.goals.length ? (
-            <Pressable onPress={() => router.push('/objectives')} accessibilityRole="button" hitSlop={8}>
+            <Pressable onPress={() => open('/objectives')} accessibilityRole="button" hitSlop={8}>
               <Text style={styles.link}>{done.goals.join(', ')} done: claim your reward ›</Text>
             </Pressable>
           ) : null}
@@ -191,7 +192,7 @@ export default function DropScreen() {
       intro="Leave a spare card in a stack near you for another player to win. Every card you drop earns a mystery card, and when someone wins it you get a Dealer-back copy."
     >
       {counts.dropped ? (
-        <Pressable onPress={() => router.push('/shared')} accessibilityRole="button" hitSlop={8}>
+        <Pressable onPress={() => open('/shared')} accessibilityRole="button" hitSlop={8}>
           <Text style={styles.link}>
             Your shared cards: {counts.dropped} dropped, {counts.won} won by other players ›
           </Text>

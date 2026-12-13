@@ -51,7 +51,7 @@ The Beacon smoke test plays a small challenge against the server, with a race fo
 
 ```bash
 npm run beacon:smoke
-# or in a development build: Home → "Dev: Beacon smoke test" (/dev/beacon)
+# or in a development build: You → "Dev: Beacon smoke test" (/dev/beacon)
 ```
 
 Development builds also have `/dev/native`, which checks each native module on a device, and

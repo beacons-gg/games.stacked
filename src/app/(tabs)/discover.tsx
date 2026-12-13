@@ -39,7 +39,7 @@ import {
   RAID_PARTY_MAX,
   type NearbyKind,
 } from '@/world';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -49,7 +49,15 @@ const SETTLE_MS = 400;
 
 const LABELS: Record<NearbyKind, string> = { raid: 'Raids', stack: 'Stacks', cache: 'Caches' };
 
-export default function Discover() {
+/**
+ * The World tab, mounted only while it's shown: its live rooms and the map
+ * stop when you leave it, and it starts again from your area when you return.
+ */
+export default function WorldTab() {
+  return useIsFocused() ? <Discover /> : null;
+}
+
+function Discover() {
   const beacon = useBeacon();
   const myDid = beacon.wallet?.account.did ?? null;
   const featured = featuredChallenge();
@@ -170,7 +178,7 @@ export default function Discover() {
       : `Within ${formatDistance(DISCOVER_RADIUS_M)} of you, nearest first`;
 
   return (
-    <Screen kicker="THE WORLD" title="Discover" right={<DiscoverHelp />}>
+    <Screen tab kicker="THE WORLD" title="Discover" right={<DiscoverHelp />}>
       {mapView ? (
         <View>
           <WorldMap key={mapView.key} center={mapView.center} zoom={you ? 13 : 12} pins={pins} onPinPress={openPin} onMoved={onMoved} style={styles.map} />

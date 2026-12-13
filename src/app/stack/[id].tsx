@@ -26,7 +26,7 @@ import { loadRun } from '@/storage/saves';
 import { colors, radius, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { plural, variantCardName } from '@/utils/names';
-import { openCard } from '@/utils/navigation';
+import { openCard, openTab } from '@/utils/navigation';
 import { distanceMeters, formatDistance, PICKUP_RADIUS_M, PICKUP_ROUNDS, playingCardOf, STACK_CAPACITY, withinReach, type StackCard, type StackView } from '@/world';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -101,7 +101,7 @@ export default function StackScreen() {
             It’s in your collection and can go in your Arcade deck. Got a spare? Drop it in a stack for someone else.
           </Text>
           <Button label="SEE WHAT IT’S GOOD FOR" size="lg" onPress={() => details(taken)} style={{ alignSelf: 'stretch' }} />
-          <Button label="Your collection" variant="secondary" onPress={() => router.push('/collection')} style={{ alignSelf: 'stretch' }} />
+          <Button label="Your collection" variant="secondary" onPress={() => openTab('/collection')} style={{ alignSelf: 'stretch' }} />
         </Panel>
       </Screen>
     );

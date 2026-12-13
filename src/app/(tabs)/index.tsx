@@ -1,18 +1,15 @@
 /**
- * Home: the lobby. Play first; then what's waiting today,
- * your deck, and the World, each showing its state so a returning player sees
- * what's new without opening anything. The footer holds who you're playing as,
- * sound, how to play and the build.
+ * Play, the first tab: Arcade first; then what's waiting today, your deck,
+ * and the World, each showing its state so a returning player sees what's new
+ * without opening anything.
  */
 import { activeBacks, activeDeck, collectibleCount, countSpares, groupCollection } from '@/collection/deck';
 import { nextDailyReset } from '@/collection/packs';
-import { Badge, SectionLabel, text, Tile } from '@/components/layout';
+import { Badge, SectionLabel, TAB_EDGES, Tile } from '@/components/layout';
 import { CardSlot } from '@/components/playing-card';
 import { CardWithBack } from '@/components/card-with-back';
 import { giftLegacyDeco } from '@/storage/cosmetics';
-import { shareCounts, useShares } from '@/storage/shares';
-import { NotificationsToggle } from '@/components/notifications';
-import { SoundToggle } from '@/components/sound-toggle';
+import { HowToPlay } from '@/components/how-to-play';
 import { Button, Panel } from '@/components/ui';
 import { DiscoverTile } from '@/components/discover-tile';
 import { RaidTile } from '@/components/raid-tile';
@@ -20,7 +17,7 @@ import { StreetTile } from '@/components/street-tile';
 import { WorldCard } from '@/components/world-card';
 import { cardFromId, DEFAULT_GAME_DATA as data, type DeckVariants } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
-import { buildLabel, useUpdateReady } from '@/hooks/use-ota';
+import { useUpdateReady } from '@/hooks/use-ota';
 import { loadAllCards } from '@/storage/collection';
 import { todaysPack } from '@/storage/daily';
 import { loadDeck, loadDeckBacks } from '@/storage/deck';
@@ -28,12 +25,10 @@ import { loadBoard } from '@/storage/progress';
 import { loadProfile, loadRun, type Profile } from '@/storage/saves';
 import { colors, formatScore, titleStyle } from '@/theme';
 import { formatDuration } from '@/world';
-import { Avatar } from '@/components/avatar';
-import { playerName, usePlayerProfile, OWN_PROFILE_MAX_AGE } from '@/hooks/use-profile';
-import Constants from 'expo-constants';
-import { Link, router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { openTab } from '@/utils/navigation';
+import { useCallback, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -62,50 +57,6 @@ function Logo({ big }: { big: boolean }) {
   );
 }
 
-function HowToPlay() {
-  return (
-    <Panel style={styles.how}>
-      <Text style={text.kicker}>HOW TO PLAY</Text>
-      <Text style={text.body}>
-        <Text style={styles.step}>1.</Text> Tap up to 5 cards and play a poker hand.
-      </Text>
-      <Text style={text.body}>
-        <Text style={styles.step}>2.</Text> Score = <Text style={{ color: colors.chips, fontWeight: '900' }}>chips</Text> ×{' '}
-        <Text style={{ color: colors.mult, fontWeight: '900' }}>multiplier</Text>. Beat the target in 3 plays.
-      </Text>
-      <Text style={text.body}>
-        <Text style={styles.step}>3.</Text> Clear a round, pick a bonus card, and stack them across {ROUNDS} rounds.
-      </Text>
-    </Panel>
-  );
-}
-
-/** Who you're playing as, with your profile's name and avatar. */
-/**
- * You, top right: your avatar and name, the way into your profile and
- * identity. Until you choose a name it asks you to; a locked browser identity
- * says so.
- */
-function ProfileChip({ did, status }: { did: string | null; status: string }) {
-  const profile = usePlayerProfile(did, OWN_PROFILE_MAX_AGE, true);
-  const named = !!profile?.name;
-  const label = did ? (named || profile === undefined ? playerName(did, profile) : 'Pick your name') : status === 'locked' ? 'Unlock' : 'Your identity';
-  return (
-    <Pressable
-      onPress={() => router.push('/identity')}
-      accessibilityRole="button"
-      accessibilityLabel={did ? `Your profile: ${playerName(did, profile)}${named ? '' : '. Pick your name'}` : 'Your Beacon identity'}
-      hitSlop={8}
-      style={({ pressed }) => [styles.chip, !named && did && profile !== undefined && styles.chipAsk, pressed && { opacity: 0.7 }]}
-    >
-      {did ? <Avatar did={did} profile={profile} size={26} /> : <Text style={styles.chipDot}>●</Text>}
-      <Text style={[styles.chipText, !named && did && profile !== undefined && { color: colors.gold }]} numberOfLines={1}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 interface Today {
   packReady: boolean;
   /** Until the next pack (after one was opened). */
@@ -117,36 +68,12 @@ interface Today {
   toClaim: number;
 }
 
-/** Cards this player dropped: shown once they've shared, with news when one is won. */
-function SharedTile() {
-  const shares = useShares();
-  if (!shares?.length) return null;
-  const { fresh, won, waiting } = shareCounts(shares);
-  return (
-    <Tile
-      title="Your shared cards"
-      detail={
-        fresh
-          ? `${fresh === 1 ? 'A card you dropped was' : `${fresh} cards you dropped were`} won. Dealer copies are in your collection.`
-          : `${waiting} waiting in stacks · ${won} won by other players`
-      }
-      badge={fresh ? <Badge label={`${fresh} NEW DEALER`} /> : undefined}
-      onPress={() => router.push('/shared')}
-    />
-  );
-}
-
 export default function Home() {
   const beacon = useBeacon();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [saved, setSaved] = useState<{ round: number } | null>(null);
   const [today, setToday] = useState<Today | null>(null);
   const [deck, setDeck] = useState<{ cards: DeckVariants; backs: Record<string, string>; found: number; spares: number } | null>(null);
-  const [showHow, setShowHow] = useState(false);
-
-  useEffect(() => {
-    beacon.probe();
-  }, [beacon]);
 
   useFocusEffect(
     useCallback(() => {
@@ -181,12 +108,9 @@ export default function Home() {
   const deckCards = Object.entries(deck?.cards ?? {});
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={TAB_EDGES}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.col}>
-          <View style={styles.topRow}>
-            <ProfileChip did={did ?? null} status={beacon.status} />
-          </View>
           <Logo big={newPlayer} />
 
           {update.ready ? (
@@ -219,7 +143,7 @@ export default function Home() {
             ) : null}
           </Animated.View>
 
-          {newPlayer || showHow ? <HowToPlay /> : null}
+          {newPlayer ? <HowToPlay /> : null}
 
           {/* Today. */}
           <SectionLabel right={today ? `new objectives in ${formatDuration(today.resetIn)}` : undefined}>TODAY</SectionLabel>
@@ -258,7 +182,7 @@ export default function Home() {
                 : 'Card variants you find go here. Put up to five in your Arcade deck.'
             }
             badge={deck?.spares ? <Badge label={`${deck.spares} SPARE${deck.spares === 1 ? '' : 'S'}`} tone="mute" /> : undefined}
-            onPress={() => router.push('/collection')}
+            onPress={() => openTab('/collection')}
           >
             <View style={styles.deckRow}>
               {Array.from({ length: SLOTS }, (_, i) => {
@@ -278,42 +202,6 @@ export default function Home() {
           <WorldCard />
           <RaidTile myDid={did ?? null} />
           <DiscoverTile myDid={did ?? null} />
-          <SharedTile />
-
-          {/* Footer. */}
-          <View style={styles.footer}>
-            <View style={styles.footerRow}>
-              <SoundToggle label />
-              <NotificationsToggle />
-              {!newPlayer ? (
-                <Pressable onPress={() => setShowHow((s) => !s)} accessibilityRole="button" hitSlop={8}>
-                  <Text style={styles.footerLink}>{showHow ? 'Hide how to play' : 'How to play'}</Text>
-                </Pressable>
-              ) : null}
-            </View>
-            <View style={styles.footerRow}>
-              <Link href="/terms" style={styles.footerLink}>
-                Terms
-              </Link>
-              <Link href="/privacy" style={styles.footerLink}>
-                Privacy
-              </Link>
-              <Link href="/support" style={styles.footerLink}>
-                Support
-              </Link>
-            </View>
-            <Text style={styles.build} selectable>
-              {buildLabel(Constants.expoConfig?.version)}
-            </Text>
-          </View>
-
-          {__DEV__ ? (
-            <View style={styles.dev}>
-              <Button label="Dev: Beacon smoke test" variant="ghost" onPress={() => router.push('/dev/beacon')} />
-              <Button label="Dev: Native check" variant="ghost" onPress={() => router.push('/dev/native')} />
-              <Button label="Dev: Card variants" variant="ghost" onPress={() => router.push('/dev/cards')} />
-            </View>
-          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -332,33 +220,9 @@ const styles = StyleSheet.create({
   play: { gap: 6, marginTop: 4 },
   stats: { color: colors.textMute, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   statNum: { color: colors.gold, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  how: { gap: 6 },
-  step: { color: colors.gold, fontWeight: '900' },
   pair: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },
   deckRow: { flexDirection: 'row', gap: 8 },
   update: { flexDirection: 'row', alignItems: 'center', gap: 12, borderColor: colors.win },
   updateText: { flex: 1, color: colors.text, fontWeight: '700' },
-  footer: { alignItems: 'center', gap: 10, marginTop: 16 },
-  footerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 24, rowGap: 10 },
-  topRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: -8 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    maxWidth: 220,
-    paddingLeft: 4,
-    paddingRight: 12,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel,
-  },
-  chipAsk: { borderColor: colors.gold },
-  chipText: { color: colors.text, fontSize: 14, fontWeight: '800', flexShrink: 1 },
-  chipDot: { color: colors.textMute, fontSize: 18, marginLeft: 6 },
-  footerLink: { color: colors.textDim, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
-  build: { color: colors.textMute, fontSize: 11 },
-  dev: { marginTop: 8 },
 });

@@ -3,7 +3,7 @@ import { colors } from '@/theme';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 /** Mutes sound effects (haptics are separate). Remembered across launches. */
-export function SoundToggle({ label }: { label?: boolean }) {
+export function SoundToggle() {
   const { sound } = useSettings();
   return (
     <Pressable
@@ -15,7 +15,6 @@ export function SoundToggle({ label }: { label?: boolean }) {
     >
       <Text style={[styles.icon, !sound && styles.off]}>
         {sound ? '♪' : '♪̸'}
-        {label ? <Text style={styles.label}>{sound ? '  Sound on' : '  Sound off'}</Text> : null}
       </Text>
     </Pressable>
   );
@@ -24,5 +23,4 @@ export function SoundToggle({ label }: { label?: boolean }) {
 const styles = StyleSheet.create({
   icon: { color: colors.textDim, fontSize: 20, fontWeight: '900' },
   off: { color: colors.textMute },
-  label: { fontSize: 13, fontWeight: '700' },
 });

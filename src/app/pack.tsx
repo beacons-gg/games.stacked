@@ -18,7 +18,7 @@ import { cardLabel, DEFAULT_GAME_DATA as data, getVariant } from '@/game';
 import { openTodaysPack, todaysPack, type DailyPack } from '@/storage/daily';
 import { colors, rarityColors, textGlyphs, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
-import { openCard } from '@/utils/navigation';
+import { openCard, openTab } from '@/utils/navigation';
 import { formatDuration } from '@/world';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -146,7 +146,7 @@ export default function PackScreen() {
                       </Text>
                     </Pressable>
                   ) : null}
-                  <Button label="Put them in your deck" onPress={() => router.replace('/collection')} style={{ alignSelf: 'stretch' }} />
+                  <Button label="Put them in your deck" onPress={() => openTab('/collection')} style={{ alignSelf: 'stretch' }} />
                   <Text style={styles.next}>
                     Next pack in {formatDuration(nextIn)}, at {new Date(pack.readyAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.
                   </Text>
