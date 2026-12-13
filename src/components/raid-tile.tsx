@@ -1,29 +1,31 @@
 import { discoverRaids, readRaid, sendPendingRaidScores, type NearbyRaid } from '@/beacon/raids';
 import { useBeacon } from '@/hooks/use-beacon';
 import { useNow } from '@/hooks/use-now';
+import { useShownPlayer } from '@/hooks/use-profile';
 import { loadArea } from '@/location/area';
-import { claimRaidReward, joinedRaids, useRaidPasses } from '@/storage/raids';
+import { claimRaidReward, joinedRaids, useRaidNews, useRaidPasses } from '@/storage/raids';
 import { colors, palette, radius } from '@/theme';
-import { canJoin, formatClock, formatDistance, RAID_PASS_MAX, raidMinutesLeft, WINS_PER_PASS, type RaidView } from '@/world';
+import { canJoin, formatClock, RAID_PASS_MAX, raidMinutesLeft, WINS_PER_PASS, type RaidView } from '@/world';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Badge, Tile } from './layout';
+import { Avatar } from './avatar';
+import { Distance, howFar } from './nearby-cards';
 import { ProgressBar } from './ui';
 import { plural } from '@/utils/names';
 
 /**
- * The player's raids, read each time the screen is shown: one you're in, and
- * one you played in that broke the House while you were away (its card is
- * added to your collection here). With `findNearby`, also one near you that
- * you can join.
+ * The player's raids, read each time the screen is shown: one you're in.
+ * Those you played in that broke the House while you were away have their
+ * card added to your collection here, and become news (RaidWon). With
+ * `findNearby`, also one near you that you can join.
  */
 function useRaids(findNearby: boolean) {
   const wallet = useBeacon().wallet;
   const myDid = wallet?.account.did ?? null;
   const [mine, setMine] = useState<RaidView | null>(null);
   const [nearby, setNearby] = useState<NearbyRaid | null>(null);
-  const [won, setWon] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -39,9 +41,7 @@ function useRaids(findNearby: boolean) {
         if (wallet) await sendPendingRaidScores(wallet).catch(() => {});
         // Raids you played in: one still open, or one that broke the House (its card joins your collection).
         const views = (await Promise.all((await joinedRaids()).map((id) => readRaid(id).catch(() => null)))).filter((v) => v !== null);
-        for (const view of views) {
-          if (view.beaten && myDid && (await claimRaidReward(view, myDid).catch(() => null)) && !cancelled) setWon(view.id);
-        }
+        for (const view of views) if (view.beaten && myDid) await claimRaidReward(view, myDid).catch(() => null);
         if (!cancelled) setMine(views.find((v) => v.open) ?? null);
       })().catch(() => {});
       return () => {
@@ -49,48 +49,50 @@ function useRaids(findNearby: boolean) {
       };
     }, [findNearby, myDid, wallet]),
   );
-  return { mine, nearby, won };
+  return { mine, nearby };
 }
 
 const openRaid = (id: string) => router.push({ pathname: '/raid/[id]', params: { id } });
 
+/** News of a raid you played in that broke the House while you were away, until you open it. */
+export function RaidWon() {
+  const won = useRaidNews();
+  if (!won) return null;
+  return <Tile kicker="RAID" title="The House is broken" detail="Your card is in your collection." badge={<Badge label="RAID WON" tone="win" />} onPress={() => openRaid(won)} />;
+}
+
 /**
- * The raid tile (doc/raids.md), on the World tab beside its list of raids
- * near you: progress toward the next raid pass (one per three won runs),
- * passes to spend, a raid you're in, and news of a raid you played in that
- * broke the House.
+ * The raid tile (doc/raids.md), on the World tab over its list of raids near
+ * you (`listed`): a raid you're in that isn't listed, or (with none listed)
+ * progress toward the next raid pass, one per three won runs, and a way to
+ * start one (the section's ticket shows the passes).
  */
-export function RaidTile() {
+export function RaidTile({ listed }: { listed: string[] }) {
   const passes = useRaidPasses();
-  const { mine, won } = useRaids(false);
+  const { mine } = useRaids(false);
   const now = useNow(60_000);
   const count = passes?.passes ?? 0;
   const wins = passes?.wins ?? 0;
   const start = () => router.push('/raid/start');
 
-  /** What the tile leads with: news first, then a raid you're in, your passes. */
-  const content = (): { detail: string; badge?: ReactNode; onPress: () => void } => {
-    if (won) return { detail: 'A raid you played in broke the House. Your card is in your collection.', badge: <Badge label="RAID WON" tone="win" />, onPress: () => openRaid(won) };
-    if (mine)
+  /** What the tile leads with: a raid you're in, then your passes. */
+  const content = (): { detail: string; badge?: ReactNode; onPress: () => void } | null => {
+    if (mine && !listed.includes(mine.id))
       return {
         detail: `You’re in a raid: ${raidMinutesLeft(mine.endsAt - now)} left, ${plural(mine.party.length, 'player', 'players')}.`,
         badge: <Badge label="IN A RAID" />,
         onPress: () => openRaid(mine.id),
       };
-    if (count) return { detail: `You have ${plural(count, 'raid pass', 'raid passes')}. Start a raid where you are.`, badge: <Badge label={`${count} PASS${count === 1 ? '' : 'ES'}`} />, onPress: start };
+    if (listed.length) return null;
+    if (count) return { detail: `You have ${plural(count, 'raid pass', 'raid passes')}. Start a raid where you are.`, onPress: start };
     return { detail: 'Win runs to earn a raid pass, then break the House with players nearby.', onPress: start };
   };
-  const { detail, badge, onPress } = content();
-
+  const shown = content();
+  if (!shown) return null;
+  const { detail, badge, onPress } = shown;
   return (
     <Tile title="Raids" detail={detail} badge={badge} onPress={onPress}>
       <PassProgress passes={count} wins={wins} />
-      {count && (won || mine) ? (
-        // The tile is showing a raid; a pass can still start one here.
-        <Pressable onPress={start} accessibilityRole="button" hitSlop={8}>
-          <Text style={styles.link}>Start a raid here ({plural(count, 'pass', 'passes')}) ›</Text>
-        </Pressable>
-      ) : null}
     </Tile>
   );
 }
@@ -101,33 +103,68 @@ export function RaidTile() {
  * bar.
  */
 export function LiveRaid() {
-  const { mine, nearby, won } = useRaids(true);
+  const { mine, nearby } = useRaids(true);
   const live = mine ?? nearby;
   return (
     <>
-      {won ? (
-        <Tile kicker="RAID" title="The House is broken" detail="Your card is in your collection." badge={<Badge label="RAID WON" tone="win" />} onPress={() => openRaid(won)} />
-      ) : null}
-      {live && !live.beaten ? <LiveTile raid={live} /> : null}
+      <RaidWon />
+      {live && !live.beaten ? <RaidOnClock raid={live} /> : null}
     </>
   );
 }
 
-/** A raid on the clock: gone once its time runs out. A `distance` means one near you, not yet joined. */
-function LiveTile({ raid }: { raid: RaidView | NearbyRaid }) {
-  const left = raid.endsAt - useNow(1000, raid.endsAt);
+/**
+ * A raid on the clock, ruled in rose, with the House's bar, and how far
+ * (from you, unless not `away`: from the map's centre). With `party` (the
+ * World tab) who's in it, by the distance. Once the House breaks it says so;
+ * once its time runs out it's gone.
+ */
+export function RaidOnClock({ raid, away = true, party = false }: { raid: RaidView | NearbyRaid; away?: boolean; party?: boolean }) {
+  // A beaten raid shows no clock: nothing to count.
+  const left = raid.endsAt - useNow(1000, raid.beaten ? 0 : raid.endsAt);
   if (left <= 0) return null;
+  const distance = 'distance' in raid ? raid.distance : null;
+  const where = distance === null ? 'your raid' : howFar(distance, away);
+  const foot = party ? (
+    <View style={styles.foot}>
+      <View style={styles.faces}>
+        {raid.party.map((p) => (
+          <Face key={p.did} did={p.did} />
+        ))}
+      </View>
+      {distance === null ? null : <Distance meters={distance} away={away} />}
+    </View>
+  ) : null;
+  if (raid.beaten) {
+    return (
+      <Tile kicker="RAID" title="The House is broken" badge={<Badge label="BEATEN" tone="win" />} status={where} onPress={() => openRaid(raid.id)}>
+        <ProgressBar fraction={1} color={colors.win} height={9} />
+        {foot}
+      </Tile>
+    );
+  }
   return (
     <Tile
       kicker="RAID"
       accent={palette.rose}
       title="Break the House"
       badge={<Badge label={formatClock(left)} tone="raid" icon="clock" />}
-      status={`${'distance' in raid ? `a raid ${formatDistance(raid.distance)} away` : 'your raid'}, ${raidMinutesLeft(left)} left`}
+      status={`${where}, ${plural(raid.party.length, 'player', 'players')}, ${raidMinutesLeft(left)} left`}
       onPress={() => openRaid(raid.id)}
     >
       <ProgressBar fraction={raid.total / Math.max(1, raid.target)} height={9} />
+      {foot}
     </Tile>
+  );
+}
+
+/** A raider's face, overlapping the one before. */
+function Face({ did }: { did: string }) {
+  const { profile } = useShownPlayer(did);
+  return (
+    <View style={styles.face}>
+      <Avatar did={did} profile={profile} size={24} />
+    </View>
   );
 }
 
@@ -157,5 +194,8 @@ const styles = StyleSheet.create({
   pip: { width: 26, height: 8, borderRadius: radius, backgroundColor: colors.bgDeep, borderWidth: 1, borderColor: colors.line },
   pipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   progressText: { color: colors.textMute, fontSize: 12, fontWeight: '700' },
-  link: { color: colors.gold, fontSize: 13, fontWeight: '800', marginTop: 6 },
+  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  faces: { flexDirection: 'row', paddingLeft: 6 },
+  /** Ruled in the panel's colour, so overlapping faces stay apart. */
+  face: { marginLeft: -6, borderRadius: 14, borderWidth: 2, borderColor: colors.panel },
 });

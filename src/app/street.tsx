@@ -12,6 +12,7 @@
  * (StreetField) are the only part that follows the position, so a new fix
  * redraws only them.
  */
+import { LocateButton } from '@/components/deco';
 import { CountUp } from '@/components/effects';
 import { HandCard, type DeckPoint } from '@/components/hand-card';
 import { SEAL_HELP } from '@/components/card-seal';
@@ -257,7 +258,7 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
   const pos = useStreetPosition(useIsFocused());
   const [picked, setPicked] = useState<string | null>(null);
   const [swapFor, setSwapFor] = useState<StreetBlock | null>(null);
-  // The map follows the player until they pan it; ◎ brings it back.
+  // The map follows the player until they pan it; the cross hairs bring it back.
   const [panned, setPanned] = useState<Point | null>(null);
   const [home, setHome] = useState<Point | null>(null);
   useEffect(() => {
@@ -380,15 +381,7 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
         />
       ) : null}
       {fix && panned ? (
-        <Pressable
-          onPress={() => setPanned(null)}
-          accessibilityRole="button"
-          accessibilityLabel="Back to where I am"
-          hitSlop={6}
-          style={({ pressed }) => [styles.locate, { top: top + 6 }, pressed && { opacity: 0.6 }]}
-        >
-          <Text style={styles.locateIcon}>◎</Text>
-        </Pressable>
+        <LocateButton label="Back to where I am" onPress={() => setPanned(null)} style={[styles.locate, { top: top + 6 }]} />
       ) : null}
       {!current ? <LocationCard state={pos.state} approximate={pos.approximate} onPrecise={pos.askPrecise} onLocate={pos.locate} bottom={panelSpace + PANEL_GAP} onHeight={setCardH} /> : null}
 
@@ -756,19 +749,7 @@ const styles = StyleSheet.create({
   table: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, paddingHorizontal: SCREEN_PAD },
   // Full bleed: the stage is the map's frame. Flex, not absolute: maplibre's web CSS makes its container position: relative.
   map: { flex: 1, borderRadius: 0, borderWidth: 0 },
-  locate: {
-    position: 'absolute',
-    right: SCREEN_PAD,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.bgDeep,
-    borderWidth: 1,
-    borderColor: colors.gold,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  locateIcon: { color: colors.gold, fontSize: 20, fontWeight: '900', lineHeight: 24 },
+  locate: { right: SCREEN_PAD },
   locationCard: {
     position: 'absolute',
     left: SCREEN_PAD,

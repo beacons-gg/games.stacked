@@ -4,7 +4,7 @@ import { WORLD_CONFIG } from '@/world/config';
 import maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ME_DOT, pinAnchor, pinColor, sortPins, type MapPin, type WorldMapProps } from './world-map-shared';
+import { ME_DOT, pinAnchor, pinColors, sortPins, type MapPin, type WorldMapProps } from './world-map-shared';
 
 export { mePin } from './world-map-shared';
 export type { MapPin, WorldMapProps };
@@ -47,6 +47,7 @@ export function WorldMap({ center, zoom = 13, pins = [], onPinPress, onMoved, st
     if (!m) return;
     markers.current.forEach((mk) => mk.remove());
     markers.current = sortPins(pins).map((p) => {
+      const { bg, border, fg } = pinColors(p);
       const el = document.createElement('button');
       el.type = 'button';
       el.setAttribute('aria-label', p.label);
@@ -55,8 +56,8 @@ export function WorldMap({ center, zoom = 13, pins = [], onPinPress, onMoved, st
           width: `${ME_DOT}px`,
           height: `${ME_DOT}px`,
           borderRadius: '50%',
-          background: pinColor(p),
-          border: `2px solid ${colors.text}`,
+          background: bg,
+          border: `2px solid ${border}`,
           padding: '0',
           boxShadow: `0 0 0 4px rgba(134,184,154,0.25)`,
           cursor: 'default',
@@ -65,12 +66,12 @@ export function WorldMap({ center, zoom = 13, pins = [], onPinPress, onMoved, st
       }
       el.textContent = p.label;
       Object.assign(el.style, {
-        background: pinColor(p),
-        color: colors.bgDeep,
+        background: bg,
+        color: fg,
         font: '900 12px system-ui, sans-serif',
-        border: 'none',
+        border: `1.5px solid ${border}`,
         borderRadius: `${radius}px`,
-        padding: '4px 8px',
+        padding: '3px 8px',
         maxWidth: '160px',
         whiteSpace: 'nowrap',
         overflow: 'hidden',

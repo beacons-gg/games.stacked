@@ -19,7 +19,7 @@ export interface StreetMapBlock extends StreetBlock {
 }
 
 export interface StreetMapProps {
-  /** Where the map looks: it eases there whenever this changes (following the player, or ◎). */
+  /** Where the map looks: it eases there whenever this changes (following the player, or the cross hairs). */
   center: Point;
   /** The player, when known. */
   you: StreetFix | null;

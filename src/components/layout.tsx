@@ -127,11 +127,11 @@ export function IconButton({ label, onPress, small, children }: { label: string;
   );
 }
 
-/** Over a group: a gold diamond, gold small caps, a hairline rule, and a count or status on the right. */
-export function SectionLabel({ children, right, style }: { children: ReactNode; right?: ReactNode; style?: StyleProp<ViewStyle> }) {
+/** Over a group: a gold diamond (or the group's icon), gold small caps, a hairline rule, and a count, status or action on the right. */
+export function SectionLabel({ children, icon, right, style }: { children: ReactNode; icon?: DecoIconName; right?: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.section, style]}>
-      <Diamond style={styles.sectionDiamond} />
+      {icon ? <DecoIcon name={icon} size={17} color={colors.gold} /> : <Diamond style={styles.sectionDiamond} />}
       <Text style={[text.kicker, styles.sectionText]}>{children}</Text>
       <View style={styles.sectionRule} />
       {!right ? null : typeof right === 'string' || typeof right === 'number' ? <Text style={text.count}>{right}</Text> : right}
@@ -170,12 +170,15 @@ export function Tile({
   value,
   accent,
   status,
+  untitled,
   onPress,
   children,
   style,
 }: {
   kicker?: string;
   title: string;
+  /** Under a section label of its own name: no title on show (screen readers still hear it); the preview takes its place. */
+  untitled?: boolean;
   detail?: string;
   badge?: ReactNode;
   /** The kicker's and the frame's colour, when not gold (a raid's rose). */
@@ -199,21 +202,25 @@ export function Tile({
         <Panel style={[styles.tile, accent ? { borderColor: accent } : null, pressed && { opacity: 0.85 }]}>
           {kicker || badge ? (
             <View style={styles.tileTop}>
-              {kicker ? <Text style={[text.kicker, { flexShrink: 1 }, accent ? { color: accent } : null]}>{kicker}</Text> : <View />}
+              {kicker ? <Text style={[text.kicker, styles.tileKicker, accent ? { color: accent } : null]}>{kicker}</Text> : <View style={styles.tileKicker} />}
               {badge}
             </View>
           ) : null}
           <View style={styles.tileRow}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={text.tileTitle} numberOfLines={1}>
-                {title}
-              </Text>
-              {detail ? <Text style={text.small}>{detail}</Text> : null}
-            </View>
+            {untitled ? (
+              <View style={{ flex: 1 }}>{children}</View>
+            ) : (
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={text.tileTitle} numberOfLines={1}>
+                  {title}
+                </Text>
+                {detail ? <Text style={text.small}>{detail}</Text> : null}
+              </View>
+            )}
             {value}
             <Text style={styles.chevron}>›</Text>
           </View>
-          {children}
+          {untitled ? null : children}
         </Panel>
       )}
     </Pressable>
@@ -259,6 +266,7 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 10, fontWeight: '900', letterSpacing: 1.2, fontVariant: ['tabular-nums'] },
   tile: { gap: 8 },
   tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  tileKicker: { flex: 1 },
   tileRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   chevron: { color: colors.gold, fontSize: 26, fontWeight: '300', marginTop: -4 },
 });

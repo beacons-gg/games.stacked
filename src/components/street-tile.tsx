@@ -1,13 +1,14 @@
 import { STREET_BACK } from '@/cosmetics/catalog';
 import { DEFAULT_GAME_DATA as data, sortCards } from '@/game';
+import { useNow } from '@/hooks/use-now';
 import { peekStreet } from '@/storage/street';
 import { colors, formatScore } from '@/theme';
 import { plural } from '@/utils/names';
-import { dayOver, formatDuration, nextDeal, POCKET_CARDS, STREET_PLAYS, streetRewards, type StreetSession } from '@/world';
+import { dayOver, formatDuration, nextDeal, POCKET_CARDS, STREET_PLAYS, streetDay, streetRewards, type StreetSession } from '@/world';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Badge, Tile } from './layout';
+import { Badge, SectionLabel, Tile } from './layout';
 import { Pips } from './ui';
 import { CardBack } from './pack';
 import { CardWithBack } from './card-with-back';
@@ -20,23 +21,23 @@ const MINI = 30;
  * pips for the plays left and the score so far, a card to keep, or done until
  * midnight. Underneath, the day at a glance: two face-down pocket cards on a
  * new day, the hand as it fills its seven places, the cards on offer, then the
- * one kept. (The words are for screen readers.)
+ * one kept. (The words are for screen readers.) As a `section` (the World
+ * tab), it comes under its own label, with the pips beside it.
  */
-export function StreetTile() {
+export function StreetTile({ section }: { section?: boolean }) {
   // Undefined until read; null when a new deal is waiting.
   const [session, setSession] = useState<StreetSession | null | undefined>(undefined);
-  const [now, setNow] = useState(() => Date.now());
-  useFocusEffect(
-    useCallback(() => {
-      const at = Date.now();
-      setNow(at);
-      peekStreet(at).then(setSession);
-    }, []),
-  );
+  const now = useNow(60_000);
+  // Read again when the screen is shown, and when midnight passes while it is.
+  const read = useCallback(() => void peekStreet(Date.now()).then(setSession), []);
+  useFocusEffect(read);
+  const day = streetDay(now);
+  useEffect(read, [day, read]);
 
   const slots = (filled: number) => Array.from({ length: Math.max(0, data.rules.handSize - filled) }, (_, i) => <CardSlot key={`slot-${i}`} width={MINI} label="" />);
   let status = '';
   let badge: ReactNode = undefined;
+  let pips: ReactNode = null;
   let score: number | null = null;
   let cards: ReactNode = null;
   if (session === null) {
@@ -50,7 +51,7 @@ export function StreetTile() {
       status = run.stats.handsPlayed
         ? `${formatScore(run.totalScore)} so far · ${plural(left, 'play', 'plays')} left today`
         : `${plural(run.hand.length, 'card', 'cards')} in hand · ${plural(left, 'play', 'plays')} today`;
-      badge = <Pips total={STREET_PLAYS} left={left} color={colors.gold} />;
+      pips = <Pips total={STREET_PLAYS} left={left} color={colors.gold} />;
       if (run.stats.handsPlayed) score = run.totalScore;
       const hand = sortCards(run.hand, 'rank');
       cards = [...hand.map((c) => <PlayingCardView key={c.id} card={c} width={MINI} />), ...slots(hand.length)];
@@ -69,17 +70,27 @@ export function StreetTile() {
         .map((r) => <CardWithBack key={r.card.id} card={r.card} width={MINI} back={STREET_BACK} />);
     }
   }
+  const value = score === null ? undefined : <Text style={styles.score}>{formatScore(score)}</Text>;
   return (
-    <Tile
-      kicker="WALK · PICK UP · PLAY"
-      title="Street Deal"
-      badge={badge}
-      value={score === null ? undefined : <Text style={styles.score}>{formatScore(score)}</Text>}
-      status={status}
-      onPress={() => router.push('/street')}
-    >
-      <View style={styles.row}>{cards}</View>
-    </Tile>
+    <>
+      {section ? (
+        <SectionLabel icon="street" right={pips}>
+          STREET DEAL
+        </SectionLabel>
+      ) : null}
+      <Tile
+        kicker="WALK · PICK UP · PLAY"
+        title="Street Deal"
+        untitled={section}
+        // Under the section label the pips are beside it, and the score goes up by the badge: the cards take the row.
+        badge={section ? (value || badge ? <>{value}{badge}</> : undefined) : (badge ?? pips)}
+        value={section ? undefined : value}
+        status={status}
+        onPress={() => router.push('/street')}
+      >
+        <View style={styles.row}>{cards}</View>
+      </Tile>
+    </>
   );
 }
 

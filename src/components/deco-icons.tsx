@@ -108,6 +108,63 @@ const glyphs = {
       <Path d="M10 14h4v3h2v3H8v-3h2z" fill="currentColor" />
     </G>
   ),
+  /** A stepped Deco front with a door: Street Deal. */
+  street: (
+    <G {...line}>
+      <Path d="M4 21V10l4-3V4h8v3l4 3v11z" />
+      <Path d="M10 21v-5h4v5M8 11h2M14 11h2" />
+    </G>
+  ),
+  /** The House, crowned: raids. */
+  raid: (
+    <G {...line}>
+      <Path d="M4 21V11l8-6 8 6v10z" />
+      <Path d="M9 4.5 10.5 2 12 3.5 13.5 2 15 4.5" strokeLinecap="round" />
+      <Path d="M9.5 21v-5.5h5V21" />
+    </G>
+  ),
+  /** A stack of cards, one more going on: card stacks. */
+  stack: (
+    <G {...line}>
+      <Rect x={5} y={7} width={14} height={14} rx={1} />
+      <Path d="M7 5h10M9 3h6" />
+      <Path d="M12 11v6M9 14h6" strokeLinecap="round" />
+    </G>
+  ),
+  /** A chest: card caches. */
+  cache: (
+    <G {...line}>
+      <Path d="M3 10a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v10H3z" />
+      <Path d="M3 12h18" />
+      <Path d="M10.5 11h3v3.5h-3z" fill="currentColor" />
+    </G>
+  ),
+  /** A pennant: community challenges. */
+  flag: (
+    <G {...line}>
+      <Path d="M5 21V3" strokeLinecap="round" />
+      <Path d="M5 4h13l-3 4 3 4H5" />
+    </G>
+  ),
+  /** Cross hairs: back to where you are. */
+  locate: (
+    <G {...line}>
+      <Circle cx={12} cy={12} r={6.5} />
+      <Circle cx={12} cy={12} r={2} fill="currentColor" />
+      <Path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" strokeLinecap="round" />
+    </G>
+  ),
+  /** A map pin: how far. */
+  pin: (
+    <Path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 4.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 1 0 0-5.2z" fill="currentColor" fillRule="evenodd" />
+  ),
+  /** A raid pass. */
+  ticket: (
+    <G {...line}>
+      <Path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z" />
+      <Path d="M9 7v10" strokeDasharray="1.6 1.6" />
+    </G>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type DecoIconName = keyof typeof glyphs;
