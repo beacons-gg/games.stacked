@@ -44,7 +44,7 @@ npm run world:place -- great-shuffle-2 https://beacon.example.org
 npm run world:place -- high-rollers-2 https://beacon.example.org
 ```
 
-Home shows the live challenge, or else the next one. To see one move without players:
+The World tab shows the challenges, the open one live. To see one move without players:
 `npm run world:simulate -- great-shuffle-2 40 7000` (a local server only).
 
 A placed room's goals, dates and supplies can't change. To reset a challenge or change it, give it a

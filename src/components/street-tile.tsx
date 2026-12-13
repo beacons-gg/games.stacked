@@ -1,13 +1,14 @@
 import { STREET_BACK } from '@/cosmetics/catalog';
 import { DEFAULT_GAME_DATA as data, sortCards } from '@/game';
 import { peekStreet } from '@/storage/street';
-import { formatScore } from '@/theme';
+import { colors, formatScore } from '@/theme';
 import { plural } from '@/utils/names';
-import { dayOver, formatDuration, nextDeal, POCKET_CARDS, streetRewards, type StreetSession } from '@/world';
+import { dayOver, formatDuration, nextDeal, POCKET_CARDS, STREET_PLAYS, streetRewards, type StreetSession } from '@/world';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Badge, Tile } from './layout';
+import { Pips } from './ui';
 import { CardBack } from './pack';
 import { CardWithBack } from './card-with-back';
 import { CardSlot, PlayingCardView } from './playing-card';
@@ -15,10 +16,11 @@ import { CardSlot, PlayingCardView } from './playing-card';
 const MINI = 30;
 
 /**
- * Home's way into Street Deal, saying where the day stands: a new deal waiting,
- * the hand so far and the plays left, a card to keep, or done until midnight.
- * Underneath, the day at a glance: two face-down pocket cards on a new day,
- * the hand as it fills its seven places, the cards on offer, then the one kept.
+ * The way into Street Deal, showing where the day stands: a new deal waiting,
+ * pips for the plays left and the score so far, a card to keep, or done until
+ * midnight. Underneath, the day at a glance: two face-down pocket cards on a
+ * new day, the hand as it fills its seven places, the cards on offer, then the
+ * one kept. (The words are for screen readers.)
  */
 export function StreetTile() {
   // Undefined until read; null when a new deal is waiting.
@@ -33,30 +35,33 @@ export function StreetTile() {
   );
 
   const slots = (filled: number) => Array.from({ length: Math.max(0, data.rules.handSize - filled) }, (_, i) => <CardSlot key={`slot-${i}`} width={MINI} label="" />);
-  let detail = ' ';
+  let status = '';
   let badge: ReactNode = undefined;
+  let score: number | null = null;
   let cards: ReactNode = null;
   if (session === null) {
-    detail = 'Today’s cards are lying on your streets. Walk to pick them up.';
+    status = 'Today’s cards are lying on your streets. Walk to pick them up.';
     badge = <Badge label="NEW DEAL" />;
     cards = [...Array.from({ length: POCKET_CARDS }, (_, i) => <CardBack key={`pocket-${i}`} width={MINI} design={STREET_BACK} />), ...slots(POCKET_CARDS)];
   } else if (session) {
     const run = session.run;
     if (!dayOver(session, now)) {
       const left = run.playsRemaining;
-      detail = run.stats.handsPlayed
+      status = run.stats.handsPlayed
         ? `${formatScore(run.totalScore)} so far · ${plural(left, 'play', 'plays')} left today`
         : `${plural(run.hand.length, 'card', 'cards')} in hand · ${plural(left, 'play', 'plays')} today`;
-      badge = <Badge label={`${plural(left, 'PLAY', 'PLAYS')} LEFT`} tone={run.stats.handsPlayed ? 'mute' : 'gold'} />;
+      badge = <Pips total={STREET_PLAYS} left={left} color={colors.gold} />;
+      if (run.stats.handsPlayed) score = run.totalScore;
       const hand = sortCards(run.hand, 'rank');
       cards = [...hand.map((c) => <PlayingCardView key={c.id} card={c} width={MINI} />), ...slots(hand.length)];
     } else {
       const offer = streetRewards(data, run, session.day, session.who);
+      score = run.totalScore;
       if (session.kept === null) {
-        detail = `Your day ended at ${formatScore(run.totalScore)}. Keep a card from your best hand.`;
+        status = `Your day ended at ${formatScore(run.totalScore)}. Keep a card from your best hand.`;
         badge = <Badge label="1 TO KEEP" />;
       } else {
-        detail = `${formatScore(run.totalScore)} today · a new deal in ${formatDuration(nextDeal(now) - now)}`;
+        status = `${formatScore(run.totalScore)} today · a new deal in ${formatDuration(nextDeal(now) - now)}`;
         badge = <Badge label="DONE" tone="mute" />;
       }
       cards = offer
@@ -65,7 +70,14 @@ export function StreetTile() {
     }
   }
   return (
-    <Tile kicker="WALK · PICK UP · PLAY" title="Street Deal" detail={detail} badge={badge} onPress={() => router.push('/street')}>
+    <Tile
+      kicker="WALK · PICK UP · PLAY"
+      title="Street Deal"
+      badge={badge}
+      value={score === null ? undefined : <Text style={styles.score}>{formatScore(score)}</Text>}
+      status={status}
+      onPress={() => router.push('/street')}
+    >
       <View style={styles.row}>{cards}</View>
     </Tile>
   );
@@ -73,4 +85,5 @@ export function StreetTile() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 5, flexWrap: 'wrap' },
+  score: { color: colors.gold, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
 });

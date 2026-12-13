@@ -14,6 +14,7 @@ import { ChipRow, type ChipOption } from '@/components/chips';
 import { HelpButton, HelpPart } from '@/components/help';
 import { Screen, SectionLabel, text } from '@/components/layout';
 import { CacheCard, RaidCard, StackCard } from '@/components/nearby-cards';
+import { RaidTile } from '@/components/raid-tile';
 import { Button } from '@/components/ui';
 import { ChallengeCard } from '@/components/world-card';
 import { mePin, WorldMap, type MapPin } from '@/components/world-map';
@@ -223,6 +224,7 @@ function Discover() {
         <Button label="Drop a card" variant="secondary" style={styles.action} onPress={() => router.push('/drop')} />
         <Button label="Start a raid" variant="secondary" style={styles.action} onPress={() => router.push('/raid/start')} />
       </View>
+      <RaidTile />
 
       <SectionLabel right="join from anywhere">COMMUNITY CHALLENGES</SectionLabel>
       <View style={styles.list}>

@@ -68,8 +68,9 @@ offers **NOT DRIVING?**: a player on a bike or a passenger can turn the speed ch
 rest of the day. Short phones get a compact layout so the
 screen never scrolls.
 
-Home's **Street Deal** tile, first in The World, shows where the day stands: a new deal, the hand filling its seven
-places, a card to keep, or done until midnight.
+The **Street Deal** tile, under Near you on the Play tab, shows where the day stands: a new deal, the
+plays left as pips, the score so far, the hand filling its seven places, a card to keep, or done until
+midnight.
 
 ## Where it lives
 

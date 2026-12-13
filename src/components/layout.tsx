@@ -3,19 +3,20 @@
  * screen frame, section labels, tiles into other screens, badges, and the
  * shared text styles.
  */
-import { colors, radius, titleStyle } from '@/theme';
+import { colors, palette, radius, titleStyle } from '@/theme';
 import { goBack } from '@/utils/navigation';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { Panel } from './ui';
+import { DecoIcon, type DecoIconName } from './deco-icons';
+import { Diamond, Panel } from './ui';
 
 export const COLUMN = 560;
 /** The screen's padding each side. */
 export const SCREEN_PAD = 16;
 /** A tab's screen: the tab bar under it takes the bottom inset. */
-export const TAB_EDGES = ['top', 'left', 'right'] as const;
+const TAB_EDGES = ['top', 'left', 'right'] as const;
 
 /**
  * A screen: the top row (Back, and a "?" or status on the right), the title
@@ -126,26 +127,36 @@ export function IconButton({ label, onPress, small, children }: { label: string;
   );
 }
 
-/** Gold small caps over a group, with an optional count or status on the right. */
+/** Over a group: a gold diamond, gold small caps, a hairline rule, and a count or status on the right. */
 export function SectionLabel({ children, right, style }: { children: ReactNode; right?: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.section, style]}>
-      <Text style={[text.kicker, { flexShrink: 1 }]}>{children}</Text>
-      {right ? <Text style={text.count}>{right}</Text> : null}
+      <Diamond style={styles.sectionDiamond} />
+      <Text style={[text.kicker, styles.sectionText]}>{children}</Text>
+      <View style={styles.sectionRule} />
+      {!right ? null : typeof right === 'string' || typeof right === 'number' ? <Text style={text.count}>{right}</Text> : right}
     </View>
   );
 }
 
-/** Something waiting for the player: READY, 1 TO CLAIM. */
-export function Badge({ label, tone = 'gold' }: { label: string; tone?: 'gold' | 'win' | 'mute' }) {
-  const bg = tone === 'gold' ? colors.gold : tone === 'win' ? colors.win : 'transparent';
-  const fg = tone === 'mute' ? colors.textMute : colors.bgDeep;
+/** Something waiting for the player: READY, 1 TO CLAIM; or a raid's clock (`raid`, with the clock icon). */
+export function Badge({ label, tone = 'gold', icon }: { label: string; tone?: keyof typeof BADGE; icon?: DecoIconName }) {
+  const { bg, fg, border } = BADGE[tone];
   return (
-    <View style={[styles.badge, { backgroundColor: bg, borderColor: tone === 'mute' ? colors.line : bg }]}>
+    <View style={[styles.badge, { backgroundColor: bg, borderColor: border }]}>
+      {icon ? <DecoIcon name={icon} size={10} color={fg} /> : null}
       <Text style={[styles.badgeText, { color: fg }]}>{label}</Text>
     </View>
   );
 }
+
+const BADGE = {
+  gold: { bg: colors.gold, fg: colors.bgDeep, border: colors.gold },
+  win: { bg: colors.win, fg: colors.bgDeep, border: colors.win },
+  mute: { bg: 'transparent', fg: colors.textMute, border: colors.line },
+  /** Garnet, ruled in rose: a raid on the clock. */
+  raid: { bg: palette.garnet, fg: colors.text, border: palette.rose },
+};
 
 /**
  * The way into another screen: a framed panel with a kicker, a title, its
@@ -156,32 +167,39 @@ export function Tile({
   title,
   detail,
   badge,
+  value,
+  accent,
+  status,
   onPress,
   children,
   style,
-  accessibilityLabel,
 }: {
   kicker?: string;
   title: string;
   detail?: string;
   badge?: ReactNode;
+  /** The kicker's and the frame's colour, when not gold (a raid's rose). */
+  accent?: string;
+  /** Where it stands, in words for screen readers, when the tile shows it as indicators instead of a `detail`. */
+  status?: string;
+  /** Beside the chevron: a score, a count. */
+  value?: ReactNode;
   onPress: () => void;
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
-  accessibilityLabel?: string;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? [title, detail].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, detail ?? status].filter(Boolean).join(', ')}
       style={style}
     >
       {({ pressed }) => (
-        <Panel style={[styles.tile, pressed && { opacity: 0.85 }]}>
+        <Panel style={[styles.tile, accent ? { borderColor: accent } : null, pressed && { opacity: 0.85 }]}>
           {kicker || badge ? (
             <View style={styles.tileTop}>
-              {kicker ? <Text style={[text.kicker, { flexShrink: 1 }]}>{kicker}</Text> : <View />}
+              {kicker ? <Text style={[text.kicker, { flexShrink: 1 }, accent ? { color: accent } : null]}>{kicker}</Text> : <View />}
               {badge}
             </View>
           ) : null}
@@ -192,6 +210,7 @@ export function Tile({
               </Text>
               {detail ? <Text style={text.small}>{detail}</Text> : null}
             </View>
+            {value}
             <Text style={styles.chevron}>›</Text>
           </View>
           {children}
@@ -232,9 +251,12 @@ const styles = StyleSheet.create({
   intro: { marginTop: 4 },
   iconButton: { width: 36, height: 36, borderRadius: radius, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   iconButtonSmall: { width: 30, height: 30 },
-  section: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 8 },
-  badge: { borderRadius: radius, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 2 },
-  badgeText: { fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
+  section: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  sectionDiamond: { marginHorizontal: 1 },
+  sectionText: { flexShrink: 1, letterSpacing: 2 },
+  sectionRule: { flex: 1, minWidth: 12, borderTopWidth: 1, borderTopColor: colors.line, opacity: 0.7 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: radius, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 2 },
+  badgeText: { fontSize: 10, fontWeight: '900', letterSpacing: 1.2, fontVariant: ['tabular-nums'] },
   tile: { gap: 8 },
   tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   tileRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
