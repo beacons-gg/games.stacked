@@ -17,7 +17,7 @@ export const CACHE_ROOM_TYPE = 'cache';
 export const CACHE_POOL = 'cache';
 /** How close counts as "at the cache" (metres): 3 miles, so it's about being in the area, not on the spot. */
 export const CLAIM_RADIUS_M = miles(3);
-/** How far around the player Discover looks for caches (metres). */
+/** How far around the player the World tab looks for caches (metres). */
 export const DISCOVER_RADIUS_M = miles(25);
 /** At most this much of a fix's reported inaccuracy is forgiven. */
 const MAX_ACCURACY_ALLOWANCE_M = 50;

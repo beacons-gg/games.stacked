@@ -21,7 +21,7 @@ import { useBeacon } from '@/hooks/use-beacon';
 import { getPosition } from '@/location/position';
 import { useBlockedPlayers } from '@/storage/blocked';
 import type { OwnedCard } from '@/storage/collection';
-import { claimRaidReward, raidReward } from '@/storage/raids';
+import { claimRaidReward, raidReward, seenRaidNews } from '@/storage/raids';
 import { colors, formatScore, textGlyphs, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { variantCardName } from '@/utils/names';
@@ -70,6 +70,7 @@ export default function RaidScreen() {
       if (view?.beaten && myDid && view.party.some((p) => p.did === myDid)) {
         try {
           await claimRaidReward(view, myDid);
+          seenRaidNews(view.id);
           setReward(raidReward(view));
         } catch {
           setMessage('Your reward couldn’t be saved on this phone. Open the raid again to try.');

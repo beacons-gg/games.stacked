@@ -169,15 +169,44 @@ export async function claimRaidReward(view: RaidView, myDid: string, now = Date.
   const isNew = !(await loadDeviceCards()).some((c) => c.unique === card.unique);
   if (isNew) await addDeviceCards([card]);
   claimed.add(view.id);
-  return isNew ? card : null;
+  if (!isNew) return null;
+  if (!news.includes(view.id)) setNews([...news, view.id]);
+  return card;
 }
 const claimed = new Set<string>();
+
+/** Raids that broke the House while the player was away, told about (Play, World) until they open one. */
+let news: string[] = [];
+const newsListeners = new Set<() => void>();
+function setNews(next: string[]) {
+  news = next;
+  newsListeners.forEach((l) => l());
+}
+
+/** The player opened the raid: its news is told. */
+export function seenRaidNews(raidId: string): void {
+  if (news.includes(raidId)) setNews(news.filter((id) => id !== raidId));
+}
+
+function subscribeNews(l: () => void) {
+  newsListeners.add(l);
+  return () => {
+    newsListeners.delete(l);
+  };
+}
+const latestNews = () => news.at(-1) ?? null;
+
+/** The latest raid won while the player was away that they haven't opened yet. */
+export function useRaidNews(): string | null {
+  return useSyncExternalStore(subscribeNews, latestNews, latestNews);
+}
 
 /** For tests. */
 export function resetRaidsCache(): void {
   cache = null;
   loading = null;
   claimed.clear();
+  news = [];
 }
 
 function subscribe(l: () => void) {

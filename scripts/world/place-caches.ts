@@ -68,7 +68,7 @@ async function main() {
   const cards = await Promise.all(
     Object.values(placed).map(async (p) => {
       const svg = await QRCode.toString(p.qr, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
-      return `<section><h2>${p.name}</h2>${svg}<p>Open STACKED → Discover → this cache → Scan code.</p></section>`;
+      return `<section><h2>${p.name}</h2>${svg}<p>Open STACKED → World → this cache → Scan code.</p></section>`;
     }),
   );
   // Regenerated on every run from the record file; kept out of git (posted codes shouldn't be public online).

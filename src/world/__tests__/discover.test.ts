@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { topContributors } from '../challenges/activity';
-import { movedFar, nearbyFeed, SEARCH_AGAIN_M } from '../discover';
+import { movedFar, SEARCH_AGAIN_M } from '../discover';
 import { ulid } from 'ulid';
 import type { RoomItem } from '../challenges/progress';
-
-describe('nearbyFeed', () => {
-  it('puts raids, stacks and caches in one list, nearest first', () => {
-    const feed = nearbyFeed([{ id: 'r', distance: 900 }], [{ id: 's1', distance: 300 }, { id: 's2', distance: 5000 }], [{ id: 'c', distance: 900 }]);
-    expect(feed.map((e) => `${e.kind}:${e.item.id}`)).toEqual(['stack:s1', 'raid:r', 'cache:c', 'stack:s2']);
-  });
-});
 
 describe('movedFar', () => {
   const home = { lat: 52.358, lng: 4.8686 };

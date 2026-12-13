@@ -17,7 +17,7 @@ export type PositionResult =
 export const isApproximate = (p: Location.LocationPermissionResponse) => p.status === 'granted' && (p.android?.accuracy === 'coarse' || p.ios?.accuracy === 'reduced');
 
 /**
- * One-shot location for Discover and cache claims. Asks for "while using the
+ * One-shot location for the World tab and cache claims. Asks for "while using the
  * app" permission only when called (never at launch, never in the background).
  * Indoors or on a cold GPS a fresh fix can fail, so it tries balanced, then
  * high accuracy, then a recent last-known position. `ask: false` never shows

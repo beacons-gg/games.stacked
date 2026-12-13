@@ -52,9 +52,15 @@ export function useNearbyStacks(center: Point | null, myDid: string | null) {
   return { stacks: items, state };
 }
 
-/** Raids still taking scores around a point. */
+/** Raids still on the clock around a point: each leaves the list as its time runs out. */
 export function useNearbyRaids(center: Point | null) {
-  const { items, state } = useNearby<NearbyRaid>(center, (c) => discoverRaids(c), '');
+  const { items, setItems, state } = useNearby<NearbyRaid>(center, (c) => discoverRaids(c), '');
+  useEffect(() => {
+    if (!items.length) return;
+    const next = Math.min(...items.map((r) => r.endsAt));
+    const t = setTimeout(() => setItems((list) => list.filter((r) => r.endsAt > Date.now())), Math.max(0, next - Date.now()));
+    return () => clearTimeout(t);
+  }, [items, setItems]);
   return { raids: items, state };
 }
 

@@ -1,4 +1,4 @@
-import { colors } from '@/theme';
+import { colors, palette } from '@/theme';
 import { WORLD_CONFIG } from '@/world/config';
 import type { ViewStyle } from 'react-native';
 
@@ -27,8 +27,14 @@ export interface WorldMapProps {
 /** The map style for the native map, written out once: given an object, it would be turned into a string on every render. */
 export const NATIVE_MAP_STYLE = typeof WORLD_CONFIG.mapStyle === 'string' ? WORLD_CONFIG.mapStyle : JSON.stringify(WORLD_CONFIG.mapStyle);
 
-export const pinColor = (pin: MapPin) =>
-  pin.kind === 'me' ? colors.chips : pin.kind === 'cache' ? colors.mult : pin.kind === 'stack' ? colors.win : pin.kind === 'raid' ? colors.lose : colors.gold;
+/** A pin's colours, in the game's Deco: a raid garnet ruled in rose, a stack ruled in sage, a cache in gold, you in blue. */
+export function pinColors(pin: MapPin): { bg: string; border: string; fg: string } {
+  if (pin.kind === 'me') return { bg: colors.chips, border: colors.text, fg: colors.text };
+  if (pin.kind === 'raid') return { bg: palette.garnet, border: palette.rose, fg: colors.text };
+  if (pin.kind === 'stack') return { bg: colors.bgDeep, border: colors.win, fg: colors.text };
+  if (pin.kind === 'cache') return { bg: colors.bgDeep, border: colors.gold, fg: colors.gold };
+  return { bg: colors.gold, border: colors.goldEdge, fg: colors.bgDeep };
+}
 
 /**
  * Challenges and stacks hang below their point; caches and "You" stand above

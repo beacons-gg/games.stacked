@@ -6,7 +6,8 @@ play quick runs together to break the House before time runs out.
 ## The loop
 
 1. **Earn a pass.** Every 3 won runs (Arcade or a community challenge; not a stack's or a raid's
-   short run) earns a raid pass. The World tab shows a 3-step bar toward the next pass. A player holds at most
+   short run) earns a raid pass. The World tab shows a 3-step bar toward the next pass when no raid is near, and a
+   START ticket with the passes held. A player holds at most
    3 passes; wins past that fill the bar, and that pass arrives when one is used.
 2. **Start a raid.** Spending a pass opens a raid at the center of the player's map square (never
    where they stand), for 20 minutes. The pass is gone once the raid starts, beaten or not.
@@ -22,7 +23,8 @@ play quick runs together to break the House before time runs out.
    scored before time is up gets the same reward card, drawn from the raid: uncommon or better for
    1–2 players, rare or better for 3–4, epic or better for 5–6. Every raid reward has the San Juan
    Islands back (a brass sea chart of the islands), found nowhere else. A failed
-   raid gives nothing.
+   raid gives nothing. A raid that broke the House while the player was away adds its card
+   the next time Play or the World tab looks, and both say RAID WON until the player opens the raid.
 
 House rules are bonus cards every raider starts with: any except Momentum and Mirror, which do
 nothing in a single round. The casual bot's median raid run is 500–840 depending on the House rule

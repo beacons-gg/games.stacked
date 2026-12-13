@@ -6,7 +6,7 @@
  */
 import { colors, radius, titleStyle } from '@/theme';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { DecoIcon, type DecoIconName } from './deco-icons';
 import { text } from './layout';
@@ -138,7 +138,56 @@ export function ClockLabel({ children }: { children: string }) {
   );
 }
 
+/** A raid pass to spend: START, then how many you hold, on a gold ticket with notched ends. */
+export function Ticket({ label, count, onPress, accessibilityLabel }: { label: string; count: number; onPress: () => void; accessibilityLabel: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={6}
+      style={({ pressed }) => [styles.ticket, pressed && { opacity: 0.85 }]}
+    >
+      <View style={[styles.notch, { left: -NOTCH / 2 }]} />
+      <DecoIcon name="ticket" size={16} color={colors.bgDeep} />
+      <Text style={styles.ticketText}>{label}</Text>
+      <View style={styles.tear} />
+      <Text style={styles.ticketText}>{count}</Text>
+      <View style={[styles.notch, { right: -NOTCH / 2 }]} />
+    </Pressable>
+  );
+}
+
+/** Back to where you are, over a map: cross hairs in a gilt-ruled square. Placed by `style`. */
+export function LocateButton({ label, onPress, disabled, style }: { label: string; onPress: () => void; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      style={({ pressed }) => [styles.locate, style, (pressed || disabled) && { opacity: 0.6 }]}
+    >
+      <DecoIcon name="locate" size={22} color={colors.gold} />
+    </Pressable>
+  );
+}
+
+/** A small action beside a section's label: its icon and a few words in a ruled frame. */
+export function SectionAction({ icon, label, onPress }: { icon: DecoIconName; label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" hitSlop={6} style={({ pressed }) => [styles.action, pressed && { opacity: 0.7 }]}>
+      <DecoIcon name={icon} size={15} color={colors.gold} />
+      <Text style={styles.actionText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const ARCH = 64;
+const NOTCH = 12;
+/** A ticket's height. */
+const TICKET = 32;
 
 const styles = StyleSheet.create({
   mast: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 2 },
@@ -198,5 +247,23 @@ const styles = StyleSheet.create({
   ring: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
   ringText: { color: colors.text, fontSize: 11, fontWeight: '900', fontVariant: ['tabular-nums'] },
   clock: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  ticket: { flexDirection: 'row', alignItems: 'center', gap: 8, height: TICKET, paddingHorizontal: 16, backgroundColor: colors.gold, borderRadius: 2, overflow: 'hidden' },
+  /** The ticket's notches: bites the colour of the screen. */
+  notch: { position: 'absolute', top: (TICKET - NOTCH) / 2, width: NOTCH, height: NOTCH, borderRadius: NOTCH / 2, backgroundColor: colors.bg },
+  ticketText: { color: colors.bgDeep, fontSize: 13, fontWeight: '900', letterSpacing: 1.6, fontVariant: ['tabular-nums'] },
+  tear: { height: 20, borderLeftWidth: 1, borderStyle: 'dashed', borderColor: colors.bgDeep, opacity: 0.5 },
+  locate: {
+    position: 'absolute',
+    width: 40,
+    height: 40,
+    borderRadius: radius,
+    backgroundColor: colors.bgDeep,
+    borderWidth: 1,
+    borderColor: colors.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 10, borderRadius: radius, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel },
+  actionText: { color: colors.text, fontSize: 13, fontWeight: '800' },
   clockText: { color: colors.textDim, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
 });

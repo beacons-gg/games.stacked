@@ -2,7 +2,7 @@ import { readJson, writeJson } from '@/storage/kv';
 
 /**
  * The player's "home area": the last place they looked for caches, so the
- * Discover screen opens there without asking for location again. Rounded to
+ * World tab opens there without asking for location again. Rounded to
  * about 100 m and kept on this device only; it is never sent anywhere
  * (discovery sends map cells, not positions).
  */
