@@ -7,7 +7,7 @@
 import { Button, Panel } from '@/components/ui';
 import { WorldMap } from '@/components/world-map';
 import { colors } from '@/theme';
-import { HOME } from '@/utils/navigation';
+import { goBack } from '@/utils/navigation';
 import { distanceMeters, formatDistance, GREAT_SHUFFLE } from '@/world';
 import { useAudioPlayer } from 'expo-audio';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -15,7 +15,6 @@ import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { getPosition } from '@/location/position';
 import * as Notifications from 'expo-notifications';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -101,7 +100,7 @@ export default function NativeCheck() {
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.col}>
-          <Button label="‹ Back" variant="ghost" style={{ alignSelf: 'flex-start' }} onPress={() => router.replace(HOME)} />
+          <Button label="‹ Back" variant="ghost" style={{ alignSelf: 'flex-start' }} onPress={goBack} />
           <Text style={styles.title}>Native check</Text>
           <Text style={styles.dim}>Platform: {Platform.OS}. Everything here must work before a store build.</Text>
 
