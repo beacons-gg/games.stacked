@@ -8,13 +8,17 @@ import { goBack } from '@/utils/navigation';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import { Panel } from './ui';
 
 export const COLUMN = 560;
 /** The screen's padding each side. */
 export const SCREEN_PAD = 16;
 
-/** A screen: back link, kicker, title, intro, then the content in one centred column. */
+/**
+ * A screen: the top row (Back, and a "?" or status on the right), the title
+ * with its kicker under it, the intro, then the content in one centred column.
+ */
 export function Screen({
   kicker,
   kickerColor = colors.gold,
@@ -49,14 +53,14 @@ export function Screen({
             </View>
           ) : null}
           {kicker || title ? (
-            <View style={styles.header}>
-              {kicker ? <Text style={[text.kicker, { color: kickerColor }]}>{kicker}</Text> : null}
+            <View style={[styles.header, back || right ? styles.underTopRow : null]}>
               {title ? (
                 <Text style={text.title} accessibilityRole="header">
                   {title}
                 </Text>
               ) : null}
-              {intro ? <Text style={text.body}>{intro}</Text> : null}
+              {kicker ? <Text style={[text.kicker, { color: kickerColor }]}>{kicker}</Text> : null}
+              {intro ? <Text style={[text.body, styles.intro]}>{intro}</Text> : null}
             </View>
           ) : null}
           {sticky ? null : children}
@@ -77,10 +81,32 @@ export function Screen({
   );
 }
 
-export function BackLink({ label = 'Back' }: { label?: string }) {
+const CHEVRON = (
+  <Svg width={18} height={18} viewBox="0 0 24 24">
+    <Path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke={colors.textDim} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
+/** Back, as an icon. */
+export function BackLink() {
   return (
-    <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={label} hitSlop={12} style={styles.back}>
-      {({ pressed }) => <Text style={[styles.backText, pressed && { opacity: 0.6 }]}>‹ {label}</Text>}
+    <IconButton label="Back" onPress={goBack}>
+      {CHEVRON}
+    </IconButton>
+  );
+}
+
+/** A screen's icon button (Back, "?"): a square, gilt-ruled frame; `small` in a tight game header. */
+export function IconButton({ label, onPress, small, children }: { label: string; onPress: () => void; small?: boolean; children: ReactNode }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={8}
+      style={({ pressed }) => [styles.iconButton, small && styles.iconButtonSmall, pressed && { opacity: 0.6 }]}
+    >
+      {children}
     </Pressable>
   );
 }
@@ -182,10 +208,14 @@ const styles = StyleSheet.create({
   col: { width: '100%', maxWidth: COLUMN, alignSelf: 'center', gap: 12 },
   /** Opaque, so cards scroll under it; the padding keeps the gaps the column would have. */
   sticky: { backgroundColor: colors.bg, paddingVertical: 12, marginHorizontal: -SCREEN_PAD, paddingHorizontal: SCREEN_PAD },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
-  back: { paddingVertical: 4, paddingRight: 12 },
-  backText: { color: colors.textDim, fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
-  header: { gap: 4, marginBottom: 2 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 },
+  /** The title, then its kicker close under it as a caption. */
+  header: { gap: 2, marginBottom: 2 },
+  /** Closer to the top row than the column's gap. */
+  underTopRow: { marginTop: -4 },
+  intro: { marginTop: 4 },
+  iconButton: { width: 36, height: 36, borderRadius: radius, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+  iconButtonSmall: { width: 30, height: 30 },
   section: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 8 },
   badge: { borderRadius: radius, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 2 },
   badgeText: { fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
