@@ -80,25 +80,25 @@ export default function SharedScreen() {
   );
 
   const list = [...(shares ?? [])].sort((a, b) => order(a) - order(b) || (b.wonAt ?? b.droppedAt) - (a.wonAt ?? a.droppedAt));
-  const { won } = shareCounts(list);
+  const { dropped, won } = shareCounts(list);
 
   return (
     <Screen
       kicker="SHARING"
       title="Your shared cards"
-      intro="Every card you drop earns a mystery card. When another player wins one, you get a Dealer-back copy of it: the only way to get the Dealer back."
+      intro="When another player wins a card you left, you get a Dealer-back copy of it: the only way to get the Dealer back."
     >
-      <SectionLabel right={list.length ? `${list.length} dropped · ${won} won` : undefined}>DROPPED</SectionLabel>
+      <SectionLabel right={dropped ? `${dropped} · ${won} won` : undefined}>YOUR CARDS</SectionLabel>
       <Panel style={styles.gap}>
         {shares === null ? (
           <Text style={text.small}>…</Text>
         ) : list.length === 0 ? (
-          <Text style={text.small}>Nothing shared yet. Drop a spare card in a stack near you for another player to win.</Text>
+          <Text style={text.small}>Nothing shared yet.</Text>
         ) : (
           list.map((s) => <ShareRow key={s.item} share={s} now={now} />)
         )}
       </Panel>
-      <Button label="Drop a card" size="lg" onPress={() => open('/drop')} />
+      <Button label="Leave a card" size="lg" onPress={() => open('/drop')} />
       <Text style={text.small}>This list is kept on this phone. It checks the stacks each time you open it.</Text>
     </Screen>
   );

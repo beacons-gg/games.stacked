@@ -26,7 +26,7 @@ export const DAILY_OBJECTIVES: ObjectiveDefinition[] = [
   {
     id: 'pay-it-forward',
     name: 'Pay It Forward',
-    description: 'Drop a card in a stack on the map for another player to win.',
+    description: 'Leave a card in a stack on the map for another player to win.',
     category: 'daily',
     requirement: { type: 'cards_dropped', count: 1 },
     rewardPack: 'reward',

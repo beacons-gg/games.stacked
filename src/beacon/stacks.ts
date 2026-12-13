@@ -99,7 +99,7 @@ export async function dropCard(wallet: Wallet, position: { lat: number; lng: num
   if (!card.origin || card.origin === 'world') throw new Error('Challenge and cache rewards stay in your collection.');
   // Another of the player's devices may have dropped this copy: catch up with the backup first, when a server answers soon.
   if (backingUp()) await Promise.race([syncBackup(), new Promise((r) => setTimeout(r, CATCH_UP_MS))]);
-  if (!(card.unique in (await loadHeldCards()).cards)) throw new Error('This card was already dropped from another of your devices.');
+  if (!(card.unique in (await loadHeldCards()).cards)) throw new Error('This card was already left in a stack from another of your devices.');
   const { client, servers } = await getBeacon();
   const cell = stackCell(position);
   const location = stackLocation(cell);

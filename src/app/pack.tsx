@@ -142,7 +142,7 @@ export default function PackScreen() {
                   {spares ? (
                     <Pressable onPress={() => router.push('/drop')} accessibilityRole="button" hitSlop={8}>
                       <Text style={styles.spares}>
-                        {spares === 1 ? 'One is a spare' : `${spares} are spares`}: drop {spares === 1 ? 'it' : 'them'} in a stack for a player near you ›
+                        {spares === 1 ? 'One is a spare' : `${spares} are spares`}: leave {spares === 1 ? 'it' : 'them'} in a stack for a player near you ›
                       </Text>
                     </Pressable>
                   ) : null}
