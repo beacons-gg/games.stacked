@@ -2,14 +2,26 @@ import { useBeacon } from '@/hooks/use-beacon';
 import { useChallenge } from '@/hooks/use-challenge';
 import { useBlockedPlayers } from '@/storage/blocked';
 import { colors, formatScore } from '@/theme';
-import { challengePhase, formatDuration, recentActivity, type ChallengeDefinition, type ChallengePhase, type ChallengeProgress as Progress } from '@/world';
-import { router } from 'expo-router';
+import { plural } from '@/utils/names';
+import {
+  challengePhase,
+  formatDuration,
+  formatDurationShort,
+  playingCardOf,
+  recentActivity,
+  type ChallengeDefinition,
+  type ChallengePhase,
+  type ChallengeProgress as Progress,
+} from '@/world';
+import { router, useIsFocused } from 'expo-router';
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityFeed } from './activity-feed';
 import { ChallengeProgress } from './challenge-progress';
-import { Badge, text } from './layout';
+import { ClockLabel } from './deco';
+import { Badge, SectionLabel, text, Tile } from './layout';
 import { tierOffer } from './phase-banner';
+import { PlayingCardView } from './playing-card';
 import { Panel } from './ui';
 
 /** A challenge's status as a badge: "12D 1H LEFT", "GOAL REACHED", "STRETCH GOAL NEXT", "OPENS IN 12D 1H", "ENDED". */
@@ -53,6 +65,48 @@ function LiveChallengeCard({ def }: { def: ChallengeDefinition }) {
   );
 }
 
+/**
+ * The month's challenge on Play, under THIS MONTH with its time left: the card
+ * it unlocks beside the title, your runs under the total, and a badge only
+ * when there's news (claim your card, the stretch goal, opens in).
+ */
+export function MonthChallenge({ def, now }: { def: ChallengeDefinition; now: number }) {
+  const did = useBeacon().wallet?.account.did ?? null;
+  const focused = useIsFocused();
+  const open = challengePhase(def, null, now).kind === 'open';
+  // Play stays mounted under every other screen: follow the room only while it's on top.
+  const live = useChallenge(focused && open ? def : undefined, did);
+  // By its dates until the room answers, then the room's own: it can close early.
+  const phase = challengePhase(def, open ? live.progress : null, now);
+  const taking = phase.kind === 'open' || phase.kind === 'goal-reached';
+  const me = live.progress?.me;
+  const claim = !!me?.canCollect;
+  // Open, its time left is the section's clock; anything else is news for the badge.
+  const news = !open || (live.state === 'live' && phase.kind !== 'open');
+  const status = claim ? { label: 'CLAIM YOUR CARD', tone: 'gold' as const } : news ? challengeStatus(phase, live.progress) : null;
+  const aside = me?.runs ? (
+    <Text style={[styles.aside, { color: colors.win }]}>you: {plural(me.runs, 'run', 'runs')}</Text>
+  ) : taking ? (
+    <Text style={[styles.aside, { color: colors.gold }]}>play to take part ›</Text>
+  ) : null;
+  return (
+    <>
+      <SectionLabel right={taking && <ClockLabel>{formatDurationShort(phase.endsInMs)}</ClockLabel>}>THIS MONTH</SectionLabel>
+      <Tile
+        kicker="COMMUNITY CHALLENGE"
+        title={def.title}
+        badge={status && <Badge label={status.label} tone={status.tone} />}
+        value={<PlayingCardView card={playingCardOf(def.rewards[0].card)} width={30} />}
+        accent={claim ? colors.gold : undefined}
+        status={['community challenge', status?.label.toLowerCase()].filter(Boolean).join(', ')}
+        onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: def.id } })}
+      >
+        {open ? <ChallengeProgress live={live} phase={phase} compact aside={aside} /> : null}
+      </Tile>
+    </>
+  );
+}
+
 function ChallengeFrame({ def, status, children }: { def: ChallengeDefinition; status: ReturnType<typeof challengeStatus> | null; children: ReactNode }) {
   return (
     <Pressable
@@ -87,4 +141,5 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   chevron: { color: colors.gold, fontSize: 26, fontWeight: '300', marginTop: -4 },
+  aside: { fontSize: 12, fontWeight: '800' },
 });
