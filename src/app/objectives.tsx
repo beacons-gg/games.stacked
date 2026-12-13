@@ -9,8 +9,9 @@ import { Burst } from '@/components/effects';
 import { CardSeal } from '@/components/card-seal';
 import { CardWithBack } from '@/components/card-with-back';
 import { backName } from '@/cosmetics/catalog';
-import { Screen, SectionLabel, text } from '@/components/layout';
-import { Button, Panel } from '@/components/ui';
+import { ClockLabel } from '@/components/deco';
+import { Badge, Screen, SectionLabel, text } from '@/components/layout';
+import { Button, Diamond, Panel, ProgressBar } from '@/components/ui';
 import { cardFromId, cardId, cardLabel, DEFAULT_GAME_DATA as data, getVariant, type Rarity } from '@/game';
 import { target } from '@/progress/objectives';
 import { loadAllCards, loadGivenSeals, type OwnedCard } from '@/storage/collection';
@@ -18,20 +19,40 @@ import { loadDeck } from '@/storage/deck';
 import { activeDeck } from '@/collection/deck';
 import type { Seal } from '@/collection/seals';
 import { claimReward, loadBoard, type Board, type BoardEntry } from '@/storage/progress';
-import { colors, radius, rarityColors, textGlyphs, titleStyle } from '@/theme';
+import { colors, rarityColors, textGlyphs, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
+import { plural } from '@/utils/names';
 import { openCard, openTab, useOpenOnce } from '@/utils/navigation';
-import { formatDuration } from '@/world';
+import { formatDuration, formatDurationShort } from '@/world';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-/** "1 card · uncommon or better" */
-function rewardText(pack: string | null): string {
-  if (!pack) return 'A badge';
+/** The reward as a chip in its rarity's colour: a card and UNCOMMON+ ("1 card, uncommon or better" to screen readers). */
+function Reward({ pack, claimed }: { pack: string | null; claimed: boolean }) {
+  if (claimed) return <Badge label="✓ CLAIMED" tone="mute" accessibilityLabel="Reward claimed" />;
+  if (!pack) return <Badge icon="trophy" label="BADGE" tone="mute" />;
   const p = getPack(pack);
   const floor = (Object.keys(p.rarityWeights) as Rarity[]).find((r) => p.rarityWeights[r] > 0)!;
-  return `${p.cards} card${p.cards > 1 ? 's' : ''} · ${rarityColors[floor].label.toLowerCase()} or better`;
+  const { label, edge } = rarityColors[floor];
+  return (
+    <Badge
+      icon="card"
+      label={`${p.cards > 1 ? `${p.cards} × ` : ''}${label.toUpperCase()}+`}
+      color={edge}
+      accessibilityLabel={`${plural(p.cards, 'card', 'cards')}, ${label.toLowerCase()} or better`}
+    />
+  );
+}
+
+/** A Deco diamond: ◆ for today's, ★ for an achievement, gold with a ✓ once done. */
+function Medal({ done, daily }: { done: boolean; daily: boolean }) {
+  return (
+    <View style={styles.medal}>
+      <Diamond size={28} color={done ? colors.gold : 'transparent'} style={styles.medalDiamond} />
+      <Text style={[styles.medalText, done && { color: colors.bgDeep }]}>{done ? '✓' : daily ? '◆' : '★'}</Text>
+    </View>
+  );
 }
 
 function Row({ entry, onClaim, busy, hint }: { entry: BoardEntry; onClaim: () => void; busy: boolean; hint?: { text: string; onPress: () => void } }) {
@@ -40,15 +61,21 @@ function Row({ entry, onClaim, busy, hint }: { entry: BoardEntry; onClaim: () =>
   const ready = progress.done && !progress.claimed && !!def.rewardPack;
   return (
     <View style={[styles.row, !progress.done && entry.def.category === 'achievement' && styles.locked]}>
-      <View style={[styles.medal, progress.done && styles.medalDone]}>
-        <Text style={[styles.medalText, progress.done && { color: colors.bgDeep }]}>{progress.done ? '✓' : def.category === 'daily' ? '◆' : '★'}</Text>
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={styles.name}>{def.name}</Text>
-        <Text style={styles.desc}>{def.description}</Text>
+      <Medal done={progress.done} daily={def.category === 'daily'} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={styles.top}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.name}>{def.name}</Text>
+            <Text style={styles.desc}>{def.description}</Text>
+          </View>
+          {ready ? <Button label="Claim" onPress={onClaim} disabled={busy} /> : null}
+        </View>
         {goal > 1 && !progress.done ? (
-          <View style={styles.track}>
-            <View style={[styles.fill, { width: `${(progress.count / goal) * 100}%` }]} />
+          <View style={styles.progress} accessible accessibilityLabel={`${progress.count} of ${goal}`}>
+            <ProgressBar fraction={progress.count / goal} style={{ flex: 1 }} />
+            <Text style={text.count}>
+              {progress.count}/{goal}
+            </Text>
           </View>
         ) : null}
         {hint && !progress.done ? (
@@ -56,11 +83,10 @@ function Row({ entry, onClaim, busy, hint }: { entry: BoardEntry; onClaim: () =>
             <Text style={styles.hint}>{hint.text}</Text>
           </Pressable>
         ) : null}
-        <Text style={styles.reward}>
-          {progress.claimed ? 'Reward claimed' : progress.done ? (def.rewardPack ? 'Done · reward ready' : 'Done') : `${goal > 1 ? `${progress.count} / ${goal} · ` : ''}${rewardText(def.rewardPack)}`}
-        </Text>
+        <View style={styles.rewardRow}>
+          <Reward pack={def.rewardPack} claimed={progress.claimed} />
+        </View>
       </View>
-      {ready ? <Button label="Claim" onPress={onClaim} disabled={busy} /> : null}
     </View>
   );
 }
@@ -107,10 +133,11 @@ export default function Objectives() {
   };
 
   const dailyDone = board?.daily.filter((e) => e.progress.done).length ?? 0;
+  const dailyTotal = board?.daily.length ?? 3;
   const achieved = board?.achievements.filter((e) => e.progress.done).length ?? 0;
 
   return (
-    <Screen kicker="TODAY" title="Objectives" intro="Small goals for trying something different. Each one pays out a card variant for your Arcade deck.">
+    <Screen kicker="EARN CARD VARIANTS" title="Objectives">
 
           {won ? (
             <Panel style={styles.won}>
@@ -142,7 +169,18 @@ export default function Objectives() {
             </Panel>
           ) : null}
 
-          <SectionLabel right={`${dailyDone} of ${board?.daily.length ?? 3} done · new in ${formatDuration(nextIn)}`}>TODAY</SectionLabel>
+          <SectionLabel
+            right={
+              <View style={styles.today} accessible accessibilityLabel={`${dailyDone} of ${dailyTotal} done, new ones in ${formatDuration(nextIn)}`}>
+                <Text style={text.count}>
+                  {dailyDone}/{dailyTotal} ·
+                </Text>
+                <ClockLabel>{formatDurationShort(nextIn)}</ClockLabel>
+              </View>
+            }
+          >
+            TODAY
+          </SectionLabel>
           <Panel style={styles.gap}>
             {board?.daily.map((e) => (
               <Row
@@ -169,17 +207,18 @@ export default function Objectives() {
 const styles = StyleSheet.create({
   backTag: { color: colors.gold, fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
   gap: { gap: 12 },
-  row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  row: { flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   locked: { opacity: 0.6 },
-  medal: { width: 38, height: 38, borderRadius: 19, borderWidth: 1.5, borderColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
-  medalDone: { backgroundColor: colors.gold },
-  medalText: { color: colors.gold, fontSize: 16, fontWeight: '900' },
+  medal: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  medalDiamond: { position: 'absolute', borderWidth: 1.5, borderColor: colors.gold },
+  medalText: { color: colors.gold, fontSize: 13, fontWeight: '900' },
+  progress: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
+  rewardRow: { flexDirection: 'row' },
+  today: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   name: { color: colors.text, fontSize: 16, ...titleStyle() },
   desc: { color: colors.textDim, fontSize: 13 },
-  reward: { color: colors.textMute, fontSize: 12, fontWeight: '700' },
   hint: { color: colors.gold, fontSize: 12, fontWeight: '700', lineHeight: 17 },
-  track: { height: 6, borderRadius: radius, backgroundColor: colors.bgDeep, overflow: 'hidden', marginTop: 4 },
-  fill: { height: '100%', backgroundColor: colors.chips },
   won: { gap: 12, borderColor: colors.gold, alignItems: 'center' },
   wonRow: { flexDirection: 'row', gap: 16, justifyContent: 'center' },
   wonCard: { alignItems: 'center', gap: 4, maxWidth: 160 },

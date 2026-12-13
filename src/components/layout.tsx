@@ -139,24 +139,51 @@ export function SectionLabel({ children, icon, right, style }: { children: React
   );
 }
 
-/** Something waiting for the player: READY, 1 TO CLAIM; or a raid's clock (`raid`, with the clock icon). */
-export function Badge({ label, tone = 'gold', icon }: { label: string; tone?: keyof typeof BADGE; icon?: DecoIconName }) {
-  const { bg, fg, border } = BADGE[tone];
+/**
+ * A state or a fact in a ruled pill, instead of a sentence: something waiting
+ * for the player (READY, 1 TO CLAIM), a raid's clock (`raid`), or ruled in a
+ * `color` of its own (a reward's rarity, sage for in reach). `big`: a screen's
+ * facts under its title (20 min, up to 6, 2 rounds), in a Badges row.
+ */
+export function Badge({
+  label,
+  tone = 'gold',
+  color,
+  icon,
+  big,
+  accessibilityLabel,
+}: {
+  label: string;
+  tone?: keyof typeof BADGE;
+  color?: string;
+  icon?: DecoIconName;
+  big?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const { bg, fg, border, mark = fg }: BadgeLook = color ? { bg: 'transparent', fg: color, border: color } : BADGE[tone];
   return (
-    <View style={[styles.badge, { backgroundColor: bg, borderColor: border }]}>
-      {icon ? <DecoIcon name={icon} size={10} color={fg} /> : null}
-      <Text style={[styles.badgeText, { color: fg }]}>{label}</Text>
+    <View style={[styles.badge, big && styles.badgeBig, { backgroundColor: bg, borderColor: border }]} accessible={!!accessibilityLabel} accessibilityLabel={accessibilityLabel}>
+      {icon ? <DecoIcon name={icon} size={big ? 14 : 10} color={mark} /> : null}
+      <Text style={[styles.badgeText, big && styles.badgeTextBig, { color: fg }]}>{label}</Text>
     </View>
   );
 }
 
+/** Badges in a row, wrapping on a narrow phone. */
+export function Badges({ children }: { children: ReactNode }) {
+  return <View style={styles.badges}>{children}</View>;
+}
+
+type BadgeLook = { bg: string; fg: string; border: string; mark?: string };
 const BADGE = {
   gold: { bg: colors.gold, fg: colors.bgDeep, border: colors.gold },
   win: { bg: colors.win, fg: colors.bgDeep, border: colors.win },
   mute: { bg: 'transparent', fg: colors.textMute, border: colors.line },
+  /** A plain fact: its words light, its icon gold. */
+  fact: { bg: 'transparent', fg: colors.textDim, border: colors.line, mark: colors.gold },
   /** Garnet, ruled in rose: a raid on the clock. */
   raid: { bg: palette.garnet, fg: colors.text, border: palette.rose },
-};
+} satisfies Record<string, BadgeLook>;
 
 /**
  * The way into another screen: a framed panel with a kicker, a title, its
@@ -264,6 +291,9 @@ const styles = StyleSheet.create({
   sectionRule: { flex: 1, minWidth: 12, borderTopWidth: 1, borderTopColor: colors.line, opacity: 0.7 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: radius, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 2 },
   badgeText: { fontSize: 10, fontWeight: '900', letterSpacing: 1.2, fontVariant: ['tabular-nums'] },
+  badgeBig: { gap: 5, minHeight: 26, paddingHorizontal: 8, paddingVertical: 0 },
+  badgeTextBig: { fontSize: 13, fontWeight: '800', letterSpacing: 0 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   tile: { gap: 8 },
   tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   tileKicker: { flex: 1 },

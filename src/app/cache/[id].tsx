@@ -8,13 +8,13 @@
 import { variantCardName } from '@/utils/names';
 import { collectCache, readCache, subscribeCache, verifyCacheQr } from '@/beacon/caches';
 import { SessionExpiredError } from '@/beacon/trust';
-import { describeSeal } from '@/collection/seals';
-import { CardSeal } from '@/components/card-seal';
+import { CardSeal, SEAL_HELP } from '@/components/card-seal';
 import { HelpButton, HelpPart } from '@/components/help';
 import { useJoinWorld } from '@/components/join-world';
 import { PlayingCardView } from '@/components/playing-card';
-import { Screen, text } from '@/components/layout';
-import { Button, Panel } from '@/components/ui';
+import { DecoIcon } from '@/components/deco-icons';
+import { Badge, Badges, Screen, text } from '@/components/layout';
+import { Button, Panel, ProgressBar } from '@/components/ui';
 import { mePin, WorldMap } from '@/components/world-map';
 import { AwayBadge } from '@/components/nearby-cards';
 import { useSealFor } from '@/hooks/use-seal-for';
@@ -165,26 +165,26 @@ export default function CacheScreen() {
         {card ? (
           <View>
             <PlayingCardView card={card} width={96} dimmed={!cache.mine && cache.left === 0} onPress={() => openCard(card.id, cache.card!.variant, cache.card!.back)} />
-            {seal ? <CardSeal seal={seal} cardWidth={96} flat /> : null}
+            {seal ? <CardSeal seal={seal} cardWidth={96} flat spoken /> : null}
           </View>
         ) : null}
-        <View style={{ flex: 1, gap: 4 }}>
-          {you ? (
-            <View style={styles.badgeRow}>
-              <AwayBadge you={you} at={cache.location} />
-            </View>
-          ) : null}
+        <View style={{ flex: 1, gap: 6 }}>
           <Text style={styles.cardName}>{cardName}</Text>
-          {variant ? <Text style={text.body}>{variant.description}</Text> : null}
-          {seal ? <Text style={styles.small}>{describeSeal(seal)}</Text> : null}
-          <Text style={cache.mine ? styles.mine : styles.small}>
-            {cache.mine ? '★ You have this card.' : cache.left === 0 ? 'Empty: every card has been taken.' : `${cache.left} of ${cache.supply} left · one per player`}
-          </Text>
-          {card ? (
-            <Pressable onPress={() => openCard(card.id, cache.card!.variant, cache.card!.back)} accessibilityRole="button" hitSlop={8}>
-              <Text style={styles.link}>What’s it good for? ›</Text>
-            </Pressable>
-          ) : null}
+          {variant ? <Text style={text.small}>{variant.description}</Text> : null}
+          <Badges>
+            <AwayBadge big you={you} at={cache.location} />
+            {cache.mine ? (
+              <Badge big label="★ YOURS" color={colors.win} accessibilityLabel="You have this card" />
+            ) : (
+              <Badge big tone="fact" icon="party" label="1 each" accessibilityLabel="One card per player" />
+            )}
+          </Badges>
+          <View style={styles.supply} accessible accessibilityLabel={cache.left ? `${cache.left} of ${cache.supply} left` : 'Empty: every card has been taken'}>
+            <Text style={styles.supplyText}>
+              {cache.left} / {cache.supply}
+            </Text>
+            <ProgressBar fraction={cache.left / Math.max(1, cache.supply)} height={8} style={{ flex: 1 }} />
+          </View>
         </View>
       </Panel>
 
@@ -197,15 +197,14 @@ export default function CacheScreen() {
               <Button label="Cancel" variant="ghost" onPress={() => setScanning(false)} />
             </View>
           ) : null}
-          <Button
-            label={busy === 'locate' ? 'CHECKING YOU’RE NEARBY…' : busy === 'claim' ? 'CLAIMING…' : 'CLAIM MY CARD'}
-            sublabel={proof ? undefined : `within ${formatDistance(CLAIM_RADIUS_M)} of the cache`}
-            size="lg"
-            disabled={!!busy}
-            onPress={claim}
-          />
-          {!proof ? <Button label="Not here? Scan its code" variant="ghost" disabled={!!busy} onPress={startScan} /> : null}
-          {distance !== null && !proof ? <Text style={styles.small}>Last check: {formatDistance(distance)} away.</Text> : null}
+          <Button label={busy === 'locate' ? 'CHECKING YOU’RE NEARBY…' : busy === 'claim' ? 'CLAIMING…' : 'CLAIM MY CARD'} size="lg" disabled={!!busy} onPress={claim} />
+          {!proof ? (
+            <Pressable onPress={startScan} disabled={!!busy} accessibilityRole="button" accessibilityState={{ disabled: !!busy }} hitSlop={8} style={({ pressed }) => [styles.scan, (pressed || !!busy) && { opacity: 0.6 }]}>
+              <DecoIcon name="qr" size={20} color={colors.gold} />
+              <Text style={styles.scanText}>Scan its code</Text>
+            </Pressable>
+          ) : null}
+          {distance !== null && !proof ? <Text style={text.small}>Last check: {formatDistance(distance)} away.</Text> : null}
         </>
       ) : null}
 
@@ -225,19 +224,20 @@ function CacheHelp() {
   return (
     <HelpButton title="Card caches">
       <HelpPart title="CLAIM YOUR CARD">{`Be within ${formatDistance(CLAIM_RADIUS_M)} of the cache, or scan the code posted there. One card per player, until they run out.`}</HelpPart>
+      <HelpPart title="SEALS">{SEAL_HELP}</HelpPart>
       <HelpPart title="WHERE IT LIVES">The cache lives on a Beacon server, which hands out its cards and signs yours over to your Beacon identity, so it follows you to every device.</HelpPart>
     </HelpButton>
   );
 }
 
 const styles = StyleSheet.create({
-  link: { color: colors.gold, fontSize: 13, fontWeight: '800', marginTop: 2 },
-  small: { color: colors.textMute, fontSize: 12, lineHeight: 17 },
   ok: { color: colors.win, fontSize: 14, fontWeight: '800' },
-  mine: { color: colors.win, fontSize: 13, fontWeight: '800' },
   message: { color: colors.text, fontSize: 14, textAlign: 'center' },
   cardPanel: { flexDirection: 'row', gap: 14, alignItems: 'center' },
-  badgeRow: { flexDirection: 'row' },
+  supply: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  supplyText: { color: colors.textDim, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  scan: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10 },
+  scanText: { color: colors.textDim, fontSize: 15, fontWeight: '800' },
   cardName: { color: colors.text, fontSize: 20, ...titleStyle() },
   cameraWrap: { gap: 6 },
   camera: { height: 260, borderRadius: radius, overflow: 'hidden' },

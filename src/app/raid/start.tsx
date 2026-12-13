@@ -6,8 +6,10 @@
 import { startRaid } from '@/beacon/raids';
 import { SessionExpiredError } from '@/beacon/trust';
 import { useJoinWorld } from '@/components/join-world';
-import { PassProgress } from '@/components/raid-tile';
-import { Screen, text } from '@/components/layout';
+import { Ticket } from '@/components/deco';
+import { HelpPart } from '@/components/help';
+import { PassProgress, PassSlots, RaidHelp } from '@/components/raid-tile';
+import { Badge, Badges, Screen, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
 import { WorldMap } from '@/components/world-map';
 import { useBeacon } from '@/hooks/use-beacon';
@@ -85,29 +87,32 @@ export default function StartRaidScreen() {
     <Screen
       kicker="RAID"
       title="Start a raid"
-      intro={`Open a raid here for ${RAID_OPEN_SEC / 60} minutes. Up to ${RAID_PARTY_MAX} players nearby play short raid runs, as many as they like, to break the House together. Beat it and everyone who played gets the same card.`}
+      right={
+        <RaidHelp>
+          <HelpPart title="THE PASS">{`Starting a raid uses one pass, whether or not the House falls. The House starts at ${formatScore(raidTarget(1))} for one player.`}</HelpPart>
+        </RaidHelp>
+      }
     >
       <Panel style={styles.gap}>
-        <Text style={styles.passes}>
-          {count} raid pass{count === 1 ? '' : 'es'}
-        </Text>
+        <PassSlots passes={count} />
         <PassProgress passes={count} wins={passes?.wins ?? 0} />
-        <Text style={text.small}>
-          Starting a raid uses one pass, whether or not the House falls. The House starts at {formatScore(raidTarget(1))} for one player and grows a little with each
-          player who joins.
-        </Text>
       </Panel>
+      <Badges>
+        <Badge big tone="fact" icon="clock" label={`${MINUTES} min`} accessibilityLabel={`Open for ${MINUTES} minutes`} />
+        <Badge big tone="fact" icon="party" label={`up to ${RAID_PARTY_MAX}`} accessibilityLabel={`Up to ${RAID_PARTY_MAX} players`} />
+        <Badge big tone="fact" icon="rounds" label="1 round a run" />
+      </Badges>
 
       {count > 0 ? (
         <>
           {at ? (
             <>
-              <WorldMap center={at} zoom={16} pins={[{ id: 'raid', lat: at.lat, lng: at.lng, label: 'Raid', kind: 'raid' }]} style={{ height: 180 }} />
-              <Text style={text.small}>The raid sits in the middle of your block-sized map square, never where you stand.</Text>
-              <Button
-                label={busy === 'start' ? 'Starting…' : 'START THE RAID'}
-                sublabel="uses 1 raid pass"
-                size="lg"
+              <WorldMap center={at} zoom={16} pins={[{ id: 'raid', lat: at.lat, lng: at.lng, label: 'HERE', kind: 'raid' }]} style={{ height: 180 }} />
+              <Ticket
+                big
+                label={busy === 'start' ? 'STARTING…' : 'START THE RAID'}
+                stub="−1"
+                accessibilityLabel={busy === 'start' ? 'Starting the raid' : 'Start the raid: uses 1 raid pass'}
                 disabled={!!busy}
                 onPress={start}
               />
@@ -132,8 +137,9 @@ export default function StartRaidScreen() {
   );
 }
 
+const MINUTES = RAID_OPEN_SEC / 60;
+
 const styles = StyleSheet.create({
-  gap: { gap: 8 },
-  passes: { color: colors.gold, fontSize: 22, fontWeight: '900' },
+  gap: { gap: 10 },
   message: { color: colors.text, fontSize: 14, textAlign: 'center' },
 });

@@ -68,9 +68,9 @@ export function Diamond({ size = 6, color = colors.gold, style }: { size?: numbe
 }
 
 /** A thin bar filled to `fraction` (0..1). */
-export function ProgressBar({ fraction, color = colors.gold, height = 6 }: { fraction: number; color?: string; height?: number }) {
+export function ProgressBar({ fraction, color = colors.gold, height = 6, style }: { fraction: number; color?: string; height?: number; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[styles.track, { height }]}>
+    <View style={[styles.track, { height }, style]}>
       <View style={[styles.fill, { width: `${Math.min(1, Math.max(0, fraction)) * 100}%`, backgroundColor: color }]} />
     </View>
   );

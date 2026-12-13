@@ -138,22 +138,47 @@ export function ClockLabel({ children }: { children: string }) {
   );
 }
 
-/** A raid pass to spend: START, then how many you hold, on a gold ticket with notched ends. */
-export function Ticket({ label, count, onPress, accessibilityLabel }: { label: string; count: number; onPress: () => void; accessibilityLabel: string }) {
+/**
+ * A raid pass to spend, as a gold ticket with notched ends: what it does,
+ * then on the stub how many you hold (START 2) or what it costs (−1). `big`:
+ * the screen's main button.
+ */
+export function Ticket({
+  label,
+  stub,
+  onPress,
+  accessibilityLabel,
+  big,
+  disabled,
+}: {
+  label: string;
+  stub: string | number;
+  onPress: () => void;
+  accessibilityLabel: string;
+  big?: boolean;
+  disabled?: boolean;
+}) {
+  const textStyle = [styles.ticketText, big && styles.ticketTextBig];
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
       hitSlop={6}
-      style={({ pressed }) => [styles.ticket, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [styles.ticket, big && styles.ticketBig, disabled ? { opacity: 0.4 } : pressed && { opacity: 0.85 }]}
     >
-      <View style={[styles.notch, { left: -NOTCH / 2 }]} />
-      <DecoIcon name="ticket" size={16} color={colors.bgDeep} />
-      <Text style={styles.ticketText}>{label}</Text>
-      <View style={styles.tear} />
-      <Text style={styles.ticketText}>{count}</Text>
-      <View style={[styles.notch, { right: -NOTCH / 2 }]} />
+      <View style={[styles.notch, big && styles.notchBig, { left: -NOTCH / 2 }]} />
+      <View style={[styles.ticketMain, big && styles.ticketMainBig]}>
+        <DecoIcon name="ticket" size={big ? 22 : 16} color={colors.bgDeep} />
+        <Text style={textStyle} numberOfLines={1} adjustsFontSizeToFit>
+          {label}
+        </Text>
+      </View>
+      <View style={[styles.tear, big && styles.tearBig]} />
+      <Text style={textStyle}>{stub}</Text>
+      <View style={[styles.notch, big && styles.notchBig, { right: -NOTCH / 2 }]} />
     </Pressable>
   );
 }
@@ -186,8 +211,9 @@ export function SectionAction({ icon, label, onPress }: { icon: DecoIconName; la
 
 const ARCH = 64;
 const NOTCH = 12;
-/** A ticket's height. */
+/** A ticket's height, beside a label and as a screen's main button. */
 const TICKET = 32;
+const TICKET_BIG = 64;
 
 const styles = StyleSheet.create({
   mast: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 2 },
@@ -248,10 +274,16 @@ const styles = StyleSheet.create({
   ringText: { color: colors.text, fontSize: 11, fontWeight: '900', fontVariant: ['tabular-nums'] },
   clock: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   ticket: { flexDirection: 'row', alignItems: 'center', gap: 8, height: TICKET, paddingHorizontal: 16, backgroundColor: colors.gold, borderRadius: 2, overflow: 'hidden' },
+  ticketBig: { height: TICKET_BIG, gap: 12, paddingHorizontal: 18 },
+  ticketMain: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  ticketMainBig: { flex: 1, justifyContent: 'center', gap: 10 },
   /** The ticket's notches: bites the colour of the screen. */
   notch: { position: 'absolute', top: (TICKET - NOTCH) / 2, width: NOTCH, height: NOTCH, borderRadius: NOTCH / 2, backgroundColor: colors.bg },
+  notchBig: { top: (TICKET_BIG - NOTCH) / 2 },
   ticketText: { color: colors.bgDeep, fontSize: 13, fontWeight: '900', letterSpacing: 1.6, fontVariant: ['tabular-nums'] },
+  ticketTextBig: { fontSize: 17, letterSpacing: 2 },
   tear: { height: 20, borderLeftWidth: 1, borderStyle: 'dashed', borderColor: colors.bgDeep, opacity: 0.5 },
+  tearBig: { height: TICKET_BIG, opacity: 0.4 },
   locate: {
     position: 'absolute',
     width: 40,

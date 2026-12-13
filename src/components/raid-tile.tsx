@@ -5,11 +5,12 @@ import { useShownPlayer } from '@/hooks/use-profile';
 import { loadArea } from '@/location/area';
 import { claimRaidReward, joinedRaids, useRaidNews, useRaidPasses } from '@/storage/raids';
 import { colors, palette, radius } from '@/theme';
-import { canJoin, formatClock, RAID_PASS_MAX, raidMinutesLeft, WINS_PER_PASS, type RaidView } from '@/world';
+import { canJoin, formatClock, formatDistance, PICKUP_RADIUS_M, RAID_OPEN_SEC, RAID_PARTY_MAX, RAID_PASS_MAX, raidMinutesLeft, WINS_PER_PASS, type RaidView } from '@/world';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Badge, Tile } from './layout';
+import { HelpButton, HelpPart } from './help';
 import { Avatar } from './avatar';
 import { Distance, howFar } from './nearby-cards';
 import { ProgressBar } from './ui';
@@ -168,6 +169,34 @@ function Face({ did }: { did: string }) {
   );
 }
 
+/** The passes you hold, as ticket stubs: dashed slots, gold for each pass. */
+export function PassSlots({ passes }: { passes: number }) {
+  return (
+    <View style={styles.slots} accessible accessibilityLabel={`${passes} of ${RAID_PASS_MAX} raid passes`}>
+      {Array.from({ length: RAID_PASS_MAX }, (_, i) => (
+        <View key={i} style={[styles.slot, i < passes && styles.slotHeld]} />
+      ))}
+      <Text style={styles.slotCount}>
+        {passes} OF {RAID_PASS_MAX} PASSES
+      </Text>
+    </View>
+  );
+}
+
+/** The raid rules behind "?", on a raid and on Start a raid, with the screen's own `children` in the middle. */
+export function RaidHelp({ children }: { children?: ReactNode }) {
+  return (
+    <HelpButton title="Raids">
+      <HelpPart title="BREAK THE HOUSE">
+        {`A raid is open for ${RAID_OPEN_SEC / 60} minutes. Up to ${RAID_PARTY_MAX} players near it play raid runs (one round, every hand counts) as many as they like, and every hand knocks the House down. The House grows a little with each new player, but less than a player adds. Every raider starts with the House rule.`}
+      </HelpPart>
+      {children}
+      <HelpPart title="THE REWARD">Beat the House in time and everyone who played gets the same card, with the San Juan Islands back that only raids give.</HelpPart>
+      <HelpPart title="WHERE IT IS">{`Play within ${formatDistance(PICKUP_RADIUS_M)} of the raid. It sits in the middle of a block-sized map square, never where someone stood.`}</HelpPart>
+    </HelpButton>
+  );
+}
+
 /** Wins toward the next raid pass, as pips: the raid tile and Start a raid. */
 export function PassProgress({ passes, wins }: { passes: number; wins: number }) {
   return (
@@ -189,6 +218,10 @@ export function PassProgress({ passes, wins }: { passes: number; wins: number })
 }
 
 const styles = StyleSheet.create({
+  slots: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  slot: { width: 40, height: 24, borderRadius: 2, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.goldEdge },
+  slotHeld: { backgroundColor: colors.gold, borderColor: colors.gold, borderStyle: 'solid' },
+  slotCount: { flex: 1, textAlign: 'right', color: colors.textMute, fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
   progress: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   pips: { flexDirection: 'row', gap: 4 },
   pip: { width: 26, height: 8, borderRadius: radius, backgroundColor: colors.bgDeep, borderWidth: 1, borderColor: colors.line },
