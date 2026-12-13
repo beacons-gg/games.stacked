@@ -116,7 +116,7 @@ How players get an update:
 - The app checks for an update on every cold start, and when it returns to the foreground (at
   most every 30 minutes). It downloads in the background.
 - It never restarts mid-game. Home offers **Restart** instead.
-- The bottom of Home shows a line such as `v1.0.0 · production · update 1a2b3c4d (v1.0.3)`: the
+- The bottom of the You tab shows a line such as `v1.0.0 · production · update 1a2b3c4d (v1.0.3)`: the
   store build's version, the channel, the update and its release, so players can say what they run.
 
 To undo a bad update: `npx eas-cli@latest update:republish --branch production`, and choose the

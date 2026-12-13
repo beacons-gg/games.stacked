@@ -8,7 +8,7 @@ import { planReminders } from './plan';
 /**
  * Local notifications: scheduled on this phone, never pushed from a server,
  * so nothing about them leaves the device. Off until the player turns them
- * on (after opening a pack, or from Home). What and when: plan.ts.
+ * on (after opening a pack, or on the You tab). What and when: plan.ts.
  */
 export const notificationsSupported = true;
 

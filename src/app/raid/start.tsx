@@ -20,6 +20,7 @@ import { haptic } from '@/utils/haptics';
 import { playSound } from '@/audio/sfx';
 import { RAID_OPEN_SEC, RAID_PARTY_MAX, raidTarget, stackCell, stackLocation } from '@/world';
 import { router, useFocusEffect } from 'expo-router';
+import { openTab } from '@/utils/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
@@ -123,7 +124,7 @@ export default function StartRaidScreen() {
             size="lg"
             onPress={() => router.push({ pathname: '/run', params: { mode: saved ? 'continue' : 'new' } })}
           />
-          <Button label="Raids near you" variant="secondary" onPress={() => router.push('/discover')} />
+          <Button label="Raids near you" variant="secondary" onPress={() => openTab('/discover')} />
         </>
       )}
       {message ? <Text style={styles.message}>{message}</Text> : null}

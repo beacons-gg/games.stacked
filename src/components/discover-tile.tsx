@@ -5,7 +5,8 @@ import { DEFAULT_GAME_DATA as data } from '@/game';
 import { loadArea } from '@/location/area';
 import { loadAllCards } from '@/storage/collection';
 import { playingCardOf } from '@/world';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { openTab } from '@/utils/navigation';
 import { useCallback, useState } from 'react';
 import { Badge, Tile } from './layout';
 import { plural } from '@/utils/names';
@@ -60,7 +61,7 @@ export function DiscoverTile({ myDid }: { myDid: string | null }) {
       title="Discover"
       detail={detail}
       badge={nearby?.newCards ? <Badge label={`${nearby.newCards} NEW CARD${nearby.newCards === 1 ? '' : 'S'}`} /> : undefined}
-      onPress={() => router.push('/discover')}
+      onPress={() => openTab('/discover')}
     />
   );
 }

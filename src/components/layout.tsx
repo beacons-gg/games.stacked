@@ -14,17 +14,21 @@ import { Panel } from './ui';
 export const COLUMN = 560;
 /** The screen's padding each side. */
 export const SCREEN_PAD = 16;
+/** A tab's screen: the tab bar under it takes the bottom inset. */
+export const TAB_EDGES = ['top', 'left', 'right'] as const;
 
 /**
  * A screen: the top row (Back, and a "?" or status on the right), the title
  * with its kicker under it, the intro, then the content in one centred column.
+ * A tab's screen (`tab`) has no Back: its "?" sits beside the title, and the
+ * tab bar takes the bottom inset.
  */
 export function Screen({
   kicker,
   kickerColor = colors.gold,
   title,
   intro,
-  back = true,
+  tab,
   right,
   sticky,
   pinned,
@@ -34,7 +38,7 @@ export function Screen({
   kickerColor?: string;
   title?: string;
   intro?: ReactNode;
-  back?: boolean;
+  tab?: boolean;
   /** Top-right of the header row (a status, a small action). */
   right?: ReactNode;
   /** Under the header: stays at the top while the content scrolls, when `pinned`. */
@@ -42,27 +46,38 @@ export function Screen({
   pinned?: boolean;
   children: ReactNode;
 }) {
+  const heading =
+    kicker || title ? (
+      <View style={[styles.header, !tab && styles.underTopRow]}>
+        {title ? (
+          <Text style={text.title} accessibilityRole="header">
+            {title}
+          </Text>
+        ) : null}
+        {kicker ? <Text style={[text.kicker, { color: kickerColor }]}>{kicker}</Text> : null}
+        {intro ? <Text style={[text.body, styles.intro]}>{intro}</Text> : null}
+      </View>
+    ) : null;
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={tab ? TAB_EDGES : undefined}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" stickyHeaderIndices={sticky && pinned ? [1] : undefined}>
         <View style={styles.col}>
-          {back || right ? (
-            <View style={styles.topRow}>
-              {back ? <BackLink /> : <View />}
-              {right}
-            </View>
-          ) : null}
-          {kicker || title ? (
-            <View style={[styles.header, back || right ? styles.underTopRow : null]}>
-              {title ? (
-                <Text style={text.title} accessibilityRole="header">
-                  {title}
-                </Text>
-              ) : null}
-              {kicker ? <Text style={[text.kicker, { color: kickerColor }]}>{kicker}</Text> : null}
-              {intro ? <Text style={[text.body, styles.intro]}>{intro}</Text> : null}
-            </View>
-          ) : null}
+          {tab ? (
+            heading || right ? (
+              <View style={styles.tabTop}>
+                {heading ?? <View />}
+                {right}
+              </View>
+            ) : null
+          ) : (
+            <>
+              <View style={styles.topRow}>
+                <BackLink />
+                {right}
+              </View>
+              {heading}
+            </>
+          )}
           {sticky ? null : children}
         </View>
         {/* An array, not a fragment: stickyHeaderIndices counts the ScrollView's children, and a fragment is one. */}
@@ -210,7 +225,8 @@ const styles = StyleSheet.create({
   sticky: { backgroundColor: colors.bg, paddingVertical: 12, marginHorizontal: -SCREEN_PAD, paddingHorizontal: SCREEN_PAD },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 },
   /** The title, then its kicker close under it as a caption. */
-  header: { gap: 2, marginBottom: 2 },
+  header: { gap: 2, marginBottom: 2, flexShrink: 1 },
+  tabTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   /** Closer to the top row than the column's gap. */
   underTopRow: { marginTop: -4 },
   intro: { marginTop: 4 },

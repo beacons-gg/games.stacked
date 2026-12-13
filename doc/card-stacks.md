@@ -152,8 +152,8 @@ dropped what, in line with the duplication policy above.
   own: Home (at most every 5 minutes) and the Your shared cards screen read the
   stacks it dropped into. A card that's gone, and isn't in your own collection,
   was won; a stack that has closed was emptied, since stacks have no time limit.
-  A card you took back yourself earns nothing. No notification is sent; Home
-  shows a "Your shared cards" tile with a NEW DEALER badge.
+  A card you took back yourself earns nothing. No notification is sent; the
+  You tab shows a gold diamond, and its "Your shared cards" row a WON badge.
 - **Keepsakes can't be dropped.** Mystery and Dealer cards stay with the player
   (`isKeepsake` in src/collection/deck.ts), so neither reward can feed itself,
   and the Dealer back stays something only sharing gets you.

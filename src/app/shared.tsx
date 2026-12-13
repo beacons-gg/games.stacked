@@ -12,7 +12,7 @@ import { cardFromId, cardId } from '@/game';
 import { checkShares, markSharesSeen, shareCounts, useShares, type Share } from '@/storage/shares';
 import { DEALER_BACK } from '@/cosmetics/catalog';
 import { colors } from '@/theme';
-import { openCard } from '@/utils/navigation';
+import { openCard, useOpenOnce } from '@/utils/navigation';
 import { variantCardName } from '@/utils/names';
 import { formatDuration } from '@/world';
 import { router, useFocusEffect } from 'expo-router';
@@ -57,6 +57,7 @@ function ShareRow({ share, now }: { share: Share; now: number }) {
 }
 
 export default function SharedScreen() {
+  const open = useOpenOnce();
   const shares = useShares();
   const [now, setNow] = useState(() => Date.now());
 
@@ -97,7 +98,7 @@ export default function SharedScreen() {
           list.map((s) => <ShareRow key={s.item} share={s} now={now} />)
         )}
       </Panel>
-      <Button label="Drop a card" size="lg" onPress={() => router.push('/drop')} />
+      <Button label="Drop a card" size="lg" onPress={() => open('/drop')} />
       <Text style={text.small}>This list is kept on this phone. It checks the stacks each time you open it.</Text>
     </Screen>
   );

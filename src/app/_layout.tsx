@@ -16,6 +16,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+/** The tabs sit under every other screen, also one opened from a link or a web reload: Back and Home lead to them. */
+export const unstable_settings = { anchor: '(tabs)' };
+
 const theme = {
   ...DarkTheme,
   colors: { ...DarkTheme.colors, background: colors.bg, card: colors.bg, primary: colors.gold },

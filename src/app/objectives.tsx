@@ -20,9 +20,9 @@ import type { Seal } from '@/collection/seals';
 import { claimReward, loadBoard, type Board, type BoardEntry } from '@/storage/progress';
 import { colors, radius, rarityColors, textGlyphs, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
-import { openCard } from '@/utils/navigation';
+import { openCard, openTab, useOpenOnce } from '@/utils/navigation';
 import { formatDuration } from '@/world';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -66,16 +66,17 @@ function Row({ entry, onClaim, busy, hint }: { entry: BoardEntry; onClaim: () =>
 }
 
 /** A nudge under a daily goal that needs something first (shown until it's done). */
-function hintFor(e: BoardEntry, deckVariants: number | null): { text: string; onPress: () => void } | undefined {
+function hintFor(e: BoardEntry, deckVariants: number | null, toDrop: () => void): { text: string; onPress: () => void } | undefined {
   const r = e.def.requirement;
   if (r.type === 'variants_scored_in_run' && deckVariants !== null && deckVariants < r.distinct) {
-    return { text: `Your Arcade deck has ${deckVariants} different variant${deckVariants === 1 ? '' : 's'}. Add more in your collection ›`, onPress: () => router.push('/collection') };
+    return { text: `Your Arcade deck has ${deckVariants} different variant${deckVariants === 1 ? '' : 's'}. Add more in your collection ›`, onPress: () => openTab('/collection') };
   }
-  if (r.type === 'cards_dropped') return { text: 'Pick a spare and drop it: you also get a mystery card ›', onPress: () => router.push('/drop') };
+  if (r.type === 'cards_dropped') return { text: 'Pick a spare and drop it: you also get a mystery card ›', onPress: toDrop };
   return undefined;
 }
 
 export default function Objectives() {
+  const open = useOpenOnce();
   const [board, setBoard] = useState<Board | null>(null);
   const [won, setWon] = useState<{ name: string; cards: OwnedCard[]; seals: Seal[] } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -137,7 +138,7 @@ export default function Objectives() {
                   );
                 })}
               </View>
-              <Button label="To my deck" variant="secondary" onPress={() => router.push('/collection')} />
+              <Button label="To my deck" variant="secondary" onPress={() => openTab('/collection')} />
             </Panel>
           ) : null}
 
@@ -149,7 +150,7 @@ export default function Objectives() {
                 entry={e}
                 busy={busy}
                 onClaim={() => claim(e)}
-                hint={hintFor(e, deckVariants)}
+                hint={hintFor(e, deckVariants, () => open('/drop'))}
               />
             ))}
           </Panel>

@@ -17,13 +17,22 @@ export function HelpButton({ title, small, children }: { title: string; small?: 
       <IconButton label={`Help: ${title}`} onPress={() => setOpen(true)} small={small}>
         <Text style={styles.mark}>?</Text>
       </IconButton>
-      <Sheet visible={open} onClose={close}>
-        <Text style={text.title} accessibilityRole="header">
-          {title}
-        </Text>
+      <TitledSheet title={title} visible={open} onClose={close}>
         {children}
-      </Sheet>
+      </TitledSheet>
     </>
+  );
+}
+
+/** A sheet with a title: help, how to play. */
+export function TitledSheet({ title, visible, onClose, children }: { title: string; visible: boolean; onClose: () => void; children: ReactNode }) {
+  return (
+    <Sheet visible={visible} onClose={onClose}>
+      <Text style={text.title} accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </Sheet>
   );
 }
 

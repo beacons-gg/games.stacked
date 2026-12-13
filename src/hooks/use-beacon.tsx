@@ -57,7 +57,7 @@ const BeaconContext = createContext<BeaconContextValue | null>(null);
 
 /**
  * The player's Beacon identity for the whole app. Nothing happens until UI
- * calls `probe()` (Home does, without waiting): the Arcade never waits on
+ * calls `probe()` (the tabs do, without waiting): the Arcade never waits on
  * Beacon. On a phone, the first probe creates an identity if there is none.
  */
 export function BeaconProvider({ children }: { children: ReactNode }) {

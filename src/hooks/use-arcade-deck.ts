@@ -4,7 +4,7 @@ import { frameOfCard, loadAllCards, loadCopiesEver, subscribeCards, type OwnedCa
 import { loadDeck, loadDeckBacks, saveDeckAndBacks, subscribeDeckReplaced } from '@/storage/deck';
 import { haptic } from '@/utils/haptics';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 /**
  * The player's Arcade deck for a screen that edits it (the Collection, Card
@@ -29,13 +29,16 @@ export function useArcadeDeck({ onSwapped }: { onSwapped?: (copy: DeckCopy) => v
       loadCopiesEver().then(setCopiesEver);
     });
   }, []);
-  useFocusEffect(load);
-  // Cards can arrive while the screen is open (a Dealer copy, a backup), and a backup can bring
-  // another phone's deck: show them, and build the next edit on them.
-  useEffect(() => {
-    const stops = [subscribeCards(load), subscribeDeckReplaced(load)];
-    return () => stops.forEach((stop) => stop());
-  }, [load]);
+  // Cards can arrive while the screen is shown (a Dealer copy, a backup), and a backup can bring
+  // another phone's deck: show them, and build the next edit on them. Hidden (another tab, a
+  // screen over it), it only catches up when shown again.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+      const stops = [subscribeCards(load), subscribeDeckReplaced(load)];
+      return () => stops.forEach((stop) => stop());
+    }, [load]),
+  );
 
   const save = (next: DeckVariants, nextBacks: Record<string, string>) => {
     setDeck(next);
