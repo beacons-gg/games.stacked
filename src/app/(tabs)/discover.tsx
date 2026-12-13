@@ -180,7 +180,7 @@ function World() {
 
       <SectionLabel
         icon="raid"
-        right={passes ? <Ticket label="START" count={passes} accessibilityLabel={`Start a raid: ${plural(passes, 'pass', 'passes')}`} onPress={() => router.push('/raid/start')} /> : null}
+        right={passes ? <Ticket label="START" stub={passes} accessibilityLabel={`Start a raid: ${plural(passes, 'pass', 'passes')}`} onPress={() => router.push('/raid/start')} /> : null}
       >
         RAIDS
       </SectionLabel>

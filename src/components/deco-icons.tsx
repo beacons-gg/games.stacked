@@ -165,6 +165,36 @@ const glyphs = {
       <Path d="M9 7v10" strokeDasharray="1.6 1.6" />
     </G>
   ),
+  /** Two heads: how many players. */
+  party: (
+    <G {...line}>
+      <Circle cx={9} cy={8} r={3.2} />
+      <Path d="M3 20a6 6 0 0 1 12 0" />
+      <Path d="M15.5 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14.5a6 6 0 0 1 3.5 5.5" strokeLinecap="round" />
+    </G>
+  ),
+  /** An arrow coming round: rounds in a run. */
+  rounds: (
+    <G {...line} strokeLinecap="round">
+      <Path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+      <Path d="M18 3v4h-4" />
+    </G>
+  ),
+  /** A QR code: a cache's posted code. */
+  qr: (
+    <G {...line}>
+      <Rect x={3.5} y={3.5} width={6.5} height={6.5} />
+      <Rect x={14} y={3.5} width={6.5} height={6.5} />
+      <Rect x={3.5} y={14} width={6.5} height={6.5} />
+      <Path d="M14 14h3v3h-3zM17 17h3.5v3.5H17z" fill="currentColor" />
+    </G>
+  ),
+  /** One card: a reward. */
+  card: (
+    <G {...line}>
+      <Rect x={6} y={3} width={12} height={18} rx={1.5} />
+    </G>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type DecoIconName = keyof typeof glyphs;

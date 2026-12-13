@@ -6,11 +6,13 @@
  * card.
  */
 import { readRaid, sendPendingRaidScores, subscribeRaid } from '@/beacon/raids';
-import { HelpButton, HelpPart } from '@/components/help';
+import { DecoIcon } from '@/components/deco-icons';
+import { HelpPart } from '@/components/help';
+import { RaidHelp } from '@/components/raid-tile';
 import { mePin, WorldMap } from '@/components/world-map';
 import { AwayBadge } from '@/components/nearby-cards';
 import { usePlayerPosition } from '@/hooks/use-player-position';
-import { Badge, Screen, SectionLabel, text } from '@/components/layout';
+import { Screen, SectionLabel, text } from '@/components/layout';
 import { RevealCard } from '@/components/pack';
 import { PlayerTag } from '@/components/avatar';
 import { UpgradeChip } from '@/components/upgrade-card';
@@ -25,7 +27,7 @@ import { claimRaidReward, raidReward, seenRaidNews } from '@/storage/raids';
 import { colors, formatScore, textGlyphs, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { variantCardName } from '@/utils/names';
-import { canJoin, distanceMeters, formatClock, formatDistance, PICKUP_RADIUS_M, RAID_OPEN_SEC, RAID_PARTY_MAX, withinReach, type RaidView } from '@/world';
+import { canJoin, distanceMeters, formatClock, formatDistance, PICKUP_RADIUS_M, RAID_PARTY_MAX, withinReach, type RaidView } from '@/world';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -170,14 +172,24 @@ export default function RaidScreen() {
   };
 
   const title = raid.beaten ? 'The House is broken' : open ? 'Break the House' : 'The House won';
+  const clock = open ? formatClock(raid.endsAt - now) : 'Over';
   return (
-    <Screen kicker="RAID" title={title} right={<RaidHelp />}>
+    <Screen
+      kicker="RAID"
+      title={title}
+      right={
+        <RaidHelp>
+          <HelpPart title="THE PARTY">★ marks the player who started the raid with their pass.</HelpPart>
+        </RaidHelp>
+      }
+    >
       {/* The House: time, the totals, and where it is. */}
       <Panel style={styles.gap}>
-        <View style={styles.houseRow}>
-          <Text style={[styles.clock, !open && { color: colors.textMute }]}>{open ? formatClock(raid.endsAt - now) : 'Over'}</Text>
-          {open ? <Text style={styles.clockLabel}>left to play</Text> : null}
-          <View style={{ flex: 1 }} />
+        <View style={styles.clockBar}>
+          <View style={styles.clockRow} accessible accessibilityLabel={open ? `${clock} left to play` : clock}>
+            <DecoIcon name="clock" size={24} color={open ? colors.gold : colors.textMute} />
+            <Text style={[styles.clock, !open && { color: colors.textMute }]}>{clock}</Text>
+          </View>
           <AwayBadge you={you} at={raid.location} />
         </View>
         <View style={styles.houseRow}>
@@ -204,7 +216,7 @@ export default function RaidScreen() {
         <>
           <Button
             label={busy ? 'Checking where you are…' : inParty ? 'PLAY AGAIN' : 'JOIN THE RAID'}
-            sublabel={!joinable ? 'the party is full' : `within ${formatDistance(PICKUP_RADIUS_M)} · one round · every hand counts`}
+            sublabel={joinable ? undefined : 'the party is full'}
             size="lg"
             disabled={busy || !joinable}
             onPress={play}
@@ -230,10 +242,14 @@ export default function RaidScreen() {
         ) : (
           raid.party.map((p) => (
             <View key={p.did} style={styles.member}>
-              <View style={{ flex: 1 }}>
-                <PlayerTag did={p.did} you={p.did === myDid} style={styles.memberName} />
+              <View style={styles.memberName}>
+                <PlayerTag did={p.did} you={p.did === myDid} style={styles.memberNameText} />
+                {p.did === raid.starter ? (
+                  <Text style={styles.starter} accessibilityLabel="started it">
+                    ★
+                  </Text>
+                ) : null}
               </View>
-              {p.did === raid.starter ? <Badge label="STARTED IT" tone="mute" /> : null}
               <Text style={styles.memberScore}>
                 {formatScore(p.total)} · {p.runs} run{p.runs === 1 ? '' : 's'}
               </Text>
@@ -264,7 +280,7 @@ export default function RaidScreen() {
         <UpgradeChip upgrade={house} size={52} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.ruleName}>{house.name}</Text>
-          <Text style={text.small}>{textGlyphs(house.description)} Every raider starts with it.</Text>
+          <Text style={text.small}>{textGlyphs(house.description)}</Text>
         </View>
       </Panel>
 
@@ -278,23 +294,12 @@ export default function RaidScreen() {
   );
 }
 
-function RaidHelp() {
-  return (
-    <HelpButton title="Raids">
-      <HelpPart title="BREAK THE HOUSE">
-        {`A raid is open for ${RAID_OPEN_SEC / 60} minutes. Up to ${RAID_PARTY_MAX} players near it play short raid runs, as many as they like, and every hand knocks the House down. The House grows a little with each new player, but less than a player adds.`}
-      </HelpPart>
-      <HelpPart title="THE REWARD">Beat the House in time and everyone who played gets the same card, with the San Juan Islands back that only raids give.</HelpPart>
-      <HelpPart title="WHERE IT IS">{`Play within ${formatDistance(PICKUP_RADIUS_M)} of the raid. It sits in the middle of a block-sized map square, never where someone stood.`}</HelpPart>
-    </HelpButton>
-  );
-}
-
 const styles = StyleSheet.create({
   gap: { gap: 10 },
   houseRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   clock: { color: colors.text, fontSize: 28, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  clockLabel: { color: colors.textMute, fontSize: 12, fontWeight: '700', marginBottom: 5 },
+  clockBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  clockRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   hits: { gap: 6, marginTop: 4 },
   label: { color: colors.textMute, fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
   total: { color: colors.text, fontSize: 34, fontWeight: '900', fontVariant: ['tabular-nums'] },
@@ -302,7 +307,9 @@ const styles = StyleSheet.create({
   houseRule: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   ruleName: { color: colors.text, fontSize: 18, ...titleStyle() },
   member: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  memberName: { color: colors.text, fontSize: 14, fontWeight: '800' },
+  memberName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  memberNameText: { color: colors.text, fontSize: 14, fontWeight: '800' },
+  starter: { color: colors.gold, fontSize: 15 },
   memberScore: { color: colors.textDim, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
   hit: { color: colors.gold, fontSize: 14, fontWeight: '900', fontVariant: ['tabular-nums'] },
   message: { color: colors.text, fontSize: 14, textAlign: 'center' },

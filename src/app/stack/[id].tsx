@@ -8,7 +8,7 @@ import { announcePlaying, readStack, subscribeStack, takeCard } from '@/beacon/s
 import { SessionExpiredError } from '@/beacon/trust';
 import { playSound } from '@/audio/sfx';
 import { useJoinWorld } from '@/components/join-world';
-import { Badge, Screen, SectionLabel, text } from '@/components/layout';
+import { Badge, Badges, Screen, SectionLabel, text } from '@/components/layout';
 import { CardSeal, SEAL_HELP } from '@/components/card-seal';
 import { CardWithBack } from '@/components/card-with-back';
 import { HelpButton, HelpPart } from '@/components/help';
@@ -171,11 +171,11 @@ export default function StackScreen() {
   const pickedSeal = pickedCard && sealOf(pickedCard);
   return (
     <Screen kicker="CARD STACK" title={`${plural(n, 'card', 'cards')} to win`} right={<StackHelp />}>
-      <View style={styles.row}>
-        <AwayBadge you={you} at={stack.location} />
-        {stack.playing > 0 ? <Badge label={`${stack.playing} PLAYING NOW`} tone="win" /> : null}
-        <Text style={[text.small, { flex: 1 }]}>Clear a {PICKUP_ROUNDS}-round run to win one. First come, first served.</Text>
-      </View>
+      <Badges>
+        <AwayBadge big you={you} at={stack.location} />
+        <Badge big tone="fact" icon="rounds" label={`${PICKUP_ROUNDS} rounds`} accessibilityLabel={`Clear ${PICKUP_ROUNDS} rounds to win a card`} />
+        {stack.playing > 0 ? <Badge big tone="win" label={`${stack.playing} PLAYING NOW`} /> : null}
+      </Badges>
 
       {won ? (
         <>
@@ -214,7 +214,6 @@ export default function StackScreen() {
         <>
           <Button
             label={busy === 'locate' ? 'CHECKING YOU’RE NEARBY…' : saved ? 'CONTINUE YOUR RUN' : 'PLAY FOR A CARD'}
-            sublabel={`within ${formatDistance(PICKUP_RADIUS_M)} · clear ${PICKUP_ROUNDS} rounds, then pick one`}
             size="lg"
             disabled={!!busy}
             onPress={play}
@@ -282,7 +281,6 @@ function StackHelp() {
 
 const styles = StyleSheet.create({
   gap: { gap: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   pick: { padding: 3, borderRadius: radius, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', gap: 3 },
   official: { color: colors.gold, fontSize: 9, fontWeight: '900' },

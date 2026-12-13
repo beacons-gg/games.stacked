@@ -18,10 +18,23 @@ import { PlayingCardView } from './playing-card';
  */
 export const howFar = (distance: number, away: boolean) => `${formatDistance(distance)}${away ? ' away' : ''}`;
 
-/** A detail screen's "0.3 MI AWAY", green once the player is within reach. Nothing until their position is known. */
-export function AwayBadge({ you, at }: { you: { lat: number; lng: number } | null; at: { lat: number; lng: number } }) {
+type Point = { lat: number; lng: number };
+
+/**
+ * A detail screen's distance by a pin, from where the player last shared
+ * their position, in sage once that's within reach: the raid's "0.3 MI", or
+ * (`big`) a stack's or a cache's fact. Nothing until their position is known.
+ */
+export function AwayBadge({ you, at, big }: { you: Point | null; at: Point; big?: boolean }) {
   if (!you) return null;
-  return <Badge label={howFar(distanceMeters(you, at), true).toUpperCase()} tone={withinReach(you, at) ? 'win' : 'mute'} />;
+  const meters = distanceMeters(you, at);
+  const near = withinReach(you, at);
+  const said = `${howFar(meters, true)}${near ? ', in reach' : ''}`;
+  return big ? (
+    <Badge big icon="pin" label={formatDistance(meters)} tone="fact" color={near ? colors.win : undefined} accessibilityLabel={said} />
+  ) : (
+    <Badge icon="pin" label={formatDistance(meters).toUpperCase()} tone={near ? 'win' : 'mute'} accessibilityLabel={said} />
+  );
 }
 
 /** How far, beside a pin: sage when it's from you, muted when it's from the map's centre. */
