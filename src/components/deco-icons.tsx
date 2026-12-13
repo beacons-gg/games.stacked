@@ -77,6 +77,37 @@ const glyphs = {
       <Path d="M12 6v14" />
     </G>
   ),
+  /** A pack with a star: the Daily Pack. */
+  pack: (
+    <G {...line} strokeWidth={1.5}>
+      <Path d="M5 3h14v18H5z" />
+      <Path d="M5 7h14M5 17h14" />
+      <Path d="M12 9l1.3 2.7 3 .3-2.2 2 .6 2.9L12 15.5l-2.7 1.4.6-2.9-2.2-2 3-.3z" fill="currentColor" stroke="none" />
+    </G>
+  ),
+  /** Nested diamonds: objectives. */
+  objectives: (
+    <G {...line} strokeWidth={1.5}>
+      <Path d="M12 2.5l9.5 9.5-9.5 9.5L2.5 12z" />
+      <Path d="M12 6.5l5.5 5.5-5.5 5.5L6.5 12z" />
+      <Path d="M12 10l2 2-2 2-2-2z" fill="currentColor" />
+    </G>
+  ),
+  /** Time left, or until something is ready. */
+  clock: (
+    <G {...line} strokeWidth={2}>
+      <Circle cx={12} cy={12} r={9} />
+      <Path d="M12 7v5l3.5 2" strokeLinecap="round" />
+    </G>
+  ),
+  /** A best score. */
+  trophy: (
+    <G>
+      <Path d="M7 4h10v4a5 5 0 0 1-10 0z" fill="currentColor" />
+      <Path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" fill="none" stroke="currentColor" strokeWidth={2} />
+      <Path d="M10 14h4v3h2v3H8v-3h2z" fill="currentColor" />
+    </G>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type DecoIconName = keyof typeof glyphs;

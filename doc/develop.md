@@ -21,7 +21,7 @@ npm run build:web  # a static web export in dist/
 In a fresh clone, `npm run typecheck` needs Expo's generated types (`expo-env.d.ts`, git-ignored)
 first: `npx expo start` writes them, or `npx expo customize tsconfig.json` without starting anything.
 
-The Arcade needs nothing else. The World needs a Beacon server: without one, Home says the shared
+The Arcade needs nothing else. The World needs a Beacon server: without one, the World tab says the shared
 world can't be reached and the Arcade plays as normal.
 
 Native development builds use `expo-dev-client`. Build one locally with `npm run android` or

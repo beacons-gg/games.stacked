@@ -1,6 +1,6 @@
 import { ulid } from 'ulid';
 import { describe, expect, it } from 'vitest';
-import { challengePhase, formatAgo, formatDuration, impactShare, playerNickname, recentActivity } from '../challenges/activity';
+import { challengePhase, formatAgo, formatDuration, formatDurationShort, impactShare, playerNickname, recentActivity } from '../challenges/activity';
 import { GREAT_SHUFFLE as def } from '../challenges/definitions';
 import { summarizeChallenge, type RoomItem } from '../challenges/progress';
 
@@ -28,6 +28,10 @@ describe('formatting', () => {
     expect(formatDuration(3 * 86_400_000 + 4 * 3_600_000)).toBe('3d 4h');
     expect(formatDuration(2 * 3_600_000 + 5 * 60_000)).toBe('2h 5m');
     expect(formatDuration(30_000)).toBe('1m');
+    expect(formatDurationShort(3 * 86_400_000 + 4 * 3_600_000)).toBe('3d');
+    expect(formatDurationShort(22 * 3_600_000 + 59 * 60_000)).toBe('22h');
+    expect(formatDurationShort(59 * 60_000)).toBe('59m');
+    expect(formatDurationShort(10_000)).toBe('1m');
     expect(formatAgo(10_000)).toBe('just now');
     expect(formatAgo(5 * 60_000)).toBe('5m ago');
   });

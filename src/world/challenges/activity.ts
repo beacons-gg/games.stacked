@@ -27,6 +27,14 @@ export function formatDuration(ms: number): string {
   return `${Math.max(1, m)}m`;
 }
 
+/** A duration in its largest unit, beside a clock icon: "3d", "22h", "5m". */
+export function formatDurationShort(ms: number): string {
+  const m = Math.max(1, Math.floor(ms / 60_000));
+  if (m >= 1440) return `${Math.floor(m / 1440)}d`;
+  if (m >= 60) return `${Math.floor(m / 60)}h`;
+  return `${m}m`;
+}
+
 export function formatAgo(ms: number): string {
   if (ms < 60_000) return 'just now';
   return `${formatDuration(ms)} ago`;

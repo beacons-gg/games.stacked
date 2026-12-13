@@ -8,7 +8,7 @@ policies, and the app does the rest. Checked against Beacon 1.8.0 servers and th
 ## Principles
 
 1. **The Arcade never waits on Beacon.** Card play, scoring, saves and best scores are local.
-   Beacon is reached only at the edges of the World. When no server answers, Home says so and the
+   Beacon is reached only at the edges of the World. When no server answers, the World tab says so and the
    Arcade plays as normal.
 2. **Only Beacon's own operations.** Every World feature is a room with a policy, run with the
    seven room ops (`add`, `take`, `list`, `contribute`, `claim`, `collect`, `react`). Races, such as

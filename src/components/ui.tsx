@@ -62,6 +62,11 @@ export function Panel({ children, style }: { children: ReactNode; style?: StyleP
   );
 }
 
+/** The Deco diamond: a small square on its point, by a section label or between stats. */
+export function Diamond({ size = 6, color = colors.gold, style }: { size?: number; color?: string; style?: StyleProp<ViewStyle> }) {
+  return <View style={[{ width: size, height: size, backgroundColor: color, transform: [{ rotate: '45deg' }] }, style]} />;
+}
+
 /** A thin bar filled to `fraction` (0..1). */
 export function ProgressBar({ fraction, color = colors.gold, height = 6 }: { fraction: number; color?: string; height?: number }) {
   return (

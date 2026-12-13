@@ -149,7 +149,7 @@ dropped what, in line with the duplication policy above.
   nothing new.
 - **The Dealer back, only from sharing.** When another player wins a card you
   dropped, you get a Dealer-back copy of that card. The phone notices on its
-  own: Home (at most every 5 minutes) and the Your shared cards screen read the
+  own: while the app is open (at most every 5 minutes) and on the Your shared cards screen, it reads the
   stacks it dropped into. A card that's gone, and isn't in your own collection,
   was won; a stack that has closed was emptied, since stacks have no time limit.
   A card you took back yourself earns nothing. No notification is sent; the

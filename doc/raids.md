@@ -6,11 +6,11 @@ play quick runs together to break the House before time runs out.
 ## The loop
 
 1. **Earn a pass.** Every 3 won runs (Arcade or a community challenge; not a stack's or a raid's
-   short run) earns a raid pass. Home shows a 3-step bar toward the next pass. A player holds at most
+   short run) earns a raid pass. The World tab shows a 3-step bar toward the next pass. A player holds at most
    3 passes; wins past that fill the bar, and that pass arrives when one is used.
 2. **Start a raid.** Spending a pass opens a raid at the center of the player's map square (never
    where they stand), for 20 minutes. The pass is gone once the raid starts, beaten or not.
-3. **Find it.** Raids show on Home (a raid you're in, or one nearby), in Discover and on the map.
+3. **Find it.** Raids show on Play (a raid you're in, or one nearby, with its clock), on the World tab and on the map.
    Joining needs the same distance check as a stack. No notifications yet.
 4. **Play raid runs, as many as you like.** One round, every hand counts (no round target: the run
    ends when the hands run out), with the raid's House rule from the start. Each run is a new deal;
@@ -59,7 +59,7 @@ A raid is a room of type `raid` that only collects scores:
   `placedAt` and the durations signed into the policy.
 - **Rewards are drawn on each phone** (src/storage/raids.ts), seeded by the raid, so they match. No
   one mints reward items, so a starter can't stuff a raid with fake cards. A phone that played in a
-  raid checks it again from Home, so a raid beaten while the player was away still pays.
+  raid checks it again from Play, so a raid beaten while the player was away still pays.
 - **What Beacon can't check:** scores and the distance check, as with stacks and challenges. In co-op
   a cheater only inflates their own party's result, so it's left alone.
 
