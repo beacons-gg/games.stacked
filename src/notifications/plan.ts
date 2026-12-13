@@ -52,6 +52,6 @@ export function planReminders({ now, packReadyAt }: { now: number; packReadyAt: 
 /** The note for cards another player won from the player's drops (their Dealer copies just arrived). */
 export function wonNote(names: readonly string[]): { title: string; body: string; url: string } {
   return names.length === 1
-    ? { title: 'A card you dropped was won', body: `Someone won your ${names[0]}. Its Dealer-back copy is in your collection.`, url: '/shared' }
-    : { title: `${names.length} cards you dropped were won`, body: 'Their Dealer-back copies are in your collection.', url: '/shared' };
+    ? { title: 'A card you left in a stack was won', body: `Someone won your ${names[0]}. Its Dealer-back copy is in your collection.`, url: '/shared' }
+    : { title: `${names.length} cards you left in stacks were won`, body: 'Their Dealer-back copies are in your collection.', url: '/shared' };
 }

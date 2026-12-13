@@ -9,7 +9,7 @@ import { DAILY_PACK, REWARD_PACK, REWARD_RARE_PACK } from '@/collection/packs';
 import { Badge, Screen, SectionLabel, text } from '@/components/layout';
 import { CardViewer } from '@/components/card-viewer';
 import { DeckSwapSheet } from '@/components/deck-swap';
-import { backName, DEALER_BACK, DEFAULT_BACK, frameFor, nextFrame, normalizeBack } from '@/cosmetics/catalog';
+import { backName, DEALER_BACK, DEFAULT_BACK, frameFor, getCosmetic, nextFrame, normalizeBack } from '@/cosmetics/catalog';
 import { Button, Panel } from '@/components/ui';
 import { UpgradeChip } from '@/components/upgrade-card';
 import { cardFromId, cardLabel, DEFAULT_GAME_DATA as data, getVariant } from '@/game';
@@ -140,13 +140,12 @@ export default function CardDetails() {
           />
           {entry.droppable.length ? (
             <Button
-              label="Drop a copy on the map"
-              sublabel={entry.copies > 1 ? `you have ${entry.copies}: share a spare` : 'someone nearby can win it'}
+              label="Leave it for another player"
               variant="secondary"
               onPress={() => router.push({ pathname: '/drop', params: { card: playing.id, variant: variant.id, back } })}
             />
           ) : back === DEALER_BACK ? (
-            <Text style={text.small}>Dealer cards are a thank-you for sharing, so they stay with you: they can’t be dropped.</Text>
+            <Text style={text.small}>Dealer cards are a thank-you for sharing, so they stay with you.</Text>
           ) : null}
           {note ? <Text style={text.note}>{note}</Text> : null}
           {otherBacks.map((o) => (
@@ -164,9 +163,7 @@ export default function CardDetails() {
             {variant.name} cards come from packs, objective rewards, and sometimes community challenges and card caches in the World.
           </Text>
           {back !== DEFAULT_BACK ? (
-            <Text style={text.small}>
-              {backName(back)} backs: about 1 in 6 daily-pack and objective cards. Your first drop in a stack also earns an {backName(back)} copy of that card.
-            </Text>
+            <Text style={text.small}>{getCosmetic(back)?.description}</Text>
           ) : null}
           {odds.map((o) => (
             <View key={o.name} style={styles.row}>

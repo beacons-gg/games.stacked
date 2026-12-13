@@ -51,7 +51,7 @@ hand's value, and the cards you've selected scored step by step.
 - **Community challenges.** Everyone plays the same seeded deck, so scores are comparable.
   Finished runs add to a live shared total, and when it reaches the goal everyone who took part
   can claim a card, while they last.
-- **Stacks.** Drop a spare card on the map. Players nearby win a card from the stack by playing a
+- **Stacks.** Leave a spare card on the map. Players nearby win a card from the stack by playing a
   short run.
 - **Card caches.** Real places hold a small supply of cards: one per player, while they last.
 - **Raids.** Up to six players at one place play quick runs together to break the House before time

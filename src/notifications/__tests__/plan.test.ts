@@ -30,6 +30,6 @@ describe('reminders', () => {
 
   it('names one won card, counts several', () => {
     expect(wonNote(['Foil 7♥']).body).toContain('Foil 7♥');
-    expect(wonNote(['a', 'b', 'c']).title).toBe('3 cards you dropped were won');
+    expect(wonNote(['a', 'b', 'c']).title).toBe('3 cards you left in stacks were won');
   });
 });

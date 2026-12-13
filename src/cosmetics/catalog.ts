@@ -80,7 +80,7 @@ export const COSMETICS: readonly Cosmetic[] = [
     id: 'back-deco',
     kind: 'back',
     name: 'Art Deco',
-    description: 'A brass sunburst and stepped arch. About 1 in 6 daily-pack and objective cards, and your first drop in a stack earns an Art Deco copy of that card.',
+    description: 'A brass sunburst and stepped arch. About 1 in 6 daily-pack and objective cards, and the first card you leave in a stack earns an Art Deco copy of it.',
     rarity: 'epic',
     order: 2,
     sources: [
@@ -93,7 +93,7 @@ export const COSMETICS: readonly Cosmetic[] = [
     id: 'back-dealer',
     kind: 'back',
     name: 'Dealer',
-    description: 'A fan of cards and a chip on garnet. Only for sharing: when another player wins a card you dropped, you get a Dealer copy of it.',
+    description: 'A fan of cards and a chip on garnet. Only for sharing: when another player wins a card you left in a stack, you get a Dealer copy of it.',
     rarity: 'legendary',
     order: 3,
     sources: [{ type: 'shared' }],

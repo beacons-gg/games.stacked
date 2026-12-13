@@ -193,7 +193,7 @@ export default function Collection() {
             <SetList sets={back ? sets.filter((s) => s.back === back) : sets} entries={entries} cardGrid={cardGrid} />
           ) : flat ? (
             <Panel style={styles.gap}>
-              {shown === 'spares' ? <Button label="Drop a spare on the map" sublabel="a player near you can win it" variant="secondary" onPress={() => router.push('/drop')} /> : null}
+              {shown === 'spares' ? <Button label="Leave a spare for another player" variant="secondary" onPress={() => router.push('/drop')} /> : null}
               {flat.length ? <FlatGrid entries={flat} viewKey={`${shown}:${back}`} tile={ownedTile} /> : <Text style={text.small}>Nothing here with this back yet.</Text>}
             </Panel>
           ) : (
@@ -403,8 +403,8 @@ function CollectionHelp() {
         sets you’ve started; Sets lists them all, closest to complete first. Tap a set there to see its cards and what’s missing.
       </HelpPart>
       <HelpPart title="✦ WORLD CARDS">World cards follow your Beacon identity to any device. The rest stay on this one.</HelpPart>
-      <HelpPart title="FRAMES">Collect 5 copies of a card for a silver frame, 10 for gold. Dropping spares never takes a frame away.</HelpPart>
-      <HelpPart title="SPARES">Extra copies you can drop in a stack on the map, for a player near you to win.</HelpPart>
+      <HelpPart title="FRAMES">Collect 5 copies of a card for a silver frame, 10 for gold. Leaving spares never takes a frame away.</HelpPart>
+      <HelpPart title="SPARES">Extra copies you can leave in a stack on the map, for a player near you to win.</HelpPart>
     </HelpButton>
   );
 }

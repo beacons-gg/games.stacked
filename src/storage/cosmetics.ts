@@ -19,7 +19,7 @@ const giftCard = (card: { rank: Rank; suit: Suit; variant: string }, now: number
   variant: card.variant,
   back: 'back-deco',
   room: '',
-  source: 'First drop, thank you',
+  source: 'First card shared, thank you',
   minter: '',
   acquiredAt: now,
 });

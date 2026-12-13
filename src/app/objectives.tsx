@@ -97,7 +97,7 @@ function hintFor(e: BoardEntry, deckVariants: number | null, toDrop: () => void)
   if (r.type === 'variants_scored_in_run' && deckVariants !== null && deckVariants < r.distinct) {
     return { text: `Your Arcade deck has ${deckVariants} different variant${deckVariants === 1 ? '' : 's'}. Add more in your collection ›`, onPress: () => openTab('/collection') };
   }
-  if (r.type === 'cards_dropped') return { text: 'Pick a spare and drop it: you also get a mystery card ›', onPress: toDrop };
+  if (r.type === 'cards_dropped') return { text: 'Pick a spare and leave it in a stack: you also get a mystery card ›', onPress: toDrop };
   return undefined;
 }
 

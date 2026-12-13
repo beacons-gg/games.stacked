@@ -15,7 +15,7 @@ import { CardSeal } from '@/components/card-seal';
 import { CardWithBack } from '@/components/card-with-back';
 import { backName } from '@/cosmetics/catalog';
 import { openCard, useOpenOnce } from '@/utils/navigation';
-import { variantCardName } from '@/utils/names';
+import { plural, variantCardName } from '@/utils/names';
 import { Screen, SectionLabel, text } from '@/components/layout';
 import { Button, Panel } from '@/components/ui';
 import { WorldMap } from '@/components/world-map';
@@ -106,7 +106,7 @@ export default function DropScreen() {
 
   if (done) {
     return (
-      <Screen kicker="DROPPED" title={done.result.placed ? 'You started a stack' : 'It’s in the stack'}>
+      <Screen kicker="THE WORLD" title={done.result.placed ? 'You started a stack' : 'It’s in the stack'}>
         <Panel style={styles.gap}>
           <Text style={text.body}>
             {done.name} is in the stack {done.result.placed ? 'you just started ' : ''}near you. Anyone close by can win it by clearing a short run.
@@ -114,7 +114,7 @@ export default function DropScreen() {
           {done.reward?.mystery ? (
             <MysteryReveal card={done.reward.mystery} />
           ) : done.reward ? (
-            <Text style={text.small}>You’ve dropped this card before, so no mystery card this time.</Text>
+            <Text style={text.small}>You’ve left this card before, so no mystery card this time.</Text>
           ) : null}
           {done.goals.length ? (
             <Pressable onPress={() => open('/objectives')} accessibilityRole="button" hitSlop={8}>
@@ -134,7 +134,7 @@ export default function DropScreen() {
             </Pressable>
           ) : null}
           <Button label="OPEN THE STACK" size="lg" onPress={() => router.replace({ pathname: '/stack/[id]', params: { id: done.result.stackId } })} />
-          <Button label="Drop another" variant="secondary" onPress={() => setDone(null)} />
+          <Button label="Leave another" variant="secondary" onPress={() => setDone(null)} />
           {done.reward && !done.reward.dealerGiven ? (
             <Text style={text.small}>When another player wins it, you get a Dealer-back copy of it. Only sharing earns the Dealer back.</Text>
           ) : null}
@@ -157,7 +157,7 @@ export default function DropScreen() {
 
   const drop = async () => {
     if (!entry || !spot) return;
-    const wallet = await joinWorld('then drop your card');
+    const wallet = await joinWorld('then leave your card');
     if (!wallet) return;
     setBusy('drop');
     setMessage(null);
@@ -169,7 +169,7 @@ export default function DropScreen() {
       playSound('contribute');
       const [reward, goals] = await Promise.all([recordDrop(result.item, result.stackId, copy).catch(() => null), recordProgress({ type: 'card_dropped' })]);
       const gift = await giftFirstDrop(copy);
-      // "Drop another" picks from what's left: the copy just dropped is gone, and one left is now the last.
+      // "Leave another" picks from what's left: the copy just dropped is gone, and one left is now the last.
       await loadCards();
       setDone({ result, name: nameOf(entry), gift, reward, goals: goals.map((d) => d.name) });
       setChosen(null);
@@ -188,13 +188,13 @@ export default function DropScreen() {
   return (
     <Screen
       kicker="THE WORLD"
-      title="Drop a card"
-      intro="Leave a spare card in a stack near you for another player to win. Every card you drop earns a mystery card, and when someone wins it you get a Dealer-back copy."
+      title="Leave a card"
+      intro="Leave a spare card in a stack near you for another player to win. Each card you leave earns a mystery card the first time, and when someone wins it you get a Dealer-back copy."
     >
       {counts.dropped ? (
         <Pressable onPress={() => open('/shared')} accessibilityRole="button" hitSlop={8}>
           <Text style={styles.link}>
-            Your shared cards: {counts.dropped} dropped, {counts.won} won by other players ›
+            Cards you’ve shared: {counts.dropped} · {counts.won} won by other players ›
           </Text>
         </Pressable>
       ) : null}
@@ -208,8 +208,8 @@ export default function DropScreen() {
             <Text style={styles.cardName}>{nameOf(entry)}</Text>
             <Text style={text.small}>{backName(entry.back)} back: it goes with the card.</Text>
             <Text style={text.small}>
-              You have {entry.copies} cop{entry.copies === 1 ? 'y' : 'ies'}
-              {entry.droppable.length < entry.copies ? `, ${entry.droppable.length} you can drop` : ''}.
+              You have {plural(entry.copies, 'copy', 'copies')}
+              {entry.droppable.length < entry.copies ? `, ${entry.droppable.length} you can leave` : ''}.
             </Text>
             {lastInDeck ? <Text style={styles.warn}>It’s your only copy, so it leaves your Arcade deck.</Text> : null}
             <Pressable onPress={() => setChosen(null)} accessibilityRole="button" hitSlop={8}>
@@ -219,12 +219,12 @@ export default function DropScreen() {
         </Panel>
       ) : (
         <>
-          <SectionLabel right={entries ? `${entries.length} you can drop` : undefined}>YOUR CARDS</SectionLabel>
+          <SectionLabel right={entries ? `${entries.length} you can leave` : undefined}>YOUR CARDS</SectionLabel>
           <Panel style={styles.gap}>
             {entries === null ? (
               <Text style={text.small}>…</Text>
             ) : entries.length === 0 ? (
-              <Text style={text.small}>Nothing to drop yet. Daily-pack, objective and stack cards can be dropped; challenge and cache rewards, and cards earned by sharing, stay with you.</Text>
+              <Text style={text.small}>Nothing to leave yet. Daily-pack, objective and stack cards can go in a stack; challenge and cache rewards, and cards earned by sharing, stay with you.</Text>
             ) : (
               <View style={styles.grid}>
                 {entries.map((e) => (
@@ -252,7 +252,7 @@ export default function DropScreen() {
             <>
               <WorldMap center={stackAt} zoom={16} pins={[{ id: 'stack', lat: stackAt.lat, lng: stackAt.lng, label: 'Stack', kind: 'stack' }]} style={{ height: 180 }} />
               <Button
-                label={busy === 'drop' ? 'Dropping…' : 'DROP IT HERE'}
+                label={busy === 'drop' ? 'Leaving it…' : 'LEAVE IT HERE'}
                 size="lg"
                 disabled={!!busy}
                 onPress={drop}

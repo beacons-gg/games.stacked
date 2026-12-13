@@ -98,7 +98,7 @@ export default function StackScreen() {
           <CardWithBack card={playingCardOf(taken.card)} width={120} back={taken.card.back} onPress={() => details(taken)} />
           <Text style={styles.cardName}>{nameOf(taken)}</Text>
           <Text style={[text.body, { textAlign: 'center' }]}>
-            It’s in your collection and can go in your Arcade deck. Got a spare? Drop it in a stack for someone else.
+            It’s in your collection and can go in your Arcade deck. Got a spare? Leave it in a stack for someone else.
           </Text>
           <Button label="SEE WHAT IT’S GOOD FOR" size="lg" onPress={() => details(taken)} style={{ alignSelf: 'stretch' }} />
           <Button label="Your collection" variant="secondary" onPress={() => openTab('/collection')} style={{ alignSelf: 'stretch' }} />
@@ -115,7 +115,7 @@ export default function StackScreen() {
             ? 'Opening the stack…'
             : stack === 'offline'
               ? 'Can’t reach the shared world right now.'
-              : 'Someone took the last card, so the stack is gone. Drop a spare card nearby to start a new one.'}
+              : 'Someone took the last card, so the stack is gone. Leave a spare card nearby to start a new one.'}
         </Text>
       </Screen>
     );
@@ -272,7 +272,7 @@ function StackTile({ c, seal, picked, onPress }: { c: StackCard; seal: Seal | nu
 function StackHelp() {
   return (
     <HelpButton title="Card stacks">
-      <HelpPart title="WIN A CARD">{`Spare cards players dropped near here. Clear a ${PICKUP_ROUNDS}-round run within ${formatDistance(PICKUP_RADIUS_M)} of the stack, then pick any card still in it. First come, first served.`}</HelpPart>
+      <HelpPart title="WIN A CARD">{`Spare cards players left near here. Clear a ${PICKUP_ROUNDS}-round run within ${formatDistance(PICKUP_RADIUS_M)} of the stack, then pick any card still in it. First come, first served.`}</HelpPart>
       <HelpPart title="SEALS">{`${SEAL_HELP} ★: an official card, from a challenge or a cache. Tap a card to see what it does.`}</HelpPart>
       <HelpPart title="WHERE IT IS">Stacks sit in the middle of a block-sized map square, never where someone stood. They live on a Beacon server; when the last card is taken, the stack closes.</HelpPart>
     </HelpButton>
