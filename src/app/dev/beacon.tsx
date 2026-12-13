@@ -6,12 +6,11 @@
 import { platformKeyStore, usesPassphraseVault } from '@/beacon/key-store';
 import { runSmoke, type SmokeStep } from '@/beacon/smoke';
 import { WORLD_CONFIG } from '@/world/config';
-import { HOME } from '@/utils/navigation';
+import { goBack } from '@/utils/navigation';
 import { Button, Panel } from '@/components/ui';
 import { colors, monoFont } from '@/theme';
 import { isWrongPassphrase, loadOrCreateWallet, passphraseVault } from '@beaconsgg/client-sdk';
 import type { Wallet } from '@beaconsgg/identity';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -73,7 +72,7 @@ export default function BeaconSmoke() {
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.col}>
-          <Button label="‹ Back" variant="ghost" onPress={() => router.replace(HOME)} />
+          <Button label="‹ Back" variant="ghost" onPress={goBack} />
           <Text style={styles.title}>Beacon smoke test</Text>
           <Text style={styles.dim}>
             Platform: {Platform.OS}. Identity: {usesPassphraseVault ? 'passphrase vault (web)' : 'secure store (native)'}.

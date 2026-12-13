@@ -37,7 +37,7 @@ import { notDrivingToday, setNotDrivingToday } from '@/storage/street';
 import { colors, formatScore, rarityColors, textGlyphs, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { variantCardName } from '@/utils/names';
-import { goBack, HOME } from '@/utils/navigation';
+import { goBack, goHome } from '@/utils/navigation';
 import {
   bestHandType,
   blocksInView,
@@ -67,7 +67,7 @@ import {
   type StreetFix,
 } from '@/world';
 import { decode } from '@beaconsgg/geo';
-import { router, useIsFocused } from 'expo-router';
+import { useIsFocused } from 'expo-router';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -210,7 +210,7 @@ export default function StreetDealScreen() {
         {playing ? <SpecialCardRow data={data} upgrades={run.upgrades} scoring={scoring} size={slot} star infoHeight={16} /> : null}
 
         {over ? (
-          <Button label="Home" variant="secondary" onPress={() => router.replace(HOME)} />
+          <Button label="Home" variant="secondary" onPress={goHome} />
         ) : playing ? (
           <View style={styles.actions}>
             <Button label="‹ MAP" variant="secondary" style={{ flex: 1 }} disabled={deal.busy} onPress={backToStreet} />
@@ -234,7 +234,7 @@ export default function StreetDealScreen() {
             now={now}
             onKeep={deal.keep}
             onClose={closeEnd}
-            onHome={() => router.replace(HOME)}
+            onHome={goHome}
           />
         ) : null}
         <ObjectiveToast def={deal.objectiveDone[0]} onDone={deal.dismissObjective} />
