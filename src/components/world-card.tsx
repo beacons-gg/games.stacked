@@ -1,4 +1,6 @@
+import { openPayout } from './challenge-runs';
 import { useBeacon } from '@/hooks/use-beacon';
+import { usePlayerDid } from '@/hooks/use-player-did';
 import { useChallenge } from '@/hooks/use-challenge';
 import { useBlockedPlayers } from '@/storage/blocked';
 import { colors, formatScore } from '@/theme';
@@ -8,6 +10,7 @@ import {
   formatDuration,
   formatDurationShort,
   isTaking,
+  playerPayout,
   playingCardOf,
   recentActivity,
   type ChallengeDefinition,
@@ -72,16 +75,17 @@ function LiveChallengeCard({ def }: { def: ChallengeDefinition }) {
  * when there's news (claim your card, the stretch goal, opens in).
  */
 export function MonthChallenge({ def, now }: { def: ChallengeDefinition; now: number }) {
-  const did = useBeacon().wallet?.account.did ?? null;
+  const did = usePlayerDid();
   const focused = useIsFocused();
   const open = challengePhase(def, null, now).kind === 'open';
   // Play stays mounted under every other screen: follow the room only while it's on top.
-  const live = useChallenge(focused && open ? def : undefined, did);
+  const live = useChallenge(focused && open ? def : undefined, did ?? null);
   // By its dates until the room answers, then the room's own: it can close early.
   const phase = challengePhase(def, open ? live.progress : null, now);
   const taking = isTaking(phase);
   const me = live.progress?.me;
-  const claim = !!me?.canCollect;
+  // The same rule as the challenge screen's: a card to claim opens the payout.
+  const claim = playerPayout(live.progress, did)?.kind === 'claim';
   // Open, its time left is the section's clock; anything else is news for the badge.
   const news = !open || (live.state === 'live' && phase.kind !== 'open');
   const status = claim ? { label: 'CLAIM YOUR CARD', tone: 'gold' as const } : news ? challengeStatus(phase, live.progress) : null;
@@ -100,7 +104,7 @@ export function MonthChallenge({ def, now }: { def: ChallengeDefinition; now: nu
         value={<PlayingCardView card={playingCardOf(def.rewards[0].card)} width={30} />}
         accent={claim ? colors.gold : undefined}
         status={['community challenge', status?.label.toLowerCase()].filter(Boolean).join(', ')}
-        onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: def.id } })}
+        onPress={() => (claim ? openPayout(def.id) : router.push({ pathname: '/challenge/[id]', params: { id: def.id } }))}
       >
         {open ? <ChallengeProgress live={live} phase={phase} compact aside={aside} /> : null}
       </Tile>

@@ -21,6 +21,11 @@ export function backToChallenge(id: string) {
   router.dismissTo({ pathname: '/challenge/[id]', params: { id } });
 }
 
+/** The challenge's payout ("The house pays out"): its card to claim, or to play for. */
+export function openPayout(id: string) {
+  router.push({ pathname: '/payout/[id]', params: { id } });
+}
+
 /** A button's sublabel beside its pips: "2 of 3 runs left today", or when the next runs come. */
 export function runsLeftWords(runs: RunsLeft): string {
   return runs.left
