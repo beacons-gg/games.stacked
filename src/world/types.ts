@@ -57,6 +57,13 @@ export interface ChallengeDefinition {
     metric: 'run_total_score';
     /** Not enforceable by policy yet (beacons-gg/beacon.server#4); honest clients respect it. */
     maxRunsPerPlayer: number | null;
+    /**
+     * Challenge runs a player may start each day (local midnight to midnight); a run is used when
+     * it starts. Kept by the app, not the server (beacon.server#4). Omit for no limit.
+     */
+    runsPerDay?: number;
+    /** The lowest score a run needs to count. The room refuses lower ones (`accept.minLevels`). */
+    minScore?: number;
   };
 
   /**

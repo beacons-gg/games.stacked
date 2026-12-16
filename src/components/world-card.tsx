@@ -7,6 +7,7 @@ import {
   challengePhase,
   formatDuration,
   formatDurationShort,
+  isTaking,
   playingCardOf,
   recentActivity,
   type ChallengeDefinition,
@@ -78,7 +79,7 @@ export function MonthChallenge({ def, now }: { def: ChallengeDefinition; now: nu
   const live = useChallenge(focused && open ? def : undefined, did);
   // By its dates until the room answers, then the room's own: it can close early.
   const phase = challengePhase(def, open ? live.progress : null, now);
-  const taking = phase.kind === 'open' || phase.kind === 'goal-reached';
+  const taking = isTaking(phase);
   const me = live.progress?.me;
   const claim = !!me?.canCollect;
   // Open, its time left is the section's clock; anything else is news for the badge.

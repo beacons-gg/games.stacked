@@ -28,7 +28,7 @@ if (SERVER && !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(SERVER)) {
 if (SERVER) process.env.EXPO_PUBLIC_BEACON_SERVERS = SERVER;
 
 describe.skipIf(!SERVER)('challenge layer against a live Beacon server', async () => {
-  const { GREAT_SHUFFLE, summarizeChallenge } = await import('@/world');
+  const { GREAT_SHUFFLE, contributionItem, roomId, summarizeChallenge } = await import('@/world');
   const { challengePlacement } = await import('../placement');
   const { getBeacon } = await import('../client');
   const ops = await import('../challenges');
@@ -128,6 +128,24 @@ describe.skipIf(!SERVER)('challenge layer against a live Beacon server', async (
     expect(summarizeChallenge(later, (await ops.readChallengeRoom(later))!.state).upcoming).toBe(true);
     await recordChallengeRun(later, { id: 'run-early', totalScore: 10 });
     await expect(ops.sendContribution(later, alice, 'run-early')).rejects.toThrow(/hasn.t started|phase/);
+  });
+
+  it('refuses a run under the minimum score (server-enforced)', async () => {
+    const strict = { ...def, id: `test-${ulid()}`, room: { ...def.room, unique: ulid() }, contribution: { ...def.contribution, minScore: 2500 } };
+    const { client, servers } = await getBeacon();
+    expect((await client.placeRoom(servers[0].origin, createWallet(), challengePlacement(strict, createWallet()))).ok).toBe(true);
+    // The app won't send it…
+    await recordChallengeRun(strict, { id: 'run-low', totalScore: 2499 });
+    await expect(ops.sendContribution(strict, alice, 'run-low')).rejects.toThrow(/under 2,500/);
+    // …and the room refuses it from any client.
+    const unique = ulid();
+    const { birth, match } = contributionItem(strict, { id: 'run-low', totalScore: 2499 });
+    const item = { unique, birth, match, mintedBy: signItemProvenance({ unique, birth }, walletMinter(alice)) };
+    const raw = await client.sendOp(servers[0].origin, alice, roomId(strict.room), 'contribute', { item }, ulid());
+    expect(raw).toMatchObject({ ok: false, error: 'denied' });
+    expect((await ops.readChallengeRoom(strict))!.state.contents ?? []).toHaveLength(0);
+    await recordChallengeRun(strict, { id: 'run-ok', totalScore: 2500 });
+    expect((await ops.sendContribution(strict, alice, 'run-ok')).status).toBe('confirmed');
   });
 
   it('delivers live updates', async () => {

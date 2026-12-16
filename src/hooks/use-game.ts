@@ -17,6 +17,7 @@ import { router } from 'expo-router';
 import { recordProgress } from '@/storage/progress';
 import type { ObjectiveDefinition } from '@/progress/objectives';
 import { challengeRunOptions, getChallenge, stackIdOfRun, pickupRun, raidIdOfRun, raidRun } from '@/world';
+import { startChallengeRun } from '@/storage/challenge-starts';
 import { nextAttempt, queueRaidScore, recordWinForPass } from '@/storage/raids';
 import { recordStackWin } from '@/storage/stack-wins';
 import { playSound, preloadSounds } from '@/audio/sfx';
@@ -70,6 +71,12 @@ async function freshRun(challengeId: string | undefined): Promise<RunState> {
   }
 }
 
+/** Whether a fresh run may start: a challenge with runs a day uses one now, if today has one left. */
+async function mayStart(run: RunState): Promise<boolean> {
+  const def = run.challenge ? getChallenge(run.challenge.id) : undefined;
+  return !def?.contribution.runsPerDay || startChallengeRun(def, run.id, run.stats.startedAt);
+}
+
 const isOver = (r: RunState) => r.phase === 'won' || r.phase === 'lost';
 
 /** Record a finished run (profile stats; a challenge run becomes a local draft contribution). */
@@ -103,6 +110,8 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
   const [run, setRun] = useState<RunState | null>(null);
   const { selected, setSelected, toggle: toggleCard, clear: clearSelection } = useSelection(data.rules.maxCardsPerPlay);
   const [runEnd, setRunEnd] = useState<RunEnd | null>(null);
+  /** A new challenge run was asked for, but today's runs are used up. */
+  const [outOfRuns, setOutOfRuns] = useState(false);
   /** Bonus cards on offer that the player had never met. */
   const [freshOffer, setFreshOffer] = useState<string[]>([]);
   const objectives = useObjectiveQueue();
@@ -119,9 +128,16 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
       const saved = mode0.current === 'continue' ? await loadRun(slot) : null;
       const next = saved ?? (await freshRun(challengeId));
       if (cancelled) return;
+      if (!saved && !(await mayStart(next))) {
+        if (!cancelled) setOutOfRuns(true);
+        return;
+      }
+      // A run that used one of the day's runs is kept, even if the screen has gone meanwhile.
+      const saving = saved ? null : saveRun(next, slot);
+      if (cancelled) return;
       setRun(next);
-      if (!saved) {
-        await saveRun(next, slot);
+      if (saving) {
+        await saving;
         if (!cancelled) router.setParams({ mode: 'continue' });
       }
       if (next.offer) {
@@ -226,9 +242,19 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
     [run, commit],
   );
 
+  // One restart at a time: a double tap must not use two of the day's challenge runs.
+  const restarting = useRef(false);
   const restart = useCallback(async () => {
-    setRunEnd(null);
-    commit(await freshRun(challengeId));
+    if (restarting.current) return;
+    restarting.current = true;
+    try {
+      const next = await freshRun(challengeId);
+      if (!(await mayStart(next))) return setOutOfRuns(true);
+      setRunEnd(null);
+      commit(next);
+    } finally {
+      restarting.current = false;
+    }
   }, [commit, challengeId]);
 
   const preview = useMemo(
@@ -258,5 +284,6 @@ export function useGame(mode: 'new' | 'continue', challengeId?: string) {
     skipAnimation,
     pickUpgrade,
     restart,
+    outOfRuns,
   };
 }

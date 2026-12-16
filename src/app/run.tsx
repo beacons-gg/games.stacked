@@ -1,4 +1,5 @@
 import { ContributeAction } from '@/components/contribute-action';
+import { OutOfRuns } from '@/components/challenge-runs';
 import { StackRunAction } from '@/components/stack-run-action';
 import { RaidRunAction } from '@/components/raid-run-action';
 import { HandGuide } from '@/components/hand-guide';
@@ -83,6 +84,8 @@ export default function RunScreen() {
   }, []);
   const { run, data, scoring, selected } = game;
 
+  // Asked for a challenge run with none left today (even from a finished run's results).
+  if (game.outOfRuns && challenge) return <OutOfRuns def={challenge} />;
   if (!run) return <View style={styles.safe} />;
 
   const wide = width >= WIDE;

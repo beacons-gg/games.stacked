@@ -12,9 +12,11 @@ import {
 } from '@/storage/collection';
 import {
   ALL_CHALLENGES,
+  belowMinimumMessage,
   contributionItem,
   poolItems,
   roomId,
+  scoreCounts,
   WORLD_CONFIG,
   type ChallengeDefinition,
   type ChallengeRoomState,
@@ -89,6 +91,7 @@ async function sendOnce(def: ChallengeDefinition, wallet: Wallet, runId: string)
   const saved = (await loadContributions(def.id)).find((c) => c.runId === runId);
   if (!saved) throw new Error('That run isn’t recorded on this device.');
   if (saved.status === 'confirmed') return saved;
+  if (!scoreCounts(def, saved.score)) throw new Error(belowMinimumMessage(def));
   const { client, origin, id } = await locate(def);
 
   let next = saved;

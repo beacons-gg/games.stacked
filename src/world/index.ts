@@ -5,6 +5,7 @@ export * from './challenges/game-config';
 export * from './challenges/policy';
 export * from './challenges/progress';
 export * from './challenges/activity';
+export * from './challenges/daily';
 export * from './geo';
 export * from './caches';
 export * from './stacks';
