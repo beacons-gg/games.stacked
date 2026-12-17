@@ -57,12 +57,18 @@ it, but players can still restore the cards they claimed there.
 ## Card caches
 
 A cache is a room of type `cache` at a real place, with a supply of cards: one per player, while
-they last. Players find caches by position, so adding caches needs no app update. Choose the spots
-in `scripts/world/caches.beta.ts`, then:
+they last. Players find caches by position, so adding caches needs no app update. The spots are in
+`scripts/world/caches/`, a list per region, each cache with its place and its card. Check where the
+new ones are, then place them:
 
 ```bash
+npx tsx scripts/world/place-caches.ts https://beacon.example.org --check
 npx tsx scripts/world/place-caches.ts https://beacon.example.org
 ```
+
+Both refuse a list with a repeated id, an impossible coordinate, a 7 (those are challenge rewards) or
+two caches less than 6 miles apart, close enough to claim both from one spot. `--check` places
+nothing: it prints the place the server's geocoder finds for each cache not yet placed.
 
 The script uses the operator key and skips caches it already placed. It writes
 `.expo/caches.<host>.qr.html`, one QR code per cache, signed by the operator, to print and post at
