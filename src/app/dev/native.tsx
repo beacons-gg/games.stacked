@@ -8,7 +8,8 @@ import { Button, Panel } from '@/components/ui';
 import { WorldMap } from '@/components/world-map';
 import { colors } from '@/theme';
 import { goBack } from '@/utils/navigation';
-import { distanceMeters, formatDistance, GREAT_SHUFFLE } from '@/world';
+import { useFormatDistance } from '@/hooks/use-units';
+import { distanceMeters, GREAT_SHUFFLE } from '@/world';
 import { useAudioPlayer } from 'expo-audio';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Clipboard from 'expo-clipboard';
@@ -38,6 +39,7 @@ export default function NativeCheck() {
   const [scanning, setScanning] = useState(false);
   const [cameraPermission, requestCamera] = useCameraPermissions();
   const chip = useAudioPlayer(require('@/../assets/sounds/chip.wav'));
+  const formatDistance = useFormatDistance();
 
   const checkLocation = async () => {
     try {

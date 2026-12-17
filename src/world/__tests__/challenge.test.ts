@@ -189,16 +189,23 @@ describe('items', () => {
 });
 
 describe('geo', async () => {
-  const { distanceMeters, formatDistance } = await import('../geo');
+  const { distanceMeters, formatDistance, formatSpeed } = await import('../geo');
   it('measures distances', () => {
     const dam = { lat: 52.3731, lng: 4.8926 };
     const vondelpark = { lat: 52.358, lng: 4.8686 };
     expect(distanceMeters(dam, dam)).toBe(0);
     expect(distanceMeters(dam, vondelpark)).toBeGreaterThan(2200);
     expect(distanceMeters(dam, vondelpark)).toBeLessThan(2500);
-    expect(formatDistance(42.4)).toBe('140 ft');
-    expect(formatDistance(2345)).toBe('1.5 mi');
-    expect(formatDistance(1609.344 * 3)).toBe('3 mi');
-    expect(formatDistance(1609.344 * 12.4)).toBe('12 mi');
+    expect(formatDistance(42.4, 'mi')).toBe('140 ft');
+    expect(formatDistance(2345, 'mi')).toBe('1.5 mi');
+    expect(formatDistance(1609.344 * 3, 'mi')).toBe('3 mi');
+    expect(formatDistance(1609.344 * 12.4, 'mi')).toBe('12 mi');
+    expect(formatDistance(42.4, 'km')).toBe('40 m');
+    expect(formatDistance(996, 'km')).toBe('1 km');
+    expect(formatDistance(2345, 'km')).toBe('2.3 km');
+    expect(formatDistance(1609.344 * 3, 'km')).toBe('4.8 km');
+    expect(formatDistance(1609.344 * 25, 'km')).toBe('40 km');
+    expect(formatSpeed(6.7, 'mi')).toBe('15 mph');
+    expect(formatSpeed(6.7, 'km')).toBe('24 km/h');
   });
 });

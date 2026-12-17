@@ -194,7 +194,7 @@ function Keeps() {
 }
 
 function Settings() {
-  const { sound, notifications } = useSettings();
+  const { sound, notifications, distance } = useSettings();
   const [how, setHow] = useState(false);
   return (
     <>
@@ -203,6 +203,7 @@ function Settings() {
         {notificationsSupported ? (
           <Row icon="bell" label="Notifications" on={!!notifications} onPress={() => (notifications ? updateSettings({ notifications: false }) : void turnNotificationsOn())} />
         ) : null}
+        <Row icon="pin" label="Distances in km" on={distance === 'km'} onPress={() => updateSettings({ distance: distance === 'km' ? 'mi' : 'km' })} />
         <Row icon="book" label="How to play" onPress={() => setHow(true)} />
       </List>
       <TitledSheet title="How to play" visible={how} onClose={() => setHow(false)}>

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { DistanceUnit } from '@/world/geo';
 import { readJson, writeJson } from './kv';
 
 /** Player preferences. Kept in memory for instant reads, persisted best-effort. */
@@ -9,10 +10,12 @@ export interface Settings {
   notifications: boolean | null;
   /** The version of the terms of use the player agreed to (src/components/terms.tsx). 0: none yet. */
   terms: number;
+  /** Miles (and feet) or kilometres (and metres), for every distance the app shows. */
+  distance: DistanceUnit;
 }
 
-/** Sound starts off: players turn it on (the You tab or the run screen). Haptics start on. Notifications wait to be asked. */
-const DEFAULTS: Settings = { sound: false, haptics: true, notifications: null, terms: 0 };
+/** Sound starts off: players turn it on (the You tab or the run screen). Haptics start on. Notifications wait to be asked. Distances start in miles. */
+const DEFAULTS: Settings = { sound: false, haptics: true, notifications: null, terms: 0, distance: 'mi' };
 let current: Settings = DEFAULTS;
 /** Changes made before the saved settings finished loading win over them. */
 let changedBeforeLoad: Partial<Settings> = {};
@@ -42,13 +45,18 @@ export function updateSettings(change: Partial<Settings>): void {
   writeJson('settings', current);
 }
 
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+const getDistanceUnit = () => current.distance;
+
 export function useSettings(): Settings {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    getSettings,
-    getSettings,
-  );
+  return useSyncExternalStore(subscribe, getSettings, getSettings);
+}
+
+/** The player's distance unit alone: a change to another setting doesn't redraw what uses it. */
+export function useDistanceUnit(): DistanceUnit {
+  return useSyncExternalStore(subscribe, getDistanceUnit, getDistanceUnit);
 }

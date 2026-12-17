@@ -27,7 +27,8 @@ import { claimRaidReward, raidReward, seenRaidNews } from '@/storage/raids';
 import { colors, formatScore, textGlyphs, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { variantCardName } from '@/utils/names';
-import { canJoin, distanceMeters, formatClock, formatDistance, PICKUP_RADIUS_M, RAID_PARTY_MAX, withinReach, type RaidView } from '@/world';
+import { useFormatDistance } from '@/hooks/use-units';
+import { canJoin, distanceMeters, formatClock, PICKUP_RADIUS_M, RAID_PARTY_MAX, withinReach, type RaidView } from '@/world';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -50,6 +51,7 @@ function RewardReveal({ card }: { card: OwnedCard }) {
 }
 
 export default function RaidScreen() {
+  const formatDistance = useFormatDistance();
   const { id } = useLocalSearchParams<{ id: string }>();
   const beacon = useBeacon();
   const joinWorld = useJoinWorld();

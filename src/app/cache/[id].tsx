@@ -26,7 +26,8 @@ import { playSound } from '@/audio/sfx';
 import { colors, radius, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { openCard } from '@/utils/navigation';
-import { CLAIM_RADIUS_M, distanceMeters, formatDistance, parseCacheQr, withinReach, type CacheView } from '@/world';
+import { useFormatDistance } from '@/hooks/use-units';
+import { CLAIM_RADIUS_M, distanceMeters, parseCacheQr, withinReach, type CacheView } from '@/world';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -35,6 +36,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 type Proof = { kind: 'gps'; distance: number } | { kind: 'qr' } | null;
 
 export default function CacheScreen() {
+  const formatDistance = useFormatDistance();
   const { id } = useLocalSearchParams<{ id: string }>();
   const beacon = useBeacon();
   const joinWorld = useJoinWorld();
@@ -221,6 +223,7 @@ export default function CacheScreen() {
 }
 
 function CacheHelp() {
+  const formatDistance = useFormatDistance();
   return (
     <HelpButton title="Card caches">
       <HelpPart title="CLAIM YOUR CARD">{`Be within ${formatDistance(CLAIM_RADIUS_M)} of the cache, or scan the code posted there. One card per player, until they run out.`}</HelpPart>

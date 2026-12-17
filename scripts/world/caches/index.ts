@@ -34,7 +34,7 @@ export function cacheProblems(spots: readonly CacheSpot[]): string[] {
   for (let i = 0; i < spots.length; i++) {
     for (let j = i + 1; j < spots.length; j++) {
       const d = distanceMeters(spots[i].location, spots[j].location);
-      if (d < MIN_CACHE_SPACING_M) problems.push(`${spots[i].id} and ${spots[j].id}: ${formatDistance(d)} apart, so one spot claims both`);
+      if (d < MIN_CACHE_SPACING_M) problems.push(`${spots[i].id} and ${spots[j].id}: ${formatDistance(d, 'mi')} apart, so one spot claims both`);
     }
   }
   return problems;
