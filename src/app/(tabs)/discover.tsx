@@ -30,13 +30,13 @@ import { loadAllCards } from '@/storage/collection';
 import { useRaidPasses } from '@/storage/raids';
 import { colors, textGlyphs } from '@/theme';
 import { plural } from '@/utils/names';
+import { useFormatDistance } from '@/hooks/use-units';
 import {
   CHALLENGES,
   challengePhase,
   DISCOVER_RADIUS_M,
   distanceMeters,
   featuredChallenge,
-  formatDistance,
   movedFar,
   playingCardOf,
   RAID_OPEN_SEC,
@@ -77,6 +77,7 @@ export default function WorldTab() {
 }
 
 function World() {
+  const formatDistance = useFormatDistance();
   const beacon = useBeacon();
   const myDid = beacon.wallet?.account.did ?? null;
   const featured = featuredChallenge();

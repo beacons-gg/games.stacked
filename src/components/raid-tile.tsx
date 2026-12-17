@@ -4,8 +4,9 @@ import { useNow } from '@/hooks/use-now';
 import { useShownPlayer } from '@/hooks/use-profile';
 import { loadArea } from '@/location/area';
 import { claimRaidReward, joinedRaids, useRaidNews, useRaidPasses } from '@/storage/raids';
+import { useFormatDistance } from '@/hooks/use-units';
 import { colors, palette, radius } from '@/theme';
-import { canJoin, formatClock, formatDistance, PICKUP_RADIUS_M, RAID_OPEN_SEC, RAID_PARTY_MAX, RAID_PASS_MAX, raidMinutesLeft, WINS_PER_PASS, type RaidView } from '@/world';
+import { canJoin, formatClock, PICKUP_RADIUS_M, RAID_OPEN_SEC, RAID_PARTY_MAX, RAID_PASS_MAX, raidMinutesLeft, WINS_PER_PASS, type RaidView } from '@/world';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -121,11 +122,12 @@ export function LiveRaid() {
  * once its time runs out it's gone.
  */
 export function RaidOnClock({ raid, away = true, party = false }: { raid: RaidView | NearbyRaid; away?: boolean; party?: boolean }) {
+  const formatDistance = useFormatDistance();
   // A beaten raid shows no clock: nothing to count.
   const left = raid.endsAt - useNow(1000, raid.beaten ? 0 : raid.endsAt);
   if (left <= 0) return null;
   const distance = 'distance' in raid ? raid.distance : null;
-  const where = distance === null ? 'your raid' : howFar(distance, away);
+  const where = distance === null ? 'your raid' : howFar(formatDistance(distance), away);
   const foot = party ? (
     <View style={styles.foot}>
       <View style={styles.faces}>
@@ -185,6 +187,7 @@ export function PassSlots({ passes }: { passes: number }) {
 
 /** The raid rules behind "?", on a raid and on Start a raid, with the screen's own `children` in the middle. */
 export function RaidHelp({ children }: { children?: ReactNode }) {
+  const formatDistance = useFormatDistance();
   return (
     <HelpButton title="Raids">
       <HelpPart title="BREAK THE HOUSE">

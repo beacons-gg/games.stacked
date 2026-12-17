@@ -39,12 +39,14 @@ import { colors, formatScore, rarityColors, textGlyphs, titleStyle } from '@/the
 import { haptic } from '@/utils/haptics';
 import { variantCardName } from '@/utils/names';
 import { goBack, goHome } from '@/utils/navigation';
+import { useDistanceUnit } from '@/storage/settings';
 import {
   bestHandType,
   blocksInView,
   compass,
   featuredChallenge,
   formatDistance,
+  formatSpeed,
   formatDuration,
   holds,
   metersToBlock,
@@ -55,6 +57,7 @@ import {
   reachableCells,
   SPECIAL_CHANCE,
   STREET_MAX_SPEED_MPS,
+  type DistanceUnit,
   STREET_PLAYS,
   STREET_REACH_M,
   streetBlock,
@@ -255,6 +258,7 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
   const session = deal.session!;
   const { run } = session;
   const { over, now } = deal;
+  const unit = useDistanceUnit();
   const pos = useStreetPosition(useIsFocused());
   const [picked, setPicked] = useState<string | null>(null);
   const [swapFor, setSwapFor] = useState<StreetBlock | null>(null);
@@ -411,7 +415,7 @@ function StreetField({ deal, playing, compact, flyFrom, top }: { deal: Deal; pla
       <Sheet visible={askDriving} onClose={() => setAskDriving(false)} closeLabel="Keep it on">
         <Text style={styles.sheetTitle}>Not driving?</Text>
         <Text style={text.body}>
-          {`Pickups pause above ${speedLimit} so nobody plays behind the wheel. If you’re walking, on a bike or a passenger, turn the check off for the rest of today.`}
+          {`Pickups pause above ${formatSpeed(STREET_MAX_SPEED_MPS, unit)} so nobody plays behind the wheel. If you’re walking, on a bike or a passenger, turn the check off for the rest of today.`}
         </Text>
         <Button label="I’M NOT DRIVING" onPress={confirmNotDriving} />
       </Sheet>
@@ -519,20 +523,16 @@ function LocationCard({ state, approximate, onPrecise, onLocate, bottom, onHeigh
   );
 }
 
-/** The speed that pauses pickups, in the miles the app shows distances in. */
-const speedLimit = `${Math.round(STREET_MAX_SPEED_MPS * 2.23694)} mph`;
-
 /** Why the player's position can't pick anything up. `rough`: they allowed only approximate location. */
-const positionNote = (problem: 'fuzzy' | 'moving', fix: StreetFix | null, rough: boolean) =>
+const positionNote = (problem: 'fuzzy' | 'moving', fix: StreetFix | null, rough: boolean, unit: DistanceUnit) =>
   problem === 'fuzzy' && rough
     ? 'Street Deal needs your precise location to tell blocks apart.'
     : problem === 'fuzzy'
-    ? `Your location is fuzzy (±${formatDistance(fix?.accuracy ?? 0)}). Step outside, or wait a moment.`
-    : `Pickups pause above ${speedLimit}. Street Deal is for walking.`;
+    ? `Your location is fuzzy (±${formatDistance(fix?.accuracy ?? 0, unit)}). Step outside, or wait a moment.`
+    : `Pickups pause above ${formatSpeed(STREET_MAX_SPEED_MPS, unit)}. Street Deal is for walking.`;
 
 /** The line under a block's name in the panel: why it can't be picked up, or what it holds and would make. */
-function blockDetail(focus: StreetMapBlock, pickup: PickupProblem | null, bestType: HandTypeId | null, fix: StreetFix | null, rough: boolean): { text: string; gold?: boolean } {
-  if (pickup === 'fuzzy' || pickup === 'moving') return { text: positionNote(pickup, fix, rough) };
+function blockDetail(focus: StreetMapBlock, pickup: PickupProblem | null, bestType: HandTypeId | null): { text: string; gold?: boolean } {
   const find = focus.find;
   if (find.kind === 'special') return { text: pickup === 'held' ? 'You already hold this one.' : textGlyphs(getUpgrade(data, find.upgrade).description) };
   if (pickup === 'held') return { text: `You already hold ${textGlyphs(cardLabel(find.card))}.` };
@@ -583,6 +583,7 @@ function BlockPanel({
   /** The button that turns on precise location, when the player allowed only approximate. */
   precise: ReactNode;
 }) {
+  const unit = useDistanceUnit();
   if (!focus) {
     if (note === 'over') {
       return (
@@ -594,7 +595,7 @@ function BlockPanel({
     if (note === 'fuzzy' || note === 'moving')
       return (
         <View style={styles.panel}>
-          <Text style={[styles.panelNote, { flex: 1 }]}>{positionNote(note, fix, !!precise)}</Text>
+          <Text style={[styles.panelNote, { flex: 1 }]}>{positionNote(note, fix, !!precise, unit)}</Text>
           {note === 'fuzzy' ? precise : null}
           {note === 'moving' ? <Button label="NOT DRIVING?" size="sm" variant="secondary" onPress={onNotDriving} /> : null}
         </View>
@@ -612,10 +613,10 @@ function BlockPanel({
         ? 'On your block'
         : 'In reach'
       : fix && distance !== null
-        ? `${formatDistance(distance)} ${compass(fix, focus.center)}`
+        ? `${formatDistance(distance, unit)} ${compass(fix, focus.center)}`
         : 'Share your location to pick it up';
   const title = find.kind === 'special' ? `★ ${getUpgrade(data, find.upgrade).name}` : find.card.variant ? variantCardName(find.card.variant, find.card) : textGlyphs(cardLabel(find.card));
-  const detail = blockDetail(focus, pickup, bestType, fix, !!precise);
+  const detail = pickup === 'fuzzy' || pickup === 'moving' ? { text: positionNote(pickup, fix, !!precise, unit) } : blockDetail(focus, pickup, bestType);
   const action =
     pickup === null ? (
       <Button label="PICK UP" size="sm" onPress={onTake} />
@@ -707,13 +708,14 @@ function SwapSheet({
 }
 
 function StreetHelp() {
+  const unit = useDistanceUnit();
   return (
     <HelpButton title="Street Deal" small>
       <HelpPart title="THE DEAL">
         {`Every block on the map holds a card today, the same for everyone. About 1 block in ${Math.round(1 / SPECIAL_CHANCE)} holds a ★ bonus card, and a few cards are shiny variants. The streets are dealt again at midnight.`}
       </HelpPart>
       <HelpPart title="PICKING UP">
-        {`Walk onto a block, or within ${STREET_REACH_M} m of it, and it glows gold: tap it to pick up its card. You start the day with ${POCKET_CARDS} pocket cards and can hold ${data.rules.handSize} cards and ${data.rules.maxUpgrades} bonus cards. Each block once a day. A gold ↑ on a card says what it would make. Zoom out to plan a walk: a gold dot on a card means the same. All the way out the cards are dots: big ones improve your hand, green ones are bonus cards.`}
+        {`Walk onto a block, or within ${formatDistance(STREET_REACH_M, unit)} of it, and it glows gold: tap it to pick up its card. You start the day with ${POCKET_CARDS} pocket cards and can hold ${data.rules.handSize} cards and ${data.rules.maxUpgrades} bonus cards. Each block once a day. A gold ↑ on a card says what it would make. Zoom out to plan a walk: a gold dot on a card means the same. All the way out the cards are dots: big ones improve your hand, green ones are bonus cards.`}
       </HelpPart>
       <HelpPart title="PLAYING">
         {`You have ${STREET_PLAYS} plays a day. Choose up to ${data.rules.maxCardsPerPlay} of your cards and play them: they score with your bonus cards, then they’re gone, so walk on and build the next hand. The day’s score is the total.`}

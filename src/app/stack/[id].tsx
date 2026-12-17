@@ -27,7 +27,8 @@ import { colors, radius, titleStyle } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { plural, variantCardName } from '@/utils/names';
 import { openCard, openTab } from '@/utils/navigation';
-import { distanceMeters, formatDistance, PICKUP_RADIUS_M, PICKUP_ROUNDS, playingCardOf, STACK_CAPACITY, withinReach, type StackCard, type StackView } from '@/world';
+import { useFormatDistance } from '@/hooks/use-units';
+import { distanceMeters, PICKUP_RADIUS_M, PICKUP_ROUNDS, playingCardOf, STACK_CAPACITY, withinReach, type StackCard, type StackView } from '@/world';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -35,6 +36,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 const nameOf = (c: StackCard) => `${variantCardName(c.card.variant, c.card)} · ${backName(c.card.back)} back`;
 
 export default function StackScreen() {
+  const formatDistance = useFormatDistance();
   const { id } = useLocalSearchParams<{ id: string }>();
   const beacon = useBeacon();
   const joinWorld = useJoinWorld();
@@ -270,6 +272,7 @@ function StackTile({ c, seal, picked, onPress }: { c: StackCard; seal: Seal | nu
 }
 
 function StackHelp() {
+  const formatDistance = useFormatDistance();
   return (
     <HelpButton title="Card stacks">
       <HelpPart title="WIN A CARD">{`Spare cards players left near here. Clear a ${PICKUP_ROUNDS}-round run within ${formatDistance(PICKUP_RADIUS_M)} of the stack, then pick any card still in it. First come, first served.`}</HelpPart>

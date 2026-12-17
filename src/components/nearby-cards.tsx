@@ -2,7 +2,8 @@ import type { NearbyCache } from '@/beacon/caches';
 import type { NearbyStack } from '@/beacon/stacks';
 import { colors } from '@/theme';
 import { plural, variantCardName } from '@/utils/names';
-import { distanceMeters, formatDistance, playingCardOf, withinReach } from '@/world';
+import { useFormatDistance } from '@/hooks/use-units';
+import { distanceMeters, playingCardOf, withinReach } from '@/world';
 import { router } from 'expo-router';
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -16,7 +17,7 @@ import { PlayingCardView } from './playing-card';
  * as a badge, how far beside a pin, and one look at what's inside. `away`
  * says the distance is from the player (not the map's centre).
  */
-export const howFar = (distance: number, away: boolean) => `${formatDistance(distance)}${away ? ' away' : ''}`;
+export const howFar = (distance: string, away: boolean) => `${distance}${away ? ' away' : ''}`;
 
 type Point = { lat: number; lng: number };
 
@@ -26,10 +27,11 @@ type Point = { lat: number; lng: number };
  * (`big`) a stack's or a cache's fact. Nothing until their position is known.
  */
 export function AwayBadge({ you, at, big }: { you: Point | null; at: Point; big?: boolean }) {
+  const formatDistance = useFormatDistance();
   if (!you) return null;
   const meters = distanceMeters(you, at);
   const near = withinReach(you, at);
-  const said = `${howFar(meters, true)}${near ? ', in reach' : ''}`;
+  const said = `${howFar(formatDistance(meters), true)}${near ? ', in reach' : ''}`;
   return big ? (
     <Badge big icon="pin" label={formatDistance(meters)} tone="fact" color={near ? colors.win : undefined} accessibilityLabel={said} />
   ) : (
@@ -39,6 +41,7 @@ export function AwayBadge({ you, at, big }: { you: Point | null; at: Point; big?
 
 /** How far, beside a pin: sage when it's from you, muted when it's from the map's centre. */
 export function Distance({ meters, away }: { meters: number; away: boolean }) {
+  const formatDistance = useFormatDistance();
   const color = away ? colors.win : colors.textMute;
   return (
     <View style={styles.distance}>
@@ -49,6 +52,7 @@ export function Distance({ meters, away }: { meters: number; away: boolean }) {
 }
 
 export const StackCard = memo(function StackCard({ stack, distance, away, newCards }: { stack: NearbyStack; distance: number; away: boolean; newCards: number }) {
+  const formatDistance = useFormatDistance();
   const n = stack.cards.length;
   return (
     <Tile
@@ -56,7 +60,7 @@ export const StackCard = memo(function StackCard({ stack, distance, away, newCar
       badge={newCards ? <Badge label={`${newCards} NEW TO YOU`} /> : stack.playing ? <Badge label="LIVE" tone="win" /> : undefined}
       title={`${plural(n, 'card', 'cards')} to win`}
       value={<Distance meters={distance} away={away} />}
-      status={[howFar(distance, away), newCards && `${newCards} new to you`, stack.playing && `${stack.playing} playing now`].filter(Boolean).join(', ')}
+      status={[howFar(formatDistance(distance), away), newCards && `${newCards} new to you`, stack.playing && `${stack.playing} playing now`].filter(Boolean).join(', ')}
       onPress={() => router.push({ pathname: '/stack/[id]', params: { id: stack.id } })}
     >
       <View style={styles.fan}>
@@ -70,6 +74,7 @@ export const StackCard = memo(function StackCard({ stack, distance, away, newCar
 });
 
 export const CacheCard = memo(function CacheCard({ cache, distance, away }: { cache: NearbyCache; distance: number; away: boolean }) {
+  const formatDistance = useFormatDistance();
   const card = cache.card ? playingCardOf(cache.card) : null;
   const empty = !cache.mine && cache.left === 0;
   return (
@@ -78,7 +83,7 @@ export const CacheCard = memo(function CacheCard({ cache, distance, away }: { ca
       badge={cache.mine ? <Badge label="YOURS" tone="win" /> : empty ? <Badge label="EMPTY" tone="mute" /> : <Badge label={`${cache.left} LEFT`} tone="mute" />}
       title={cache.name}
       value={<Distance meters={distance} away={away} />}
-      status={howFar(distance, away)}
+      status={howFar(formatDistance(distance), away)}
       onPress={() => router.push({ pathname: '/cache/[id]', params: { id: cache.id } })}
     >
       {card && cache.card ? (
