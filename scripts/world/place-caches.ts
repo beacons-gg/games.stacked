@@ -2,8 +2,13 @@
  * Operator tool: place card caches on a Beacon server and print the QR code
  * to post at each one.
  *
- *   npx tsx scripts/world/place-caches.ts                              # BETA_CACHES on http://localhost:3001
- *   npx tsx scripts/world/place-caches.ts https://beacon.example.org   # a real server (needs the operator key)
+ *   npx tsx scripts/world/place-caches.ts                                      # CACHES on http://localhost:3001
+ *   npx tsx scripts/world/place-caches.ts https://beacon.example.org           # a real server (needs the operator key)
+ *   npx tsx scripts/world/place-caches.ts https://beacon.example.org --check   # where each new cache is; places nothing
+ *
+ * The list is in scripts/world/caches/, checked by cacheProblems before anything
+ * else. --check asks the server's geocoder where each cache not yet placed is,
+ * to catch a wrong coordinate.
  *
  * (Deliberately not an npm script: package.json scripts are part of the native
  * fingerprint, so adding one would cut OTA updates off from existing builds.)
@@ -13,7 +18,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { createClient, registryOf, selectCoveringServer } from '@beaconsgg/client-sdk';
+import { createClient, registryOf, selectCoveringServer, type BeaconClient } from '@beaconsgg/client-sdk';
+import { encode } from '@beaconsgg/geo';
 import { signRoomProvenance, walletMinter } from '@beaconsgg/identity';
 import QRCode from 'qrcode';
 import { io } from 'socket.io-client';
@@ -21,7 +27,7 @@ import { ulid } from 'ulid';
 import { signCacheQr } from '../../src/beacon/caches';
 import { mintCards } from '../../src/beacon/placement';
 import { CACHE_ROOM_TYPE, cachePolicy, formatCacheQr, WORLD_CONFIG } from '../../src/world';
-import { BETA_CACHES } from './caches.beta';
+import { CACHES, cacheProblems } from './caches';
 import { isLocalServer, loadOperator } from './operator';
 
 interface Placed {
@@ -30,26 +36,47 @@ interface Placed {
   name: string;
 }
 
+/** Where a point is, by the server's geocoder: "Zuid, Amsterdam, Noord-Holland, Nederland". */
+async function describePlace(client: BeaconClient, origin: string, location: { lat: number; lng: number }): Promise<string> {
+  try {
+    const where = await client.getGeocode(origin, encode(location, 7));
+    if (!where) return 'no geocoder on this server';
+    return [where.neighborhood, where.city, where.state, where.country].filter(Boolean).join(', ');
+  } catch (err) {
+    return `geocoder failed: ${err instanceof Error ? err.message : err}`;
+  }
+}
+
 async function main() {
   const serverUrl = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? WORLD_CONFIG.servers[0];
-  const { operator, keyFile } = await loadOperator(serverUrl);
+  const problems = cacheProblems(CACHES);
+  if (problems.length) throw new Error(`Fix the cache list first:\n  ${problems.join('\n  ')}`);
   const client = createClient({ game: WORLD_CONFIG.game, connect: io });
   const server = await client.addServer(serverUrl);
   if (!server.verified) throw new Error(`No verified Beacon server at ${serverUrl}`);
   const host = new URL(server.origin).host;
   const recordFile = path.resolve(__dirname, `../../tools/beacon-local/caches.${host.replace(/[^a-z0-9.-]/gi, '_')}.local.json`);
   const placed: Record<string, Placed> = fs.existsSync(recordFile) ? JSON.parse(fs.readFileSync(recordFile, 'utf8')) : {};
+  const registry = registryOf([server]);
+  const unplaced = CACHES.filter((d) => !placed[d.id]).map((def) => ({ def, target: selectCoveringServer(registry, def.location) }));
+  const uncovered = unplaced.filter((u) => !u.target).map((u) => u.def.name);
+  if (uncovered.length) throw new Error(`${serverUrl} doesn't cover: ${uncovered.join(', ')}`);
+  // Its room is still on the server, so a new cache near it would pass the spacing check.
+  const ids = new Set(CACHES.map((d) => d.id));
+  const dropped = Object.keys(placed).filter((id) => !ids.has(id));
+  if (dropped.length) console.warn(`Placed, but no longer in the list (renamed?): ${dropped.join(', ')}`);
 
-  for (const def of BETA_CACHES) {
-    if (placed[def.id]) {
-      console.log(`· ${def.name}: already placed (${placed[def.id].room})`);
-      continue;
-    }
-    const target = selectCoveringServer(registryOf([server]), def.location);
-    if (!target) throw new Error(`${serverUrl} does not cover ${def.name}`);
+  if (process.argv.includes('--check')) {
+    for (const { def } of unplaced) console.log(`${def.name}  →  ${await describePlace(client, server.origin, def.location)}`);
+    process.exit(0);
+  }
+
+  const { operator, keyFile } = await loadOperator(serverUrl);
+  console.log(`· ${CACHES.length - unplaced.length} caches already placed`);
+  for (const { def, target } of unplaced) {
     const unique = ulid();
     const policy = cachePolicy();
-    const result = await client.placeRoom(target, operator, {
+    const result = await client.placeRoom(target!, operator, {
       type: CACHE_ROOM_TYPE,
       unique,
       mintedBy: signRoomProvenance({ unique, kind: CACHE_ROOM_TYPE, policy }, walletMinter(operator)),
