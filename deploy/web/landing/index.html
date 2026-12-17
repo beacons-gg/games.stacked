@@ -47,7 +47,9 @@
   }
   .play:hover { background: var(--pale); }
   .store, .store img { display: block; }
-  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; }
+  /* Google's badge comes with its clear space drawn in (41px of 250): pull it in, so the badge itself is as high as Apple's. */
+  .store .google { margin: -13.67px; }
+  .actions, .stores { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; }
 
   /* Opening: the README banner (listing/images/banner.png), as a page. */
   .hero { padding: clamp(10px, 1.4vw, 20px); background: radial-gradient(ellipse 46% 52% at 74% 48%, #223a2b, transparent), var(--ink); }
@@ -150,8 +152,11 @@
       <p class="about">Play anywhere, then go and find your next card outside, in a world you share with other players.</p>
       <div class="actions">
         <a class="play" href="/play">Play in your browser</a>
-        <!-- Apple's artwork, as downloaded. Its rules: one badge per page, at least 40px high, a quarter of that kept clear around it, never altered. Beside another store's badge, use the black one. -->
-        <a class="store" href="https://apps.apple.com/app/id6839084898"><img src="/landing/app-store-badge.svg" width="168" height="56" alt="Download on the App Store"></a>
+        <!-- The stores' artwork, as downloaded, never altered. Apple's rules: one badge per page, at least 40px high, a quarter of that kept clear around it; beside another store's badge, the black one, placed first. Google's: no smaller than the other stores' badges. -->
+        <div class="stores">
+          <a class="store" href="https://apps.apple.com/app/id6839084898"><img src="/landing/app-store-badge.svg" width="168" height="56" alt="Download on the App Store"></a>
+          <a class="store" href="https://play.google.com/store/apps/details?id=com.northctrl.stacked"><img class="google" src="/landing/google-play-badge.png" width="215" height="83" alt="Get it on Google Play"></a>
+        </div>
       </div>
     </div>
     <div class="table" role="img" aria-label="A full house, three kings and two sevens, scoring 100 chips times 103.5 multiplier">
@@ -240,7 +245,7 @@
     <a href="https://github.com/beacons-gg/games.stacked">Source code</a>
     <a href="https://beacons.gg/games/stacked">STACKED on beacons.gg</a>
     <small>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></small>
-    <small class="legal">© 2026 NorthCtrl LLC. Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc.</small>
+    <small class="legal">© 2026 NorthCtrl LLC. Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC.</small>
   </div>
 </footer>
 <script>
