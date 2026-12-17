@@ -6,6 +6,7 @@ export * from './challenges/policy';
 export * from './challenges/progress';
 export * from './challenges/activity';
 export * from './challenges/daily';
+export * from './challenges/payout';
 export * from './geo';
 export * from './caches';
 export * from './stacks';

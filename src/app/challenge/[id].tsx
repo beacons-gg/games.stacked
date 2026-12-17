@@ -1,52 +1,59 @@
-import { collectReward, sendContribution, SessionExpiredError } from '@/beacon/challenges';
+import { sendContribution, SessionExpiredError } from '@/beacon/challenges';
 import { CardSeal } from '@/components/card-seal';
 import { PlayerTag } from '@/components/avatar';
 import { HelpButton, HelpPart } from '@/components/help';
 import { ChallengeProgress } from '@/components/challenge-progress';
-import { runsLeftWords, useRunsLeft } from '@/components/challenge-runs';
+import { openPayout, runsLeftWords, useRunsLeft } from '@/components/challenge-runs';
 import { PlayingCardView } from '@/components/playing-card';
 import { Screen, text } from '@/components/layout';
 import { useJoinWorld } from '@/components/join-world';
 import { Button, Panel } from '@/components/ui';
 import { UpgradeChip } from '@/components/upgrade-card';
-import { cardFromId, cardId, cardLabel, DEFAULT_GAME_DATA, getUpgrade, getVariant, rankLabel, scoreHand, type Rank, type Suit } from '@/game';
+import { cardFromId, cardId, cardLabel, DEFAULT_GAME_DATA, getUpgrade, getVariant, rankLabel } from '@/game';
 import { useBeacon } from '@/hooks/use-beacon';
 import { useSealFor } from '@/hooks/use-seal-for';
 import { useChallenge } from '@/hooks/use-challenge';
-import { contributedBy, loadContributions, type Contribution, type OwnedCard } from '@/storage/collection';
+import { usePlayerDid } from '@/hooks/use-player-did';
+import { contributedBy, loadContributions, type Contribution } from '@/storage/collection';
+import { anyUnseenPayout } from '@/storage/payouts';
 import { useBlockedPlayers } from '@/storage/blocked';
 import { loadRun } from '@/storage/saves';
 import { colors, formatScore, textGlyphs } from '@/theme';
 import { haptic } from '@/utils/haptics';
-import { challengePhase, formatDuration, getChallenge, impactShare, isTaking, scoreCounts, topContributors, type ChallengeDefinition } from '@/world';
+import {
+  challengePhase,
+  formatDuration,
+  getChallenge,
+  impactShare,
+  isTaking,
+  payoutKeys,
+  payoutLeft,
+  playerPayout,
+  rewardExample,
+  scoreCounts,
+  topContributors,
+  type ChallengeDefinition,
+} from '@/world';
 import { plural } from '@/utils/names';
 import { playSound } from '@/audio/sfx';
 import { PhaseBanner, tierCardName } from '@/components/phase-banner';
 import { openCard } from '@/utils/navigation';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 const data = DEFAULT_GAME_DATA;
-
-/** What a pair of the reward's rank scores with and without the reward variant (real engine numbers). */
-function rewardExample(rank: Rank, suit: Suit, variant: string) {
-  const other: Suit = suit === 'spades' ? 'clubs' : 'spades';
-  const pair = (v?: string) => [
-    { id: cardId(rank, suit), rank, suit, ...(v ? { variant: v } : {}) },
-    { id: cardId(rank, other), rank, suit: other },
-  ];
-  const ctx = { upgrades: [], discardedThisRound: 0, discardedSinceLastHand: false, roundsCleared: 0, rngState: 1 };
-  return { plain: scoreHand(data, pair(), ctx).score, withReward: scoreHand(data, pair(variant), ctx).score };
-}
 
 export default function ChallengeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const def = getChallenge(id);
   const beacon = useBeacon();
   const joinWorld = useJoinWorld();
-  const myDid = beacon.wallet?.account.did ?? null;
-  const live = useChallenge(def, myDid);
+  const did = usePlayerDid();
+  const myDid = did ?? null;
+  // Covered (by the payout, a run): no need to follow the room.
+  const focused = useIsFocused();
+  const live = useChallenge(focused ? def : undefined, myDid);
   const runs = useRunsLeft(def, live.roomState, myDid);
   const blocked = useBlockedPlayers();
   const sealOf = useSealFor();
@@ -54,9 +61,24 @@ export default function ChallengeScreen() {
   const [hasSavedRun, setHasSavedRun] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  // What this identity just won; forgotten when the player switches identity.
-  const [won, setWon] = useState<{ did: string; cards: OwnedCard[] } | null>(null);
-  const wonNow = won && won.did === myDid ? won.cards : null;
+
+  // A goal reached with a card for this player (or to play for): the payout opens by itself, once per
+  // goal and kind (the payout screen marks it seen). Not before it can be told which.
+  const payout = playerPayout(live.progress, did);
+  const keys = def && payout && payout.kind !== 'gone' ? payoutKeys(def, payout).join(' ') : '';
+  const opened = useRef('');
+  useEffect(() => {
+    if (!def || !keys || !focused || opened.current === keys) return;
+    let live = true;
+    anyUnseenPayout(keys.split(' ')).then((unseen) => {
+      if (!live || !unseen) return;
+      opened.current = keys;
+      openPayout(def.id);
+    });
+    return () => {
+      live = false;
+    };
+  }, [def, keys, focused]);
 
   const reload = useCallback(() => {
     if (!def) return;
@@ -102,32 +124,12 @@ export default function ChallengeScreen() {
     }
   };
 
-  const claim = async () => {
-    const wallet = await joinWorld('then claim your reward');
-    if (!wallet) return;
-    setBusy('claim');
-    setMessage(null);
-    try {
-      const cards = await collectReward(def, wallet);
-      if (cards.length) {
-        haptic.big();
-        playSound('upgrade');
-        setWon({ did: wallet.account.did, cards });
-      } else setMessage('Nothing new to claim: you already have your cards, or the last ones just went.');
-    } catch (err) {
-      failed(err);
-    } finally {
-      setBusy(null);
-      live.refresh();
-    }
-  };
-
   const reward = def.rewards[0].card;
   const phase = challengePhase(def, progress);
   const top = topContributors(live.roomState, myDid, 5, blocked);
   const share = impactShare(progress);
   const example = rewardExample(reward.rank, reward.suit, reward.variant);
-  const claimable = !!progress?.me?.canCollect;
+  const claimable = payout?.kind === 'claim' ? payout.tiers : null;
   // Today's runs, while the challenge takes them; used up, a run in progress can still be finished.
   const runsToday = isTaking(phase) ? runs : null;
   const noRunsLeft = runsToday?.left === 0 && !hasSavedRun;
@@ -153,7 +155,14 @@ export default function ChallengeScreen() {
       </Panel>
 
       {/* The things to do sit right under the total, above the fold on a phone: claim first, then play. */}
-      {claimable ? <Button label={busy === 'claim' ? 'Claiming…' : 'CLAIM REWARD'} size="lg" disabled={!!busy} onPress={claim} /> : null}
+      {claimable ? (
+        <Button
+          label={claimable.length > 1 ? 'CLAIM YOUR CARDS' : `CLAIM YOUR ${tierCardName(claimable[0].tier).toUpperCase()}`}
+          sublabel={payoutLeft(payout!)}
+          size="lg"
+          onPress={() => openPayout(def.id)}
+        />
+      ) : null}
       <Button
         label={hasSavedRun ? 'CONTINUE' : noRunsLeft ? 'BACK TOMORROW' : 'PLAY CHALLENGE'}
         sublabel={
@@ -225,7 +234,7 @@ export default function ChallengeScreen() {
         {def.rewards.map((tier, i) => {
           const t = progress?.tiers[i];
           const card = { id: cardId(tier.card.rank, tier.card.suit), rank: tier.card.rank, suit: tier.card.suit, variant: tier.card.variant };
-          const owned = !!t?.mine || !!wonNow?.some((c) => c.variant === tier.card.variant && c.rank === tier.card.rank && c.suit === tier.card.suit);
+          const owned = !!t?.mine;
           // While there's one to win: what it would add to the collection.
           const seal = t && !owned && (t.reached ? t.left > 0 : phase.kind !== 'ended') ? sealOf(tier.card) : null;
           return (
