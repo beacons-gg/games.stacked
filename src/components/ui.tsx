@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 export function Button({
   label,
   sublabel,
+  pips,
   onPress,
   variant = 'primary',
   disabled,
@@ -13,6 +14,8 @@ export function Button({
 }: {
   label: string;
   sublabel?: string;
+  /** Pips before the sublabel, in the button's text colour ("2 of 3 runs left today"). */
+  pips?: { total: number; left: number };
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   disabled?: boolean;
@@ -44,7 +47,14 @@ export function Button({
       <Text style={[styles.label, size === 'lg' && styles.lgLabel, size === 'sm' && styles.smLabel, { color: palette.fg }]} numberOfLines={1} adjustsFontSizeToFit>
         {label}
       </Text>
-      {sublabel ? <Text style={[styles.sub, { color: palette.fg }]}>{sublabel}</Text> : null}
+      {pips ? (
+        <View style={styles.subRow}>
+          <Pips total={pips.total} left={pips.left} color={palette.fg} />
+          {sublabel ? <Text style={[styles.sub, styles.subBeside, { color: palette.fg }]}>{sublabel}</Text> : null}
+        </View>
+      ) : sublabel ? (
+        <Text style={[styles.sub, { color: palette.fg }]}>{sublabel}</Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -102,6 +112,8 @@ const styles = StyleSheet.create({
   label: { fontSize: 17, fontWeight: '900', letterSpacing: 1 },
   lgLabel: { fontSize: 24, letterSpacing: 3 },
   sub: { fontSize: 11, fontWeight: '700', opacity: 0.75, marginTop: 1 },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
+  subBeside: { marginTop: 0, flexShrink: 1 },
   panel: {
     backgroundColor: colors.panel,
     borderRadius: radius,

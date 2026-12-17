@@ -15,7 +15,18 @@ export function tierOffer(tier: RewardTier): string {
 }
 
 /** One line that says where the challenge is and what to do now. */
-export function PhaseBanner({ phase, progress, tiers }: { phase: ChallengePhase; progress: ChallengeProgress | null; tiers: RewardTier[] }) {
+export function PhaseBanner({
+  phase,
+  progress,
+  tiers,
+  minScore,
+}: {
+  phase: ChallengePhase;
+  progress: ChallengeProgress | null;
+  tiers: RewardTier[];
+  /** The lowest score a run needs to count, if any. */
+  minScore?: number;
+}) {
   const pct = Math.floor((progress?.fraction ?? 0) * 100);
   const nextLocked = progress?.tiers.find((t) => !t.reached)?.tier;
   // Cards still to claim from the goals reached.
@@ -31,7 +42,7 @@ export function PhaseBanner({ phase, progress, tiers }: { phase: ChallengePhase;
         ? {
             color: colors.accent,
             title: `OPEN · ${formatDuration(phase.endsInMs)} LEFT`,
-            body: `The community is ${pct}% of the way there. Every run you finish adds to it.`,
+            body: `The community is ${pct}% of the way there. ${minScore ? `Every run of ${formatScore(minScore)} or more adds to it.` : 'Every run you finish adds to it.'}`,
           }
         : phase.kind === 'goal-reached'
           ? {

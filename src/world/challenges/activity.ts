@@ -17,6 +17,11 @@ export function challengePhase(def: ChallengeDefinition, progress: ChallengeProg
   return progress?.goalReached ? { kind: 'goal-reached', endsInMs } : { kind: 'open', endsInMs };
 }
 
+/** The challenge takes runs now (open, with or without its goal reached). */
+export function isTaking(phase: ChallengePhase): phase is Extract<ChallengePhase, { kind: 'open' | 'goal-reached' }> {
+  return phase.kind === 'open' || phase.kind === 'goal-reached';
+}
+
 export function formatDuration(ms: number): string {
   if (ms <= 0) return 'now';
   const m = Math.floor(ms / 60_000);

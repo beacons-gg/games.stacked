@@ -36,12 +36,14 @@ none at all when the setting is empty.
 ## Challenges
 
 Challenges are data in `src/world/challenges/definitions.ts`: the room, the goal, the opening and
-closing times, the deal and the reward tiers. The server enforces the times and the tiers. Place
+closing times, the deal and the reward tiers. The server enforces the times, the tiers and a
+`minScore` (runs scoring less are refused). `runsPerDay` (runs a player may start each day) is kept
+by the app only: Beacon can't cap one player's contributions yet. Place
 one, with its reward pools, once per server:
 
 ```bash
 npm run world:place -- great-shuffle-2 https://beacon.example.org
-npm run world:place -- high-rollers-2 https://beacon.example.org
+npm run world:place -- high-rollers-3 https://beacon.example.org
 ```
 
 The World tab shows the challenges, the open one live. To see one move without players:

@@ -3,6 +3,7 @@ import { CardSeal } from '@/components/card-seal';
 import { PlayerTag } from '@/components/avatar';
 import { HelpButton, HelpPart } from '@/components/help';
 import { ChallengeProgress } from '@/components/challenge-progress';
+import { runsLeftWords, useRunsLeft } from '@/components/challenge-runs';
 import { PlayingCardView } from '@/components/playing-card';
 import { Screen, text } from '@/components/layout';
 import { useJoinWorld } from '@/components/join-world';
@@ -17,7 +18,7 @@ import { useBlockedPlayers } from '@/storage/blocked';
 import { loadRun } from '@/storage/saves';
 import { colors, formatScore, textGlyphs } from '@/theme';
 import { haptic } from '@/utils/haptics';
-import { challengePhase, formatDuration, getChallenge, impactShare, topContributors, type ChallengeDefinition } from '@/world';
+import { challengePhase, formatDuration, getChallenge, impactShare, isTaking, scoreCounts, topContributors, type ChallengeDefinition } from '@/world';
 import { plural } from '@/utils/names';
 import { playSound } from '@/audio/sfx';
 import { PhaseBanner, tierCardName } from '@/components/phase-banner';
@@ -46,6 +47,7 @@ export default function ChallengeScreen() {
   const joinWorld = useJoinWorld();
   const myDid = beacon.wallet?.account.did ?? null;
   const live = useChallenge(def, myDid);
+  const runs = useRunsLeft(def, live.roomState, myDid);
   const blocked = useBlockedPlayers();
   const sealOf = useSealFor();
   const [allContributions, setContributions] = useState<Contribution[]>([]);
@@ -126,6 +128,9 @@ export default function ChallengeScreen() {
   const share = impactShare(progress);
   const example = rewardExample(reward.rank, reward.suit, reward.variant);
   const claimable = !!progress?.me?.canCollect;
+  // Today's runs, while the challenge takes them; used up, a run in progress can still be finished.
+  const runsToday = isTaking(phase) ? runs : null;
+  const noRunsLeft = runsToday?.left === 0 && !hasSavedRun;
 
   return (
     <Screen
@@ -134,7 +139,7 @@ export default function ChallengeScreen() {
       intro={def.tagline}
       right={<ChallengeHelp def={def} host={live.hostLabel ?? def.room.host} example={example} />}
     >
-      {live.state === 'live' ? <PhaseBanner phase={phase} progress={progress} tiers={def.rewards} /> : null}
+      {live.state === 'live' ? <PhaseBanner phase={phase} progress={progress} tiers={def.rewards} minScore={def.contribution.minScore} /> : null}
 
       <Panel style={styles.gap}>
         <Text style={text.kicker}>COMMUNITY TOTAL</Text>
@@ -150,17 +155,20 @@ export default function ChallengeScreen() {
       {/* The things to do sit right under the total, above the fold on a phone: claim first, then play. */}
       {claimable ? <Button label={busy === 'claim' ? 'Claiming…' : 'CLAIM REWARD'} size="lg" disabled={!!busy} onPress={claim} /> : null}
       <Button
-        label={hasSavedRun ? 'CONTINUE' : 'PLAY CHALLENGE'}
+        label={hasSavedRun ? 'CONTINUE' : noRunsLeft ? 'BACK TOMORROW' : 'PLAY CHALLENGE'}
         sublabel={
           phase.kind === 'upcoming'
             ? `opens in ${formatDuration(phase.startsInMs)}`
             : hasSavedRun
               ? 'your challenge run'
-              : 'finish a run, win or lose, to add your score'
+              : runsToday
+                ? runsLeftWords(runsToday)
+                : 'finish a run, win or lose, to add your score'
         }
+        pips={!hasSavedRun && runsToday ? runsToday : undefined}
         size="lg"
         variant={claimable ? 'secondary' : 'primary'}
-        disabled={phase.kind === 'upcoming' || (!progress?.open && live.state === 'live')}
+        disabled={phase.kind === 'upcoming' || (!progress?.open && live.state === 'live') || noRunsLeft}
         onPress={() => router.push({ pathname: '/run', params: { mode: hasSavedRun ? 'continue' : 'new', challenge: def.id } })}
       />
       {message ? <Text style={styles.message}>{message}</Text> : null}
@@ -176,6 +184,8 @@ export default function ChallengeScreen() {
                 <Text style={styles.contribScore}>{formatScore(c.score)}</Text>
                 {c.status === 'confirmed' ? (
                   <Text style={styles.ok}>✓ Contributed</Text>
+                ) : !scoreCounts(def, c.score) ? (
+                  <Text style={text.small}>Under {formatScore(def.contribution.minScore ?? 0)}</Text>
                 ) : (
                   <Button
                     label={busy === c.runId ? 'Sending…' : c.status === 'sending' ? 'Retry' : 'Contribute'}

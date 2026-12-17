@@ -1,7 +1,7 @@
 import type { LiveChallenge } from '@/hooks/use-challenge';
 import { colors, formatScore } from '@/theme';
 import { plural } from '@/utils/names';
-import type { ChallengePhase } from '@/world';
+import { isTaking, type ChallengePhase } from '@/world';
 import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -14,7 +14,7 @@ import { pop } from './motion';
  * `aside`: said at the end of the players line, in place of rewards left.
  */
 export function ChallengeProgress({ live, phase, compact, aside }: { live: LiveChallenge; phase: ChallengePhase; compact?: boolean; aside?: ReactNode }) {
-  const taking = phase.kind === 'open' || phase.kind === 'goal-reached';
+  const taking = isTaking(phase);
   const { progress, state, pulse } = live;
   const fraction = progress?.fraction ?? 0;
   const bump = useSharedValue(1);
