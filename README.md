@@ -24,8 +24,9 @@ places. It's both a game and an example of what can be built with Beacon. See
 
 ## Play
 
-STACKED for iPhone is [available on the App Store](https://apps.apple.com/app/id6839084898), and you
-can [play it in your browser](https://stacked.beacons.gg/play). Android is in beta.
+STACKED is available [on the App Store](https://apps.apple.com/app/id6839084898) and
+[on Google Play](https://play.google.com/store/apps/details?id=com.northctrl.stacked), and you can
+[play it in your browser](https://stacked.beacons.gg/play).
 
 ## How it plays
 
