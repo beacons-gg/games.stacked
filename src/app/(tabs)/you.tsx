@@ -23,7 +23,6 @@ import { loadProfile, type Profile } from '@/storage/saves';
 import { updateSettings, useSettings } from '@/storage/settings';
 import { shareCounts, useShares } from '@/storage/shares';
 import { colors, formatScore, titleStyle } from '@/theme';
-import Constants from 'expo-constants';
 import { Link, router, useFocusEffect, type Href } from 'expo-router';
 import { Children, useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -238,7 +237,7 @@ export default function YouScreen() {
         </Link>
       </LinkRow>
       <Text style={styles.build} selectable>
-        {buildLabel(Constants.expoConfig?.version)}
+        {buildLabel()}
       </Text>
       {__DEV__ ? DEV.map(([label, href]) => <Button key={label} label={label} variant="ghost" onPress={() => router.push(href)} />) : null}
     </Screen>
