@@ -6,14 +6,13 @@ import { EmailSupportButton, SupportEmail } from '@/components/contact';
 import { InfoSection, LinkRow, P } from '@/components/info-section';
 import { Screen, text } from '@/components/layout';
 import { buildLabel } from '@/hooks/use-ota';
-import Constants from 'expo-constants';
 import { Link } from 'expo-router';
 import { Text } from 'react-native';
 
 const ISSUES_URL = 'https://github.com/beacons-gg/games.stacked/issues';
 
 export default function SupportScreen() {
-  const version = buildLabel(Constants.expoConfig?.version);
+  const version = buildLabel();
 
   return (
     <Screen kicker="STACKED" title="Support" intro="Questions, problems, or a player to report: we read everything.">

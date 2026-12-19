@@ -1,3 +1,5 @@
+import * as Application from 'expo-application';
+import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { useEffect, useRef } from 'react';
 import { useOnForeground } from './use-foreground';
@@ -41,9 +43,13 @@ export function useUpdateReady(): { ready: boolean; restart: () => void } {
  */
 const RELEASE_TAG = process.env.EXPO_PUBLIC_RELEASE_TAG;
 
-/** A short line for bug reports: version · channel · which update is running, and its release. */
-export function buildLabel(appVersion: string | undefined): string {
-  const parts = [`v${appVersion ?? '?'}`];
+/**
+ * A short line for bug reports: version · channel · which update is running, and its release.
+ * The version is the installed build's: an update brings its own app config, which can name a newer
+ * one. The web has no build, so it uses the config.
+ */
+export function buildLabel(): string {
+  const parts = [`v${Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '?'}`];
   if (Updates.isEnabled) {
     if (Updates.channel) parts.push(Updates.channel);
     if (Updates.isEmbeddedLaunch || !Updates.updateId) parts.push('built-in');

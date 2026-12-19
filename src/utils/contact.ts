@@ -1,5 +1,4 @@
 import { buildLabel } from '@/hooks/use-ota';
-import Constants from 'expo-constants';
 import { Linking, Platform } from 'react-native';
 
 /** Where players reach the people who run STACKED: support, and reports about other players. */
@@ -18,7 +17,7 @@ export type EmailResult = 'opened' | 'unknown' | 'none';
  * app's version and the device, so every report says what the player runs.
  */
 export async function emailSupport(subject: string, body: string): Promise<EmailResult> {
-  const about = `\n\n—\nVersion: ${buildLabel(Constants.expoConfig?.version)}\nDevice: ${Platform.OS} ${Platform.Version}`;
+  const about = `\n\n—\nVersion: ${buildLabel()}\nDevice: ${Platform.OS} ${Platform.Version}`;
   const url = `${SUPPORT_MAILTO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body + about)}`;
   try {
     await Linking.openURL(url);

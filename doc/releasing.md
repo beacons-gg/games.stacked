@@ -60,6 +60,15 @@ Play signs with the same key as the APKs, given to it under Play app signing bef
 release, so a phone with a sideloaded APK can update from Google Play and keep its cards. An update
 over the air reaches both: they're on the same channel with the same runtime version.
 
+## A new store build without native changes
+
+New players run the JavaScript built into the store's version until the first update loads, so make
+a new build now and then to catch up. Raise `version` in `app.json` (the App Store needs a higher
+one; EAS counts the build numbers) and merge. Then release that commit by tag **before** building:
+the app runs the newest of its built-in bundle and the published updates, so a build made after the
+update has nothing to download on first start. Check first that the runtime versions are still the
+live builds' ([The fingerprint](#the-fingerprint)).
+
 ## Over-the-air updates
 
 A JavaScript-only change reaches installed builds as an update, and an update is a release: push a
@@ -90,8 +99,8 @@ refused. A tag pushed while an older release still waits (for approval, say) rep
 its commit contains the older one's. The eas-cli version the workflow runs is pinned in
 `release.yml` (`EAS_CLI`).
 
-The tags count releases and are separate from the version in `app.json`, which feeds the
-fingerprint and changes only with a store build.
+The tags count releases and are separate from the version in `app.json`, which changes only with a
+store build.
 
 The repository needs, once:
 
@@ -163,12 +172,14 @@ npx expo-updates runtimeversion:resolve --platform ios
 npx expo-updates runtimeversion:resolve --platform android
 ```
 
-- **These change it:** native dependencies, anything in `app.json` (colours, permissions,
-  plugins), the `package.json` scripts and the root `.gitignore`. An update published after such a
-  change reaches no installed build until a new build ships, so batch those changes with the next
-  build. That's why the operator tools run with `npx tsx scripts/...` and CI calls the existing
-  scripts.
-- **These don't:** `eas.json` (in `.fingerprintignore`), and pure-JavaScript dependencies.
+- **These change it:** native dependencies, anything in `app.json` but `version` (colours,
+  permissions, plugins), the `package.json` scripts and the root `.gitignore`. An update published
+  after such a change reaches no installed build until a new build ships, so batch those changes
+  with the next build. That's why the operator tools run with `npx tsx scripts/...` and CI calls the
+  existing scripts.
+- **These don't:** `eas.json` (in `.fingerprintignore`), pure-JavaScript dependencies, and `version`
+  in `app.json` (`fingerprint.config.js` hashes a fixed one), so a store build with no native change
+  shares its updates with the one before it.
 - **Local release builds** (`npx expo run:android --variant release`): `.fingerprintignore` keeps
   Gradle's in-place build output out of the fingerprint, which would otherwise never match a
   published update. An update applies only if it is newer than the bundle built into the app, so
